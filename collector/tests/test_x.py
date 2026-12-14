@@ -198,10 +198,10 @@ def test_one_run_with_the_configured_input():
         "searchTerms": config["queries"],
         "queryType": "Latest",
         "maxItems": 50,
-        "since_time": int(SINCE.timestamp()),
+        "since_time": str(int(SINCE.timestamp())),
         "outputPreset": "flat",
     }
-    assert isinstance(fake.started["input"]["since_time"], int)
+    assert isinstance(fake.started["input"]["since_time"], str)  # the actor's schema says string
     assert fake.started["params"] == {"maxTotalChargeUsd": "0.0300", "timeout": "150", "memory": "256"}
     assert fake.item_params["limit"] == "50"
 
@@ -209,7 +209,7 @@ def test_one_run_with_the_configured_input():
 def test_actor_input_uses_the_window_start():
     ctx = ctx_for(FakeApify(), MemoryStore())
     config = {"queries": ["q1", "q2"], "max_items": 7}
-    assert actor_input(config, ctx)["since_time"] == int(SINCE.timestamp())
+    assert actor_input(config, ctx)["since_time"] == str(int(SINCE.timestamp()))
     assert actor_input(config, ctx)["searchTerms"] == ["q1", "q2"] and actor_input(config, ctx)["maxItems"] == 7
 
 

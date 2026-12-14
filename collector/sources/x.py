@@ -70,7 +70,9 @@ def actor_input(config: dict[str, Any], ctx: FetchContext) -> dict[str, Any]:
         "searchTerms": list(config["queries"]),
         "queryType": "Latest",
         "maxItems": config["max_items"],
-        "since_time": int(ctx.since.timestamp()),
+        # The actor's schema types since_time as a string (unix seconds): a number is refused
+        # with HTTP 400 before the run starts (seen on the first live run, 14 Dec 2026).
+        "since_time": str(int(ctx.since.timestamp())),
         "outputPreset": "flat",
     }
 
