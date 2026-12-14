@@ -1,0 +1,106 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/quillfeather/jobs/4100001001",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3100001001,
+      "location": {
+        "name": "Remote - US"
+      },
+      "metadata": [
+        {
+          "id": 5200001001,
+          "name": "Career Site Categories",
+          "value": "Engineering",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 4100001001,
+      "updated_at": "2026-12-14T08:00:00-05:00",
+      "requisition_id": "QF-0001",
+      "title": "Senior Backend Engineer (Python)",
+      "company_name": "Quillfeather Systems",
+      "first_published": "2026-12-13T09:15:00-05:00",
+      "language": "en",
+      "application_deadline": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/quillfeather/jobs/4100001002",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": true
+        }
+      ],
+      "internal_job_id": 3100001002,
+      "location": {
+        "name": "London, United Kingdom; Remote, Ireland; Remote (EMEA)"
+      },
+      "metadata": [
+        {
+          "id": 5200001001,
+          "name": "Career Site Categories",
+          "value": "Data",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 4100001002,
+      "updated_at": "2026-12-12T17:45:10-05:00",
+      "requisition_id": "QF-0002",
+      "title": "Data Analyst",
+      "company_name": "Quillfeather Systems",
+      "first_published": "2026-11-02T10:00:00+00:00",
+      "language": "en",
+      "application_deadline": null,
+      "employment": "employment_optional"
+    },
+    {
+      "absolute_url": "https://careers.example.com/open-roles?gh_jid=4100001003",
+      "data_compliance": [],
+      "internal_job_id": 3100001003,
+      "location": {
+        "name": "Hybrid - Berlin"
+      },
+      "metadata": null,
+      "id": 4100001003,
+      "updated_at": "2026-12-10T12:30:00-05:00",
+      "requisition_id": "QF-0003",
+      "title": "Office Manager",
+      "company_name": "Quillfeather Systems",
+      "language": "en",
+      "application_deadline": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/quillfeather/jobs/4100001004",
+      "data_compliance": [],
+      "internal_job_id": 3100001004,
+      "location": {
+        "name": ""
+      },
+      "metadata": null,
+      "id": 4100001004,
+      "updated_at": null,
+      "requisition_id": "QF-0004",
+      "title": "Customer Support Specialist",
+      "first_published": null,
+      "language": "en",
+      "application_deadline": null
+    }
+  ],
+  "meta": {
+    "total": 4
+  }
+}

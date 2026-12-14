@@ -1,1 +1,6 @@
-# Collector runtime dependencies. Added per milestone.
+# Collector runtime dependencies.
+httpx>=0.28,<1
+PyYAML>=6,<7
+defusedxml>=0.7,<1
+tzdata>=2025.1        # time zones for quota resets (Windows has no system database)
+python-jobspy==1.5.0  # Indeed. Exact pin: the adapter reads this release's columns and error reporting. Brings pandas, numpy, pydantic, curl_cffi, requests

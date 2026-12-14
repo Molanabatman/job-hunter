@@ -1,0 +1,156 @@
+import type { ReactNode } from "react";
+import { setStatusAction } from "@/app/actions";
+import { JOB_TYPE_LABELS, TRACK_LABELS, type Job, type JobStatus } from "@/lib/data";
+import { ago, sourceLabel } from "@/lib/format";
+import { StatusButton } from "./status-button";
+
+// One job, phone-first (SPEC.md section 4 Ranking tags, section 6 Apply by hand).
+// A server component: the only client piece is the submit button's pending state.
+// `actions` picks the status buttons, so Apply by hand shows Applied and Skip
+// while the Tracker shows Replied or Back to new.
+
+/** The status moves a card can offer. Each one is allowed by setJobStatus in src/lib/data.ts. */
+export type CardAction = "applied" | "skipped" | "replied" | "new";
+
+const ACTION_LABELS: Record<CardAction, string> = {
+  applied: "Applied",
+  skipped: "Skip",
+  replied: "Replied",
+  new: "Back to new",
+};
+
+const STATUS_WORDS: Record<JobStatus, string> = {
+  new: "New",
+  sent: "Sent",
+  applied: "Applied",
+  skipped: "Skipped",
+  replied: "Replied",
+};
+
+const BUTTON = "inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm font-medium";
+const BUTTON_PRIMARY = `${BUTTON} bg-accent text-accent-ink hover:opacity-90`;
+const BUTTON_SECONDARY = `${BUTTON} border border-line bg-card text-ink hover:bg-line/60`;
+
+/** Only web links become links: scraped data must never produce a javascript: or data: href. */
+function webUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function yearsText(years: number): string {
+  if (years <= 0) return "No years asked";
+  return `${years}+ ${years === 1 ? "year" : "years"}`;
+}
+
+/** "Karachi, Pakistan" becomes "Karachi". */
+function city(location: string | null): string | null {
+  const first = location?.split(",")[0]?.trim();
+  return first ? first : null;
+}
+
+type Tone = "neutral" | "strong" | "accent" | "warn" | "bad";
+
+const TONES: Record<Tone, string> = {
+  neutral: "border border-line text-muted",
+  strong: "bg-line/60 text-ink",
+  accent: "bg-accent/10 text-accent",
+  warn: "bg-warn-bg text-warn",
+  bad: "bg-bad-bg text-bad",
+};
+
+function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <li className={`rounded-md px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}>{children}</li>;
+}
+
+export function JobCard({
+  job,
+  actions,
+}: {
+  job: Job;
+  /** Status buttons to show, left to right, after Open. */
+  actions: CardAction[];
+}) {
+  const openUrl = webUrl(job.apply_url) ?? webUrl(job.url);
+  const boardUrl = webUrl(job.url);
+  const source = sourceLabel(job.source);
+
+  // Where the job is: tier 1 shows the place, tier 2 the region limit, tiers 3 and 4 the city (SPEC.md section 4, Ranking).
+  const place = job.tier === 1 ? (job.location ?? "Remote") : null;
+  const pakistanCity = job.tier >= 3 ? city(job.location) : null;
+  const region = job.tier === 2 ? `Remote: ${job.region_note ?? "limited to a region"}` : null;
+
+  const type = job.employment_type ? JOB_TYPE_LABELS[job.employment_type] : undefined;
+  const track = job.track ? TRACK_LABELS[job.track] : undefined;
+
+  const posted = job.posted_at
+    ? `posted ${ago(job.posted_at)}`
+    : `first seen ${ago(job.first_seen_at)}`;
+  const moved = job.status !== "new" && job.status_at ? `${STATUS_WORDS[job.status]} ${ago(job.status_at)}` : null;
+
+  return (
+    <article className="flex flex-col gap-2.5 rounded-xl border border-line bg-card p-4">
+      <div className="min-w-0">
+        <h2 className="break-words text-base font-semibold leading-snug">{job.title}</h2>
+        <p className="mt-0.5 break-words text-sm text-muted">
+          {job.company ?? <span className="italic">Company not named</span>}
+          {place ? <> · {place}</> : null}
+        </p>
+      </div>
+
+      <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
+        {region ? <Badge tone="warn">{region}</Badge> : null}
+        {pakistanCity ? <Badge tone="strong">{pakistanCity}</Badge> : null}
+        {type ? <Badge tone="neutral">{type}</Badge> : null}
+        {job.min_years !== null ? <Badge tone="neutral">{yearsText(job.min_years)}</Badge> : null}
+        {track ? <Badge tone="accent">{track}</Badge> : null}
+        {job.tags.includes("citizenship") ? <Badge tone="bad">Citizenship required</Badge> : null}
+        {job.tags.includes("unclassified") ? <Badge tone="neutral">Unclassified</Badge> : null}
+        {job.kind === "email" ? <Badge tone="neutral">By email</Badge> : null}
+      </ul>
+
+      <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="min-w-0 text-xs text-muted">
+          {moved ? <>{moved} · </> : null}
+          {posted} · via{" "}
+          {boardUrl ? (
+            <a
+              href={boardUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-ink underline decoration-line underline-offset-2 hover:decoration-ink"
+            >
+              {source}
+            </a>
+          ) : (
+            <span className="font-medium text-ink">{source}</span>
+          )}
+        </p>
+
+        <div className="flex gap-2 sm:shrink-0 [&>*]:flex-1 sm:[&>*]:w-auto sm:[&>*]:min-w-24 sm:[&>*]:flex-none">
+          {openUrl ? (
+            <a href={openUrl} target="_blank" rel="noopener noreferrer" className={BUTTON_PRIMARY}>
+              Open<span className="sr-only">: {job.title}</span>
+            </a>
+          ) : (
+            <span className={`${BUTTON} border border-dashed border-line text-muted`}>No link</span>
+          )}
+          {actions.map((action) => (
+            <form key={action} action={setStatusAction}>
+              <input type="hidden" name="id" value={job.id} />
+              <input type="hidden" name="status" value={action} />
+              <StatusButton className={BUTTON_SECONDARY}>
+                {ACTION_LABELS[action]}
+                <span className="sr-only">: {job.title}</span>
+              </StatusButton>
+            </form>
+          ))}
+        </div>
+      </div>
+    </article>
+  );
+}

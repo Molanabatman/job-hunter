@@ -1,0 +1,88 @@
+# Indeed searches, run through JobSpy (collector/sources/indeed.py). Public: nothing personal here.
+#
+# Each search is ONE call to JobSpy, which is ONE request to Indeed (a page holds up to 100 jobs).
+# Results come back in relevance order, newest first only by chance, so results_wanted caps what
+# a busy search can return in one run. A normal 30-minute run asks for the last hour.
+
+# How far back one run looks: hours since the source's window start, rounded up, kept in this range.
+min_hours: 1
+max_hours: 48
+
+# Jobs kept per search. Up to 100 costs the same single request.
+results_wanted: 100
+
+# Searches left over when less than this many seconds of the source's time budget remain are skipped.
+min_seconds_left: 30
+
+# Job-title words, searched as Indeed's title:(a OR b OR "c d") so a word in the body text
+# does not count. They follow title_strong in rules.yaml, plus the broad "developer",
+# "programmer" and "software". Plain "engineer" is left out on purpose: it would fill
+# the results with mechanical and civil roles, and the rules drop those anyway.
+roles:
+  - software
+  - developer
+  - programmer
+  - full stack
+  - fullstack
+  - frontend
+  - front end
+  - backend
+  - back end
+  - mern
+  - mean stack
+  - react
+  - next.js
+  - nextjs
+  - node
+  - node.js
+  - nodejs
+  - javascript
+  - typescript
+  - python
+  - django
+  - fastapi
+  - flask
+  - kotlin
+  - java
+  - php
+  - laravel
+  - swe
+  - sde
+  - ai
+  - ml
+  - machine learning
+  - deep learning
+  - llm
+  - genai
+  - generative ai
+  - nlp
+  - computer vision
+  - prompt engineer
+  - chatbot
+  - automation
+  - rpa
+  - n8n
+  - zapier
+  - make.com
+  - integration engineer
+  - integrations engineer
+  - seo
+  - aeo
+  - search engine optimization
+  - shopify
+  - wordpress
+
+# The searches. id: short name for counts. country: JobSpy's country_indeed (picks the Indeed
+# site). location: optional, omitted for the remote searches (the country picks the site).
+# remote: true asks Indeed for remote jobs only (hybrid left out).
+searches:
+  - id: pk
+    country: pakistan
+    location: Pakistan
+    remote: false
+  - id: us_remote
+    country: usa
+    remote: true
+  - id: uk_remote
+    country: uk
+    remote: true

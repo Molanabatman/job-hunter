@@ -41,6 +41,7 @@ NOISY_LOGGERS = (
     "gotrue",
     "supabase_auth",
     "realtime",
+    "jobspy",   # JobSpy (Indeed) logs failed requests' text and job data
 )
 
 _withheld = 0

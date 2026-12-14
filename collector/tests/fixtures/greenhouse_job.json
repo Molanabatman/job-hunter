@@ -1,0 +1,54 @@
+{
+  "absolute_url": "https://job-boards.greenhouse.io/quillfeather/jobs/4100001001",
+  "data_compliance": [
+    {
+      "type": "gdpr",
+      "requires_consent": false,
+      "requires_processing_consent": false,
+      "requires_retention_consent": false,
+      "retention_period": null,
+      "demographic_data_consent_applies": false
+    }
+  ],
+  "internal_job_id": 3100001001,
+  "location": {
+    "name": "Remote - US"
+  },
+  "metadata": [
+    {
+      "id": 5200001001,
+      "name": "Career Site Categories",
+      "value": "Engineering",
+      "value_type": "single_select"
+    }
+  ],
+  "id": 4100001001,
+  "updated_at": "2026-12-14T08:00:00-05:00",
+  "requisition_id": "QF-0001",
+  "title": "Senior Backend Engineer (Python)",
+  "company_name": "Quillfeather Systems",
+  "first_published": "2026-12-13T09:15:00-05:00",
+  "language": "en",
+  "application_deadline": null,
+  "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;h2&gt;About Quillfeather:&lt;/h2&gt;\n&lt;p&gt;&lt;span data-sheets-root=&quot;1&quot;&gt;Quillfeather Systems builds scheduling software for small clinics. We&#39;re a team that values R&amp;amp;D and plain writing.&lt;/span&gt;&lt;/p&gt;&lt;/div&gt;&lt;div&gt;\n&lt;h2&gt;About the role&lt;/h2&gt;\n&lt;p&gt;You will own services written in Python &amp;amp; PostgreSQL.&amp;nbsp;This role is open to people living in the US only.&lt;/p&gt;\n&lt;h2&gt;What you&#39;ll do&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;Design and ship APIs used by clinics every day&lt;/li&gt;\n&lt;li&gt;Review code and mentor teammates&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;What you need&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;4+ years of backend experience&lt;/li&gt;\n&lt;li&gt;A comparison like 2 &amp;lt; 3 should survive as text&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;&lt;strong&gt;Apply:&lt;/strong&gt; questions to &lt;a href=&quot;mailto:talent@example.com&quot;&gt;talent@example.com&lt;/a&gt; or see our &lt;a href=&quot;https://example.com/privacy&quot;&gt;privacy policy&lt;/a&gt;.&lt;/p&gt;&lt;/div&gt;",
+  "departments": [
+    {
+      "id": 4300001001,
+      "name": "Engineering",
+      "child_ids": [],
+      "parent_id": null
+    }
+  ],
+  "offices": [
+    {
+      "id": 4400001001,
+      "name": "Remote - US",
+      "location": "United States",
+      "child_ids": [],
+      "parent_id": 4400001000
+    }
+  ],
+  "ai_disclaimer": null,
+  "include_ai_disclaimer": null,
+  "ai_opt_out_request_url": "http://app4.greenhouse.io/ai_opt_out_request/job_post/4100001001/ai_opt_out"
+}

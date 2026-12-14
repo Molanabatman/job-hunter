@@ -1,0 +1,211 @@
+// Tests for the sending guards and collector helpers, on an in-process Postgres
+// (PGlite). Migration 3 (pg_cron, storage) needs Supabase and is not loaded here.
+// Run: cd supabase/tests && npm install && npm test
+
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+
+const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
+const SQL = ["20261214000001_schema.sql", "20261214000002_functions.sql"].map((f) =>
+  readFileSync(join(MIGRATIONS, f), "utf8"),
+);
+
+let db;
+
+beforeEach(async () => {
+  db = new PGlite();
+  // Supabase's API roles.
+  await db.exec(`
+    create role anon nologin; create role authenticated nologin;
+    create role service_role nologin bypassrls;
+  `);
+  for (const sql of SQL) await db.exec(sql);
+  await db.exec(`insert into sources (id, interval_minutes) values ('hn', 60);`);
+});
+
+let n = 0;
+async function draft(email, { state = "ready", claimedAgo = null, company = "Acme" } = {}) {
+  n += 1;
+  const job = await db.query(
+    `insert into jobs (source, source_id, fingerprint, url, title, company, tier, kind)
+     values ('hn', $1, 'fp', 'https://example.com', 'Engineer', $2, 1, 'email') returning id`,
+    [`id${n}`, company],
+  );
+  const claimed = claimedAgo === null ? null : `now() - interval '${claimedAgo} seconds'`;
+  const res = await db.query(
+    `insert into drafts (job_id, to_email, subject, body, cv_file, state, claimed_at)
+     values ($1, $2, 's', 'b', 'cv.pdf', $3, ${claimed ?? "null"}) returning id`,
+    [job.rows[0].id, email, state],
+  );
+  return res.rows[0].id;
+}
+
+const claim = async (id, allowRepeat = false) =>
+  (await db.query("select claim_send($1, $2) as r", [id, allowRepeat])).rows[0].r;
+const setting = (key, value) =>
+  db.query("update settings set value = $2::jsonb where key = $1", [key, JSON.stringify(value)]);
+const stateOf = async (id) =>
+  (await db.query("select state from drafts where id = $1", [id])).rows[0].state;
+
+test("a ready draft is claimed and moves to sending", async () => {
+  const id = await draft("a@example.com");
+  const r = await claim(id);
+  assert.equal(r.ok, true);
+  assert.equal(r.to_email, "a@example.com");
+  assert.equal(await stateOf(id), "sending");
+});
+
+test("a second click on the same draft is refused", async () => {
+  const id = await draft("a@example.com");
+  assert.equal((await claim(id)).ok, true);
+  const r = await claim(id);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "not_ready");
+});
+
+test("a second draft right after the first waits for the gap", async () => {
+  const a = await draft("a@example.com");
+  const b = await draft("b@example.com");
+  assert.equal((await claim(a)).ok, true);
+  const r = await claim(b);
+  assert.equal(r.reason, "min_gap");
+  assert.ok(r.wait_seconds > 40 && r.wait_seconds <= 45);
+});
+
+test("the gap cannot be set below 45 seconds", async () => {
+  await setting("min_gap_seconds", 5);
+  await draft("old@example.com", { state: "sent", claimedAgo: 20 });
+  const r = await claim(await draft("b@example.com"));
+  assert.equal(r.reason, "min_gap");
+});
+
+test("a raised gap is respected", async () => {
+  await setting("min_gap_seconds", 120);
+  await draft("old@example.com", { state: "sent", claimedAgo: 60 });
+  assert.equal((await claim(await draft("b@example.com"))).reason, "min_gap");
+});
+
+test("after the gap the next send is allowed", async () => {
+  await draft("old@example.com", { state: "sent", claimedAgo: 50 });
+  assert.equal((await claim(await draft("b@example.com"))).ok, true);
+});
+
+test("the daily cap from settings is enforced", async () => {
+  await setting("daily_cap", 2);
+  await draft("x1@example.com", { state: "sent", claimedAgo: 300 });
+  await draft("x2@example.com", { state: "sent", claimedAgo: 200 });
+  const r = await claim(await draft("b@example.com"));
+  assert.equal(r.reason, "daily_cap");
+  assert.equal(r.cap, 2);
+});
+
+test("the cap never goes above 50, whatever the setting", async () => {
+  await setting("daily_cap", 500);
+  // 50 sends today, spaced out; keep them inside today's Asia/Karachi day.
+  await db.exec(`
+    insert into jobs (source, source_id, fingerprint, url, title, tier, kind)
+      select 'hn', 'bulk' || g, 'fp', 'https://example.com', 'Engineer', 1, 'email' from generate_series(1, 50) g;
+    insert into drafts (job_id, to_email, subject, body, cv_file, state, claimed_at)
+      select j.id, 'bulk' || row_number() over () || '@example.com', 's', 'b', 'cv.pdf', 'sent',
+             greatest(date_trunc('day', now() at time zone 'Asia/Karachi') at time zone 'Asia/Karachi',
+                      now() - interval '1 hour')
+        from jobs j where j.source_id like 'bulk%';
+  `);
+  const r = await claim(await draft("b@example.com"));
+  assert.equal(r.reason, "daily_cap");
+  assert.equal(r.cap, 50);
+});
+
+test("sends from an earlier Asia/Karachi day do not count", async () => {
+  await setting("daily_cap", 1);
+  await draft("y@example.com", { state: "sent", claimedAgo: 60 * 60 * 25 });
+  assert.equal((await claim(await draft("b@example.com"))).ok, true);
+});
+
+test("an address already emailed is refused unless overridden", async () => {
+  await draft("same@example.com", { state: "sent", claimedAgo: 100 });
+  const id = await draft("SAME@example.com");
+  assert.equal((await claim(id)).reason, "already_emailed");
+  assert.equal((await claim(id, true)).ok, true);
+});
+
+test("paused sending refuses everything", async () => {
+  await setting("sending_paused", true);
+  assert.equal((await claim(await draft("a@example.com"))).reason, "paused");
+});
+
+test("a blocked domain, subdomain, address or company is refused", async () => {
+  await db.exec(`insert into blocklist values ('domain', 'blocked.example'), ('email', 'who@example.org'),
+                                              ('company', 'Blocked Co')`);
+  assert.equal((await claim(await draft("x@blocked.example"))).reason, "blocked");
+  assert.equal((await claim(await draft("x@mail.blocked.example"))).reason, "blocked");
+  assert.equal((await claim(await draft("who@example.org"))).reason, "blocked");
+  assert.equal((await claim(await draft("x@fine.example", { company: "blocked co" }))).reason, "blocked");
+});
+
+test("finish_send records the send and moves the job to sent", async () => {
+  const id = await draft("a@example.com");
+  await claim(id);
+  const r = (await db.query("select finish_send($1, 'msg-1') as r", [id])).rows[0].r;
+  assert.equal(r.ok, true);
+  const row = (await db.query(
+    "select d.state, d.message_id, d.sent_at, j.status from drafts d join jobs j on j.id = d.job_id where d.id = $1",
+    [id],
+  )).rows[0];
+  assert.deepEqual([row.state, row.message_id, row.status], ["sent", "msg-1", "sent"]);
+  assert.ok(row.sent_at);
+});
+
+test("a test-mode send leaves the draft ready and the job new", async () => {
+  const id = await draft("a@example.com");
+  await claim(id);
+  await db.query("select finish_send($1, 'msg-t', true)", [id]);
+  const row = (await db.query(
+    "select d.state, d.claimed_at, j.status from drafts d join jobs j on j.id = d.job_id where d.id = $1",
+    [id],
+  )).rows[0];
+  assert.deepEqual([row.state, row.claimed_at, row.status], ["ready", null, "new"]);
+});
+
+test("fail_send marks failed, and retry puts it back", async () => {
+  const id = await draft("a@example.com");
+  await claim(id);
+  await db.query("select fail_send($1, 'smtp 535')", [id]);
+  assert.equal(await stateOf(id), "failed");
+  assert.equal((await db.query("select retry_draft($1) as r", [id])).rows[0].r.ok, true);
+  assert.equal(await stateOf(id), "ready");
+});
+
+test("finish and fail only act on a draft that is sending", async () => {
+  const id = await draft("a@example.com");
+  assert.equal((await db.query("select finish_send($1, 'm') as r", [id])).rows[0].r.reason, "not_sending");
+  assert.equal((await db.query("select fail_send($1, 'e') as r", [id])).rows[0].r.reason, "not_sending");
+});
+
+test("seen helpers and usage counter", async () => {
+  await db.query("select mark_seen($1)", [["hn:1", "hn:2", "hn:2"]]);
+  const unseen = (await db.query("select * from filter_unseen($1) as k order by k", [["hn:1", "hn:3", "hn:4"]]))
+    .rows.map((r) => r.k);
+  assert.deepEqual(unseen, ["hn:3", "hn:4"]);
+  await db.query("select add_usage(current_date, 'gemini', 1)");
+  const total = (await db.query("select add_usage(current_date, 'gemini', 2) as t")).rows[0].t;
+  assert.equal(Number(total), 3);
+});
+
+test("the public API roles can read no table and call no function", async () => {
+  const id = await draft("a@example.com");
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select * from drafts"), /permission denied/);
+    await assert.rejects(db.query("select claim_send($1)", [id]), /permission denied/);
+    await assert.rejects(db.query("select filter_unseen(array['x'])"), /permission denied/);
+    await db.exec("reset role");
+  }
+  await db.exec("set role service_role");
+  assert.equal((await claim(id)).ok, true);
+  await db.exec("reset role");
+});

@@ -1,0 +1,240 @@
+# Rules before the AI model (SPEC.md section 4). Public: nothing personal here.
+# Every entry matches as whole words, case ignored. Spaces also match - and _.
+
+# Titles with one of these pass the title rule (unless the seniority rule drops them).
+title_strong:
+  - software engineer
+  - software developer
+  - web developer
+  - full stack
+  - fullstack
+  - frontend
+  - front end
+  - backend
+  - back end
+  - mern
+  - mean stack
+  - react
+  - react native
+  - next.js
+  - nextjs
+  - node
+  - node.js
+  - nodejs
+  - javascript
+  - typescript
+  - python
+  - django
+  - fastapi
+  - flask
+  - kotlin
+  - java
+  - php
+  - laravel
+  - ai
+  - a.i.
+  - ml
+  - machine learning
+  - deep learning
+  - llm
+  - llms
+  - genai
+  - gen ai
+  - generative ai
+  - nlp
+  - computer vision
+  - prompt engineer
+  - rag
+  - chatbot
+  - automation
+  - rpa
+  - n8n
+  - zapier
+  - make.com
+  - integration engineer
+  - integrations engineer
+  - seo
+  - aeo
+  - search engine optimization
+  - answer engine optimization
+  - shopify
+  - wordpress
+  - swe
+  - sde
+
+# Broad words: they pass only when the title has none of title_exclude.
+title_weak:
+  - engineer
+  - developer
+  - programmer
+  - coder
+  - intern
+  - internship
+  - engineers
+  - developers
+  - programmers
+  - interns
+
+title_exclude:
+  - sales
+  - account executive
+  - account manager
+  - customer success
+  - customer support
+  - technical support
+  - support engineer
+  - help desk
+  - mechanical
+  - civil
+  - electrical
+  - structural
+  - chemical
+  - hardware
+  - firmware
+  - embedded
+  - field engineer
+  - manufacturing
+  - process engineer
+  - maintenance
+  - hvac
+  - network engineer
+  - recruiter
+  - recruiting
+  - talent
+  - designer
+  - writer
+  - nurse
+  - teacher
+  - tutor
+  - driver
+  - accountant
+
+# Free-text posts (Hacker News, X, Reddit) have no title: the body must hold a
+# role keyword (title_strong or title_weak) and one of these hiring phrases.
+hiring_phrases:
+  - hiring
+  - we are hiring
+  - we're hiring
+  - is hiring
+  - looking for
+  - seeking
+  - open role
+  - open roles
+  - open position
+  - positions
+  - join our team
+  - join us
+  - apply
+  - to apply
+  - send your cv
+  - send your resume
+  - contract
+  - freelance
+  - full-time
+  - full time
+  - part-time
+  - part time
+
+# Seniority (spec section 4, rule 4).
+seniority_drop:
+  - staff
+  - principal
+  - lead
+  - tech lead
+  - team lead
+  - head
+  - director
+  - vp
+  - vice president
+  - manager
+  - architect
+  - chief
+  - cto
+  - distinguished
+senior_words:
+  - senior
+  - sr
+  - snr
+max_years: 3
+
+# Place (spec section 4, rule 5): keep remote, or anywhere in Pakistan.
+remote_words:
+  - remote
+  - fully remote
+  - remote first
+  - remote-first
+  - work from home
+  - wfh
+  - work from anywhere
+  - anywhere
+  - distributed team
+  - fully distributed
+  - distributed company
+  - distributed workforce
+  - home office
+  - home based
+  - telecommute
+not_remote_phrases:
+  - not remote
+  - no remote
+  - non remote
+  - remote not available
+  - not a remote
+  - onsite only
+  - on site only
+  - in office only
+  - office based
+  - "remote: no"
+  - remote work not permitted
+  - remote not permitted
+  - no remote work
+  - not open to remote
+pakistan_words:
+  - pakistan
+  - lahore
+  - karachi
+  - islamabad
+  - rawalpindi
+  - faisalabad
+  - multan
+  - peshawar
+  - quetta
+  - sialkot
+  - gujranwala
+  - abbottabad
+  - bahawalpur
+  - sargodha
+  - sukkur
+  - hyderabad sindh
+worldwide_words:
+  - worldwide
+  - anywhere
+  - anywhere in the world
+  - global
+  - globally
+  - any country
+  - any location
+  - all countries
+# Tier 4 (spec section 4, Ranking): these roles rank high only when remote.
+web_roles:
+  - seo
+  - aeo
+  - search engine optimization
+  - answer engine optimization
+  - shopify
+  - wordpress
+
+# Fallback track when no AI model is available (SPEC.md section 4, "Model providers").
+# Checked in this order against the title, then the first part of the text; first match wins.
+# The job is tagged "unclassified" and classified by the model on a later run.
+track_keywords:
+  computer_vision: [computer vision, opencv, object detection, image recognition, video analytics]
+  ai_automation: [n8n, zapier, make.com, ai automation, chatbot, workflow automation, conversational ai]
+  ai_llm: [llm, llms, genai, gen ai, generative ai, ai engineer, ml engineer, machine learning, rag, prompt engineer, nlp, ai developer, deep learning]
+  seo_web: [seo, aeo, search engine optimization, answer engine optimization, shopify, wordpress, webflow]
+  automation: [automation, rpa, integration engineer, integrations engineer, etl, scripting]
+  mern: [mern, mean stack, express, node.js, nodejs, node]
+  frontend: [frontend, front end, react, next.js, nextjs, vue, angular, ui engineer, ui developer]
+  backend: [backend, back end, python, django, fastapi, flask, java, kotlin, golang, api, php, laravel]
+  fullstack: [full stack, fullstack, software engineer, software developer, web developer]
+fallback_track: fullstack

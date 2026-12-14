@@ -38,7 +38,8 @@ def captured():
 
 
 def test_collector_output_has_no_at_sign():
-    result = run_py("-m", "collector.main", "--dry-run", "--trigger", "manual")
+    # The fixtures hold made-up names and addresses: the whole pipeline runs on them offline.
+    result = run_py("-m", "collector.main", "--fixtures", "--trigger", "manual")
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert b"@" not in output
@@ -91,9 +92,9 @@ def test_unhandled_exception_hides_message():
 def test_main_fails_when_a_line_was_withheld():
     code = (
         "import logging, sys; from collector import main as m; "
-        "m.run = lambda trigger, dry_run: "
-        "logging.getLogger('collector.x').info('jane' + chr(64) + 'example.com') or 0; "
-        "sys.exit(m.main(['--dry-run']))"
+        "m.run_collector = lambda *a, **k: "
+        "logging.getLogger('collector.x').info('jane' + chr(64) + 'example.com'); "
+        "sys.exit(m.main(['--fixtures']))"
     )
     result = run_py("-c", code)
     assert result.returncode == 1

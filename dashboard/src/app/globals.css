@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+/* Design tokens. Pages use these names (bg-page, bg-card, text-ink, text-muted,
+   border-line, bg-accent, text-accent, ...) rather than raw colours. */
+:root {
+  --page: #f6f7f9;
+  --card: #ffffff;
+  --ink: #14171c;
+  --muted: #5d6673;
+  --line: #e2e5ea;
+  --accent: #2456d6;
+  --accent-ink: #ffffff;
+  --good: #137a3e;
+  --warn: #9a5b00;
+  --bad: #b42318;
+  --good-bg: #e7f6ec;
+  --warn-bg: #fff4e0;
+  --bad-bg: #fdecea;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0e1116;
+    --card: #161a21;
+    --ink: #e8ebf0;
+    --muted: #9aa3b0;
+    --line: #262c36;
+    --accent: #6b93ff;
+    --accent-ink: #0e1116;
+    --good: #5fd08b;
+    --warn: #f2b45a;
+    --bad: #ff8a80;
+    --good-bg: #13261b;
+    --warn-bg: #2a2112;
+    --bad-bg: #2c1614;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-good-bg: var(--good-bg);
+  --color-warn-bg: var(--warn-bg);
+  --color-bad-bg: var(--bad-bg);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  font-family: var(--font-sans), system-ui, sans-serif;
+}

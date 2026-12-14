@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss">
+  <channel>
+    <title>We Work Remotely: Remote jobs in design, programming, marketing and more</title>
+    <link>https://weworkremotely.com/remote-jobs.rss</link>
+    <description>We Work Remotely: Remote jobs in design, programming, marketing and more</description>
+    <language>en-US</language>
+    <ttl>60</ttl>
+    <item>
+      <media:content url="https://wwr-pro.s3.amazonaws.com/logos/0000/0001/logo.gif" type="image/png"/>
+      <title>Brightwave Labs: Senior Full-Stack Engineer</title>
+      <region>Anywhere in the World</region>
+      <country></country>
+      <state></state>
+      <skills></skills>
+      <category>Full-Stack Programming</category>
+      <type>Full-Time</type>
+      <description>&lt;img src="https://we-work-remotely.imgix.net/logos/0000/0001/logo.gif?ixlib=rails-4.0.0&amp;w=50&amp;h=50&amp;dpr=2&amp;fit=fill&amp;auto=compress" /&gt;
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; Lisbon, Portugal
+    &lt;br /&gt;&lt;strong&gt;URL:&lt;/strong&gt; &lt;a href="https://brightwave.example.com"&gt;https://brightwave.example.com&lt;/a&gt;
+&lt;/p&gt;
+
+&lt;p&gt;Brightwave Labs builds scheduling software for clinics. We are a small, fully remote team.&lt;/p&gt;
+&lt;h3&gt;What you will do&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Build features across our React front end and Node.js services&lt;/li&gt;
+&lt;li&gt;Design PostgreSQL schemas and review pull requests&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;About you&lt;/h3&gt;
+&lt;p&gt;5+ years of experience with TypeScript and a habit of writing tests.&lt;/p&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/brightwave-labs-senior-full-stack-engineer?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-full-stack-programming-jobs"&gt;https://weworkremotely.com/remote-jobs/brightwave-labs-senior-full-stack-engineer?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-full-stack-programming-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate>Sun, 13 Dec 2026 18:30:48 +0000</pubDate>
+      <expires_at>Tue, 12 Jan 2027 18:30:48 +0000</expires_at>
+      <guid>https://weworkremotely.com/remote-jobs/brightwave-labs-senior-full-stack-engineer</guid>
+      <link>https://weworkremotely.com/remote-jobs/brightwave-labs-senior-full-stack-engineer?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=remote-full-stack-programming-jobs</link>
+    </item>
+    <item>
+      <media:content url="https://wwr-pro.s3.amazonaws.com/logos/0000/0002/logo.gif" type="image/png"/>
+      <title>Northwind Cloudworks: DevOps Engineer: Kubernetes</title>
+      <region>Anywhere in the World</region>
+      <country>🇺🇸 United States of America, 🇨🇦 Canada, and 🇲🇽 Mexico</country>
+      <state>Texas</state>
+      <skills>Kubernetes and Terraform</skills>
+      <category>DevOps and Sysadmin</category>
+      <type>Contract</type>
+      <description>&lt;img src="https://we-work-remotely.imgix.net/logos/0000/0002/logo.gif?ixlib=rails-4.0.0&amp;w=50&amp;h=50&amp;dpr=2&amp;fit=fill&amp;auto=compress" /&gt;
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; Austin, Texas
+    &lt;br /&gt;&lt;strong&gt;URL:&lt;/strong&gt; &lt;a href="https://northwind.example.com"&gt;https://northwind.example.com&lt;/a&gt;
+&lt;/p&gt;
+
+&lt;p&gt;Northwind Cloudworks runs infrastructure for mid-size online shops.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Responsibilities&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Run our Kubernetes clusters on AWS&lt;/li&gt;
+&lt;li&gt;Write Terraform and keep the CI pipeline fast&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Contract for 12 months, working hours overlapping US Central time.&lt;/p&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/northwind-cloudworks-devops-engineer-kubernetes?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-devops-sysadmin-jobs"&gt;https://weworkremotely.com/remote-jobs/northwind-cloudworks-devops-engineer-kubernetes?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-devops-sysadmin-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate>Sat, 12 Dec 2026 18:33:18 +0000</pubDate>
+      <expires_at>Mon, 11 Jan 2027 18:33:18 +0000</expires_at>
+      <guid>https://weworkremotely.com/remote-jobs/northwind-cloudworks-devops-engineer-kubernetes</guid>
+      <link>https://weworkremotely.com/remote-jobs/northwind-cloudworks-devops-engineer-kubernetes?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=remote-devops-sysadmin-jobs</link>
+    </item>
+    <item>
+      <media:content url="https://wwr-pro.s3.amazonaws.com/logos/0000/0003/logo.gif" type="image/png"/>
+      <title>Fjord &amp; Pine Software: Back-End Developer (Go) – R&amp;D</title>
+      <region>Europe Only</region>
+      <country></country>
+      <state></state>
+      <skills>Go and Postgres</skills>
+      <category>Back-End Programming</category>
+      <description>&lt;img src="https://we-work-remotely.imgix.net/logos/0000/0003/logo.gif?ixlib=rails-4.0.0&amp;w=50&amp;h=50&amp;dpr=2&amp;fit=fill&amp;auto=compress" /&gt;
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; Bergen, Norway
+    &lt;br /&gt;&lt;strong&gt;URL:&lt;/strong&gt; &lt;a href="https://fjordpine.example.com"&gt;https://fjordpine.example.com&lt;/a&gt;
+&lt;/p&gt;
+
+&lt;p&gt;Fjord &amp;amp; Pine Software makes tools for marine research&amp;nbsp;teams.&lt;/p&gt;
+&lt;p&gt;You will own the data ingestion service (Go, gRPC, Postgres) &amp;amp; its on-call rota.&lt;/p&gt;
+&lt;p&gt;Questions? Write to &lt;a href="mailto:people@example.com"&gt;our hiring team&lt;/a&gt;. Salary: &amp;euro;70k&amp;ndash;&amp;euro;90k.&lt;/p&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/fjord-pine-software-back-end-developer-go-r-d?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-back-end-programming-jobs"&gt;https://weworkremotely.com/remote-jobs/fjord-pine-software-back-end-developer-go-r-d?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-back-end-programming-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate>Fri, 11 Dec 2026 18:34:53 +0000</pubDate>
+      <expires_at>Sun, 10 Jan 2027 18:34:53 +0000</expires_at>
+      <guid>https://weworkremotely.com/remote-jobs/fjord-pine-software-back-end-developer-go-r-d</guid>
+      <link>https://weworkremotely.com/remote-jobs/fjord-pine-software-back-end-developer-go-r-d?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=remote-back-end-programming-jobs</link>
+    </item>
+    <item>
+      <title>Front-end contractor wanted</title>
+      <region>USA Only</region>
+      <country></country>
+      <state></state>
+      <skills></skills>
+      <category>Front-End Programming</category>
+      <type>Contract</type>
+      <description>&lt;img src="https://we-work-remotely.imgix.net/logos/0000/0004/logo.gif?ixlib=rails-4.0.0&amp;w=50&amp;h=50&amp;dpr=2&amp;fit=fill&amp;auto=compress" /&gt;
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; Remote
+    &lt;br /&gt;&lt;strong&gt;URL:&lt;/strong&gt; &lt;a href="https://example.org"&gt;https://example.org&lt;/a&gt;
+&lt;/p&gt;
+
+&lt;p&gt;Short-term front-end work.&lt;/p&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/remote-contractor-wanted-front-end?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-front-end-programming-jobs"&gt;https://weworkremotely.com/remote-jobs/remote-contractor-wanted-front-end?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-front-end-programming-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate></pubDate>
+      <expires_at>Sun, 10 Jan 2027 10:00:00 +0000</expires_at>
+      <guid>https://weworkremotely.com/remote-jobs/remote-contractor-wanted-front-end</guid>
+      <link>https://weworkremotely.com/remote-jobs/remote-contractor-wanted-front-end?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=remote-front-end-programming-jobs</link>
+    </item>
+  </channel>
+</rss>

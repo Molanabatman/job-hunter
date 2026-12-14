@@ -1,0 +1,233 @@
+# Seed list for the ats_boards table: public company job boards (Greenhouse, Lever, Ashby).
+# Verified against the live public APIs on 2026-12-14. Gathered from public remote-company lists.
+greenhouse:
+  - {slug: aestudio, company: AE Studio}
+  - {slug: affirm, company: Affirm}
+  - {slug: airbnb, company: Airbnb}
+  - {slug: alphasights, company: AlphaSights}
+  - {slug: anthropic, company: Anthropic}
+  - {slug: appen, company: Appen}
+  - {slug: aptoslabs, company: Aptos Labs}
+  - {slug: arizeai, company: Arize AI}
+  - {slug: array, company: Array}
+  - {slug: axios, company: Axios}
+  - {slug: backblaze, company: Backblaze}
+  - {slug: bitwarden, company: Bitwarden}
+  - {slug: brave, company: Brave}
+  - {slug: buildkite, company: Buildkite}
+  - {slug: bybit, company: Bybit}
+  - {slug: canonical, company: Canonical}
+  - {slug: chainguard, company: Chainguard}
+  - {slug: circleci, company: CircleCI}
+  - {slug: cloudflare, company: Cloudflare}
+  - {slug: coinbase, company: Coinbase}
+  - {slug: cortex, company: Cortex}
+  - {slug: cresta, company: Cresta}
+  - {slug: databricks, company: Databricks}
+  - {slug: datadog, company: Datadog}
+  - {slug: dataiku, company: Dataiku}
+  - {slug: discord, company: Discord}
+  - {slug: doximity, company: Doximity}
+  - {slug: dropbox, company: Dropbox}
+  - {slug: elastic, company: Elastic}
+  - {slug: expel, company: Expel}
+  - {slug: fastly, company: Fastly}
+  - {slug: fingerprint, company: Fingerprint}
+  - {slug: five9, company: Five9}
+  - {slug: fivetran, company: Fivetran}
+  - {slug: gemini, company: Gemini}
+  - {slug: gitlab, company: GitLab}
+  - {slug: grafanalabs, company: Grafana Labs}
+  - {slug: gusto, company: Gusto}
+  - {slug: gympass, company: Wellhub}
+  - {slug: honeycomb, company: Honeycomb}
+  - {slug: hudl, company: Hudl}
+  - {slug: ifit, company: iFit}
+  - {slug: intercom, company: Intercom}
+  - {slug: launchpotato, company: LaunchPotato}
+  - {slug: ledgy, company: Ledgy}
+  - {slug: lightningai, company: Lightning AI}
+  - {slug: lithic, company: Lithic}
+  - {slug: mattermost, company: Mattermost}
+  - {slug: monzo, company: Monzo}
+  - {slug: mozilla, company: Mozilla}
+  - {slug: neo4j, company: Neo4j}
+  - {slug: netlify, company: Netlify}
+  - {slug: okta, company: Okta}
+  - {slug: okx, company: OKX}
+  - {slug: openzeppelin, company: OpenZeppelin}
+  - {slug: oura, company: Oura}
+  - {slug: pantheon, company: Pantheon}
+  - {slug: pinterest, company: Pinterest}
+  - {slug: planetscale, company: PlanetScale}
+  - {slug: platformsh, company: Upsun (Platform.sh)}
+  - {slug: prolific, company: Prolific}
+  - {slug: pubnub, company: PubNub}
+  - {slug: purestorage, company: Pure Storage}
+  - {slug: reddit, company: Reddit}
+  - {slug: roadie, company: Roadie}
+  - {slug: roblox, company: Roblox}
+  - {slug: saasgroup, company: SaaS.group}
+  - {slug: securityscorecard, company: SecurityScorecard}
+  - {slug: sezzle, company: Sezzle}
+  - {slug: slice, company: Slice}
+  - {slug: smartsheet, company: Smartsheet}
+  - {slug: snorkelai, company: Snorkel AI}
+  - {slug: solarwinds, company: SolarWinds}
+  - {slug: sourcegraph91, company: Sourcegraph}
+  - {slug: sproutsocial, company: Sprout Social}
+  - {slug: squarespace, company: Squarespace}
+  - {slug: stabilityai, company: Stability AI}
+  - {slug: stackblitz, company: StackBlitz (Bolt.new)}
+  - {slug: storyblok, company: Storyblok}
+  - {slug: strike, company: Strike}
+  - {slug: stripe, company: Stripe}
+  - {slug: tailscale, company: Tailscale}
+  - {slug: tavily, company: Tavily}
+  - {slug: teravision, company: Teravision}
+  - {slug: thrivemarket, company: Thrive Market}
+  - {slug: turing, company: Turing}
+  - {slug: twilio, company: Twilio}
+  - {slug: typeform, company: Typeform}
+  - {slug: udacity, company: Udacity}
+  - {slug: vercel, company: Vercel}
+  - {slug: veriff, company: Veriff}
+  - {slug: verve, company: Verve}
+  - {slug: wikimedia, company: Wikimedia Foundation}
+  - {slug: wizeline, company: Wizeline}
+  - {slug: wrike, company: Wrike}
+  - {slug: youcom, company: You.com}
+  - {slug: zenrows, company: ZenRows}
+  - {slug: ziprecruiter, company: ZipRecruiter}
+  - {slug: zocdoc, company: Zocdoc}
+  - {slug: zoominfo, company: ZoomInfo}
+  - {slug: zscaler, company: Zscaler}
+lever:
+  - {slug: aerostrat, company: Aerostrat}
+  - {slug: animocabrands, company: Animoca Brands}
+  - {slug: bluecatnetworks, company: BlueCat Networks}
+  - {slug: bounteous, company: Bounteous}
+  - {slug: brightedge, company: BrightEdge}
+  - {slug: britecore, company: BriteCore}
+  - {slug: coinmarketcap, company: CoinMarketCap}
+  - {slug: fly, company: Fly.io}
+  - {slug: offchainlabs, company: Offchain Labs}
+  - {slug: olo, company: Olo}
+  - {slug: outreach, company: Outreach}
+  - {slug: pigment, company: Pigment}
+  - {slug: redoxengine, company: Redox}
+  - {slug: shakacode, company: ShakaCode}
+  - {slug: superside, company: Superside}
+  - {slug: swile, company: Swile}
+  - {slug: sysdig, company: Sysdig}
+  - {slug: teamsnap, company: TeamSnap}
+  - {slug: toptal, company: Toptal}
+  - {slug: veeva, company: Veeva Systems}
+  - {slug: verygoodsecurity, company: Very Good Security (VGS)}
+  - {slug: walkme, company: WalkMe}
+ashby:
+  - {slug: "1password", company: "1Password"}
+  - {slug: alan, company: Alan}
+  - {slug: alchemy, company: Alchemy}
+  - {slug: amplitude, company: Amplitude}
+  - {slug: apollo, company: Apollo.io}
+  - {slug: astronomer, company: Astronomer}
+  - {slug: attio, company: Attio}
+  - {slug: ava-labs, company: Ava Labs}
+  - {slug: blockstream, company: Blockstream}
+  - {slug: braintrust, company: Braintrust}
+  - {slug: buffer, company: Buffer}
+  - {slug: camunda, company: Camunda}
+  - {slug: capchase, company: Capchase}
+  - {slug: checkly, company: Checkly}
+  - {slug: chromatic, company: Chromatic}
+  - {slug: clickhouse, company: ClickHouse}
+  - {slug: clickup, company: ClickUp}
+  - {slug: cloudbees, company: Cloudbees}
+  - {slug: cognition, company: Cognition}
+  - {slug: cohere, company: Cohere}
+  - {slug: cribl, company: Cribl}
+  - {slug: decagon, company: Decagon}
+  - {slug: deepgram, company: Deepgram}
+  - {slug: depot, company: Depot}
+  - {slug: docker, company: Docker}
+  - {slug: elevenlabs, company: ElevenLabs}
+  - {slug: eneba, company: Eneba}
+  - {slug: fullstory, company: FullStory}
+  - {slug: goteleport, company: Teleport}
+  - {slug: harvey, company: Harvey}
+  - {slug: headway, company: Headway}
+  - {slug: hex, company: Hex}
+  - {slug: hightouch, company: Hightouch}
+  - {slug: hopper, company: Hopper}
+  - {slug: hostinger, company: Hostinger}
+  - {slug: influxdata, company: InfluxData}
+  - {slug: iterable, company: Iterable}
+  - {slug: kestra, company: Kestra}
+  - {slug: kit, company: Kit}
+  - {slug: knock, company: Knock}
+  - {slug: kong, company: Kong}
+  - {slug: lambda, company: Lambda}
+  - {slug: langchain, company: LangChain}
+  - {slug: lightning, company: Lightning Labs}
+  - {slug: linear, company: Linear}
+  - {slug: livekit, company: LiveKit}
+  - {slug: lumaai, company: Luma AI}
+  - {slug: mapbox, company: Mapbox}
+  - {slug: matter-labs, company: Matter Labs}
+  - {slug: moderntreasury, company: Modern Treasury}
+  - {slug: multiverse, company: Multiverse}
+  - {slug: mural, company: Mural}
+  - {slug: n8n, company: n8n}
+  - {slug: nord-security, company: Nord Security}
+  - {slug: nubank, company: Nubank}
+  - {slug: openai, company: OpenAI}
+  - {slug: paddle, company: Paddle}
+  - {slug: patreon, company: Patreon}
+  - {slug: paxos, company: Paxos}
+  - {slug: percona, company: Percona}
+  - {slug: perplexity, company: Perplexity}
+  - {slug: phantom, company: Phantom}
+  - {slug: pinecone, company: Pinecone}
+  - {slug: plaid, company: Plaid}
+  - {slug: pleo, company: Pleo}
+  - {slug: polygon-labs, company: Polygon Labs}
+  - {slug: poolside, company: Poolside}
+  - {slug: posthog, company: PostHog}
+  - {slug: prefect, company: Prefect}
+  - {slug: prelude, company: Prelude}
+  - {slug: qonto, company: Qonto}
+  - {slug: quicknode, company: QuickNode}
+  - {slug: quora, company: Quora}
+  - {slug: railway, company: Railway}
+  - {slug: ramp, company: Ramp}
+  - {slug: render, company: Render}
+  - {slug: resend, company: Resend}
+  - {slug: revenuecat, company: RevenueCat}
+  - {slug: rewind, company: Rewind}
+  - {slug: river, company: River}
+  - {slug: roboflow, company: Roboflow}
+  - {slug: sanity, company: Sanity}
+  - {slug: sardine, company: Sardine}
+  - {slug: searchapi, company: SearchApi}
+  - {slug: semgrep, company: Semgrep}
+  - {slug: socket, company: Socket}
+  - {slug: socure, company: Socure}
+  - {slug: speechmatics, company: Speechmatics}
+  - {slug: supabase, company: Supabase}
+  - {slug: surveymonkey, company: SurveyMonkey}
+  - {slug: taptapsend, company: Taptap Send}
+  - {slug: tavus, company: Tavus}
+  - {slug: temporal, company: Temporal}
+  - {slug: thoughtworks, company: Thoughtworks}
+  - {slug: trm-labs, company: TRM Labs}
+  - {slug: truelogic, company: Truelogic}
+  - {slug: turnkey, company: Turnkey}
+  - {slug: uipath, company: UiPath}
+  - {slug: vanta, company: Vanta}
+  - {slug: virtahealth, company: Virta Health}
+  - {slug: webflow, company: Webflow}
+  - {slug: workos, company: WorkOS}
+  - {slug: zapier, company: Zapier}
+  - {slug: zencastr, company: Zencastr}
+  - {slug: zip, company: Zip}

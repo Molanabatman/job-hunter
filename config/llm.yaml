@@ -1,0 +1,48 @@
+# AI model providers, tried in this order (SPEC.md section 4, "Model providers").
+# Model names change often: check them against each provider's live model list.
+# Checked on 14 Dec 2026 with the keys, using a real batch of 10 posts:
+# - gemini-flash-lite-latest is Gemini 3.5 Flash-Lite. It often answers 503 "high demand",
+#   so gemini_backup (3.1 Flash-Lite, its own free daily quota) comes next.
+# - NVIDIA's Nemotron thinks out loud by default: 46 s and up to 8k tokens a batch, often
+#   cut off empty. With thinking off it takes about 10 s.
+# - OpenRouter (checked again after the account allowed free endpoints): the free GLM and
+#   Gemma models answered 429 "rate-limited upstream"; the free Nemotron answered in 11-15 s.
+batch_size: 10
+post_chars: 6000
+timeout_seconds: 90
+providers:
+  - name: gemini
+    kind: gemini
+    model: gemini-flash-lite-latest
+    key_env: GEMINI_API_KEY
+    reset_timezone: America/Los_Angeles   # Google's daily quota resets at midnight Pacific
+    daily_requests: 450                   # stay under the free daily limit; Settings can override
+  - name: gemini_backup
+    kind: gemini
+    model: gemini-3.1-flash-lite
+    key_env: GEMINI_API_KEY
+    reset_timezone: America/Los_Angeles
+    daily_requests: 450
+  - name: openrouter
+    kind: openai
+    url: https://openrouter.ai/api/v1/chat/completions
+    model: google/gemma-4-31b-it:free
+    key_env: OPENROUTER_API_KEY
+    reset_timezone: UTC
+    daily_requests: 900
+    json_mode: true
+    # OpenRouter tries these in turn when the one above is busy (the free Gemma models were
+    # often rate-limited upstream). GLM was left out: it cannot run with reasoning off.
+    extra_body:
+      models: [google/gemma-4-26b-a4b-it:free, nvidia/nemotron-3.5-super-vl:free]
+      reasoning: {enabled: false}
+  - name: nvidia
+    kind: openai
+    url: https://integrate.api.nvidia.com/v1/chat/completions
+    model: nvidia/nemotron-3.5-super-vl-120b-a12b
+    key_env: NVIDIA_API_KEY
+    reset_timezone: UTC
+    daily_requests: 900
+    json_mode: false
+    extra_body:
+      chat_template_kwargs: {enable_thinking: false}

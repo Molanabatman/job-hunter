@@ -1,0 +1,33 @@
+# LinkedIn search plan (SPEC.md section 3, "LinkedIn"). Public: nothing personal here.
+#
+# Every run makes one search request per (location setup x keyword group), one
+# page each, newest first. 2 setups x 4 groups = 8 requests. Keep it small:
+# LinkedIn throttles datacenter IPs after a handful of pages.
+#
+# Keywords go to LinkedIn's own search box, which understands OR (upper case)
+# and "quoted phrases". Each guest search page holds at most 10 jobs, so keep
+# the terms close to real job titles: loose terms such as a bare "python" fill
+# the page with jobs that merely mention the word.
+
+# Posted-within window: max(min_window_hours, time since the last good run),
+# never more than max_window_hours.
+min_window_hours: 2
+max_window_hours: 48
+
+locations:
+  - name: worldwide_remote
+    location: Worldwide
+    remote_only: true      # sends f_WT=2 (the "remote" filter)
+  - name: pakistan
+    location: Pakistan
+    remote_only: false
+
+keyword_groups:
+  - name: ai
+    keywords: '"AI engineer" OR "LLM engineer" OR "generative AI" OR "machine learning engineer" OR "ML engineer" OR "computer vision engineer"'
+  - name: backend
+    keywords: '"backend developer" OR "backend engineer" OR "python developer" OR "node.js developer" OR "java developer" OR "kotlin developer"'
+  - name: frontend
+    keywords: '"frontend developer" OR "frontend engineer" OR "react developer" OR "next.js developer" OR "full stack developer" OR "full stack engineer" OR "MERN stack"'
+  - name: automation
+    keywords: '"automation engineer" OR n8n OR zapier OR RPA OR "SEO specialist" OR "shopify developer" OR "wordpress developer"'

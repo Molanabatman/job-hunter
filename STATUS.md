@@ -1,34 +1,111 @@
 # Status
 
-Last updated: 13 Dec 2026.
+Last updated: 14 Dec 2026.
+
+The owner asked for speed: work on later milestones runs in parallel (sub-agents), while milestone checks and the hard rules still apply.
 
 ## Milestones
 
 | # | State |
 |---|---|
-| M0 Repo and safety rails | Built and tested. Waiting for the user's check. Not committed yet. |
-| M1 to M12 | Not started. |
+| M0 Repo and safety rails | Done, committed and pushed. CI green. |
+| M1 Database | Live on Supabase (Singapore). Migrations applied, CVs in the private bucket, 228 company boards seeded. `scripts/check_m1.py`: 21 of 21 pass. Waiting for the owner's check. Templates and blocklist are seeded after template approval. |
+| M2 Collector, first sources | Ran twice against the live database (LinkedIn and Indeed left out, as they belong to M5): the first run saved 29 jobs, the second added no repeats. Waiting for the owner's check. |
+| M3 Rules and AI model | Report of 50 live posts in `private/m3_report.md`. Waiting for the owner's check. |
+| M4 Cloud schedule | `collect.yml` (with secrets), `backup-clock.yml`, the clock migration and `scripts/setup_clock.py` written. Waiting for Supabase and the GitHub token. |
+| M5 LinkedIn and Indeed | Both written and tested. LinkedIn search checked live (job pages not yet, see the problem note). Indeed live dry run: 70 jobs, 36 kept, 3 requests. The three-day log needs the cloud schedule (M4). |
+| M6 Dashboard | Login, session, data layer, shell, desktop alerts, Apply by hand, Tracker and Health written and checked with made-up data. Waiting for Supabase and Vercel to check with real data. |
+| M8 Drafts | Collector side done and tested: address checks, DNS check, template filling, drafts for saved jobs, for later duplicates with an email and for jobs classified later. Ready to send page done (Send, Edit, Skip, failed-send Retry, counter, mode banner) and checked with made-up data. Drafts appear only after the templates are approved and seeded. |
+| M9 Sending | Send code and Send button written (Gmail SMTP through `claim_send`, test mode by default). Waiting for Supabase, Vercel and the Gmail app password for the real test. |
+| Settings page | Done and checked with made-up data: sending (mode, pause, cap, gap), sender name and signature, templates, blocklist, sources, Apify, alert switches. |
+| M7 Company boards | Done in code: clients, "ats" source and a seed list of 228 boards (101 Greenhouse, 22 Lever, 105 Ashby), all checked live. Dry run: 60 boards in 20 s. |
+| M11 Trials | Rozee.pk blocked (see the problem note). Glassdoor and Google Jobs in progress. |
+| Others | M10 (X, Reddit and the LinkedIn fallback through Apify) in progress. M12 not built (only if the owner says yes). |
+
+## Live source check (14 Dec 2026, one run each)
+
+| Source | Jobs | Fresh (48h) | Requests | Note |
+|---|---|---|---|---|
+| hn | 2 | 2 | 2 | Mid-month: few new posts. |
+| remoteok | 100 | 4 | 1 | Feed lags about a day. Most say "US Only". |
+| remotive | 12 | 0 | 1 | A cached snapshot of 12 jobs, delayed 24h on purpose. Adds little. |
+| wwr | 516 | 54 | 2 | All-jobs feed plus the full-stack feed. |
+| workingnomads | 37 | 0 | 1 | Only a small sponsored slice of the board. Adds little. |
+| himalayas | 100 | 100 | 5 | About 120 jobs an hour, many non-tech. |
+| arbeitnow | 300 | 287 | 1 | Mostly on-site in Germany; the pipeline filters. |
+| jobicy | 100 | 86 | 1 | Legacy endpoint still works; a newer one exists. |
+| greenhouse / lever / ashby | per board | few | 1 per board | Greenhouse needs 1 more request per new matching job. |
 
 ## Choices made
 
-- **M0 commit guard.** Git hooks in `.githooks/` run `scripts/check_public.py` on every commit, commit message and push. It blocks private paths, email addresses (except example domains), Pakistani phone numbers and every term in the git-ignored `private/forbidden_terms.txt`. CI runs the same check without the private list.
-- **M0 log safety, two layers.** In-process: `collector/log.py` withholds any log line with an at-sign, hides exception messages in tracebacks and quiets HTTP libraries; the run fails if anything was withheld. In CI: all collector output is piped through `collector/log_guard.py`, which withholds such lines and fails the step.
-- **M0 extra workflow.** `tests.yml` runs the public-repo check and `pytest` on each push to main. It is not triggered by pull requests. The spec lists only `collect.yml` and `backup-clock.yml`; this one makes "a test fails the build" real.
-- **M0 workflow input.** `collect.yml` takes a `trigger` input (`manual` or `clock`) so runs can be told apart on the Health page. The Supabase clock (M4) will send `trigger=clock` in its request body.
-- **M0 action pinning.** Actions are pinned to commit SHAs (checkout v7.0.1, setup-python v7.1.0). Checkout does not keep the token.
-- **M0 Python.** Local venv on Python 3.13 (3.12 is not installed); CI uses 3.12 as the spec says.
-- **M0 line endings.** `.gitattributes` stores text files with LF.
-- **M0 no `.env.example`.** The spec ignores `.env*`, so there is no committed example. A local `.env` with empty names exists.
-- **M0 extra ignores.** `*.pdf`, `*.log`, `.claude/settings.local.json` and build folders, on top of the spec's list.
+- **Commit guard.** Git hooks in `.githooks/` run `scripts/check_public.py` on every commit, commit message and push. It blocks private paths, email addresses (except example domains), Pakistani phone numbers and every term in the git-ignored `private/forbidden_terms.txt`. CI runs the same check without the private list.
+- **Log safety, two layers.** In-process: `collector/log.py` withholds any log line with an at-sign, hides exception messages and quiets HTTP libraries; the run fails if anything was withheld. In CI: collector output is piped through `collector/log_guard.py`, which does the same and fails the step.
+- **Extra workflow.** `tests.yml` runs the public-repo check, `pytest` and the database tests on each push to main. Not triggered by pull requests.
+- **Workflow input.** `collect.yml` takes a `trigger` input (`manual` or `clock`). The Supabase clock (M4) will send `trigger=clock`.
+- **Repo settings.** Workflows from outside contributors' pull requests need approval; the default workflow token is read-only.
+- **Action pinning.** Actions are pinned to commit SHAs. Checkout does not keep the token.
+- **Python.** Local venv on 3.13; CI uses 3.12.
+- **No `.env.example`.** The spec ignores `.env*`; a local `.env` with empty names exists.
+- **Supabase client.** The collector uses a thin `httpx` client for the REST and Storage APIs (`collector/db.py`) instead of `supabase-py`: fewer dependencies, full control over what errors can contain. Still HTTPS only, as the spec requires.
+- **Schema additions.** `drafts.claimed_at` (so the cap and gap count sends still in flight) and `ats_boards.fail_streak` (to switch off boards that keep failing, e.g. EU-hosted boards that 404). The public API roles have no table or function rights at all.
+- **Sending guard details.** `claim_send` serialises claims with a lock. The minimum gap can be raised in Settings but never below 45 seconds. The blocklist is checked again at send time. A test-mode send leaves the draft `ready` (so the real send can happen after go-live) and does not count toward the cap.
+- **Database tests.** `supabase/tests` runs the functions on PGlite (Postgres in Node). Migration 3 (pg_cron, storage) needs real Supabase.
+- **Template approval gate.** `scripts/seed_private.py` seeds templates, signature and sender name only when `private/templates.yaml` says `approved: true`. The blocklist is seeded either way (the current employer goes on it from day one).
+- **Sources.** A source can start switched off (`default_enabled = False` on the class: trials and paid sources); once its row exists, the Settings switch wins, and `--only` still runs it for a test. Remotive and Working Nomads stay on (one request a run). Each source module lists its classes in `SOURCES`; `registry.py` finds them, so adding a source touches no shared file. Board clients do the same with `CLIENT`. Parsers raise on an unexpected payload, so a broken API shows as a failed run, not as zero jobs.
+- **Ashby descriptions** are converted only for jobs that pass the title rule (big boards hold 900+ jobs). Lever slugs keep their case (the API is case-sensitive). Arbeitnow's remote flag is trusted only when true.
+- **`html_to_text`** keeps a link's target when the link text does not show it (hidden mailto addresses, shortened URLs) and keeps list bullets on the same line as their text.
 
-## Differs from the spec (waiting for the user's answer)
+- **Rules.** Keyword lists in `config/rules.yaml`. Remote with Pakistan named in the place counts as tier 1. Region-limited remote is tier 2 with the region shown. A post the rules cannot read (a malformed link, for example) is dropped with reason `rule_error` instead of failing its source.
+- **Model step order.** The rules run per source, then cross-source duplicates are removed, then every survivor of the run goes to the model together (batches of 10). Batching per run, not per source, keeps calls near one per run: per-source batching would pass Gemini's ~500 requests a day.
+- **Supabase project.** Created through the Management API with the owner's access token: `job-hunter`, Singapore. The database password was generated locally and is kept only in `.env`. `scripts/seed_boards.py` loads `config/ats_seed.yaml` into `ats_boards` (keeps existing rows).
+- **Model providers.** Order and model names in `config/llm.yaml`. Tested live on 14 Dec with a real batch of 10 posts: Gemini 3.5 Flash-Lite (the "latest" alias) often answers 503 "high demand", so a second Gemini model (3.1 Flash-Lite, its own free daily quota) follows it as `gemini_backup`. NVIDIA's model thinks out loud by default (46 s, up to 8k tokens, often cut off empty), so thinking is switched off (10 s). OpenRouter: the free GLM and Gemma models were rate-limited upstream in every test; the request lists fallback models (Gemma 31B, Gemma 26B, then Nemotron) so OpenRouter picks one that answers.
+- **Hook check.** The hook may only describe the post. The prompt asks for "I saw ..."; the code drops any hook with first-person words after that opening ("I have experience in ...", "my", "we"), because the backup model wrote claims about the sender. A dropped hook leaves its line out of the email. A daily quota error (or 402) parks a provider until midnight in its own time zone (Pacific for Gemini); a per-minute limit or two failed calls park it for the run. Counts go to `usage` as `llm:<provider>` (requests) and `llm:<provider>:out`. All model calls in one run share a 150-second budget, so the 8-minute job always finishes. Settings `llm_daily_quotas` (e.g. `{"gemini": 450}`) overrides the per-provider daily limit.
+- **Model answer checks.** Email must be in the post, also in "[at]"/"(at)"/" at "-with-"dot" forms. First name must appear capitalised in the post outside any address or link. Hook: at most 30 words, no link, no at-sign. A company name from the model is used only when the source gave none and the name is in the post. An answer with an unknown track goes to the next provider.
+- **After the model.** Dropped as `not_hiring` (also for suspected scams), `no_track`, `years` (over 3), `unpaid` (unpaid or commission-only). A Hacker News post the model reads as on-site is dropped unless it is in Pakistan. Tier 4 also applies when the model's track is `seo_web`.
+- **Contact details** (checked email, first name, hook) stay with the job in memory for now: the drafts step (M8) uses them. `kind` stays `manual` until M8 makes drafts.
+- **Unclassified jobs.** When no provider answers, the job is saved with a keyword track (`track_keywords` in `rules.yaml`), tag `unclassified` and `classified_by = 'rules'`. Each later run classifies up to 20 of them; one the model drops is deleted (only while its status is `new`).
+- **`tzdata`** is a collector dependency (Windows has no time-zone database).
+- **Post time.** A job saved without a post time gets its first-seen time, and a future date is cut to now, so "newest first" sorts correctly in the database.
+- **Clock.** The repo name for the clock lives in the `settings` row `github_repo` (set by `scripts/setup_clock.py`), not in the SQL. The cron job sends nothing until both that row and the Vault secret `github_pat` exist. `clock_status()` returns the last cron runs and GitHub's status codes for the Health page.
+- **Backup clock.** Runs at minutes 7, 22, 37 and 52. It skips every step while the `SUPABASE_URL` secret is missing, so it does not fail (and email) every 15 minutes before setup. Secrets go only to the collect step.
+- **LinkedIn.** Searches use LinkedIn's OR syntax, 4 keyword groups (`config/linkedin.yaml`), 10 jobs per page. A throttled job page (429/999) defers the job to the next run and stops further job-page requests that run; the run log shows a `deferred` count.
+- **Indeed.** JobSpy 1.5.0 (about 130 MB with pandas; cached in CI). Searches by title (`title:(a OR "b c" ...)`) in Pakistan and remote on the US and UK sites (`config/indeed.yaml`), one page of up to 100 each. JobSpy hides refusals; the adapter turns an empty answer with an error into a failure. Indeed gives dates only: a post time is no earlier than the start of the window asked for.
+- **Drafts.** Role addresses, blocklist, "emailed before" (a sent or sending draft) and a DNS check (DNS over HTTPS, so no new dependency; only the employer's domain is looked up). When the DNS lookup itself fails, the draft is still made. A later duplicate whose post has an email the kept job lacks goes to the model only for that email, and the draft attaches to the kept job. Jobs saved unclassified get their draft when a later run classifies them. A job with a draft has `kind = 'email'`.
+- **Sending.** Test mode unless `SEND_MODE` is exactly `live`, so a typo or a missing value cannot send for real. A test email goes to your own address with the real recipient in the subject (`[Test for ...]`), and the draft stays ready. The CV is fetched after `claim_send`, so the attached file is the one the claim saw. A failed send saves a short reason with the SMTP code on the draft (never the server's text); a dropped connection says to check the Sent folder before retrying, because the email may have gone out. A send that never finished stays `sending` (it still counts for the cap and the one-per-address rule) and is shown on Ready to send. The one-per-address override is a second, separate click after the refusal. The From name comes from the `sender_name` setting.
+- **Settings limits.** Daily cap 0 to 50, gap 45 to 3600 seconds, source interval 5 to 1440 minutes, Apify cap 0 to 100 dollars. A template must keep `{greeting}`.
+- **Ready to send filters.** The spec gives Ready to send the same filters as Apply by hand, whose age filter defaults to 48 hours; a draft goes stale after 48 hours, so that default would hide every stale draft. Ready to send therefore adds an "Any" age choice and uses it by default. Each list page remembers its own filter choice.
+- **Tracker.** "Back to new" on a job whose email went out puts it back to `sent`, so the record is kept.
+- **Dashboard.** Next.js 16 with Cache Components on (the new default; the opt-out goes away in the next major version). The login check runs twice: in `src/proxy.ts` and in the data layer before every read or change. The cookie is `v1.<expiry>.<HMAC-SHA256>` with `SESSION_SECRET`; only the canonical encoding is accepted. The browser never talks to Supabase. Headers: no-index, no framing, no referrer (job sites do not see where a click came from). `DASHBOARD_FIXTURES=1` serves made-up data in development only; production builds ignore it. `dashboard/AGENTS.md` is written by `next dev` and is committed so the tree stays clean.
 
-- Supabase is retiring the legacy `service_role` key at the end of 2026. Plan: use the new secret key (`sb_secret_...`) under the same env name `SUPABASE_SERVICE_ROLE_KEY`.
-- A local-only `SUPABASE_DB_URL` (session pooler) is added to `.env` to apply migrations from this machine.
-- Proposed: the AI model also returns the role title, for free-text posts that have none.
+## Differs from the spec (waiting for the owner's answer)
+
+- Supabase is retiring the legacy `service_role` key at the end of 2026: use the new secret key (`sb_secret_...`) under the same env name `SUPABASE_SERVICE_ROLE_KEY`.
+- A local-only `SUPABASE_DB_URL` (session pooler) in `.env` to apply migrations.
+- The AI model also returns the role title. It is used only for free-text posts (Hacker News), which have none.
+- The provider chain has a second Gemini model: Gemini, Gemini backup, OpenRouter, NVIDIA (see Model providers).
+
+## Problem note: Rozee.pk blocks automated requests
+
+- **Spec:** Rozee.pk is a trial source in M11 (60 min, off by default).
+- **What happened (14 Dec, 5 requests, 3 s apart):** every path, robots.txt included, answered 403 with a Cloudflare managed challenge (`cf-mitigated: challenge`, a "Just a moment..." page that needs a browser running JavaScript). No official API or feed exists.
+- **Tried:** robots.txt, the home page, one search page and one feed path, with curl and with the collector's client. Stopped there, on purpose.
+- **Options:**
+  1. Drop Rozee and cover Pakistan through Indeed (Pakistan search) and LinkedIn (Pakistan searches). Recommended: it costs nothing.
+  2. A paid Apify Rozee scraper under the Apify cap. It gets past the block on Apify's side, which may break Rozee's terms.
+  3. Ask Rozee for partner or feed access.
+
+## Problem note: LinkedIn job pages may be refused
+
+- **Spec:** LinkedIn's job page is fetched for new jobs that pass the title rule, 0 to 5 per run.
+- **What happened (14 Dec, from a home connection):** the search request returned 200 with 10 jobs. The first job-page request, seconds later, returned 429 with a JavaScript challenge page.
+- **Tried:** nothing more, on purpose: the rule is to stop on a 429.
+- **Effect if GitHub's servers get the same:** LinkedIn jobs are found but never get a description, so they are deferred each run and dropped after 48 hours.
+- **Options:**
+  1. Wait for the M5 three-day log from GitHub, which shows the real refusal rate. Recommended; no change needed now.
+  2. If job pages keep failing, keep LinkedIn jobs without a description: the title, company and place still go to Apply by hand. This loses the years check and the model's details for those jobs.
+  3. Switch on the Apify LinkedIn fallback (costs money; the spec already allows it).
 
 ## Open questions
 
-- Role title for Hacker News, X and Reddit posts (see above).
 - M9 says "go live at 10 a day", but the default cap is 15.
-- Git identity for public commits, and the repo owner and name.
+- Several boards ask for a link back and credit (Remote OK, Remotive, Himalayas, Jobicy, Arbeitnow, WWR). The dashboard is private, but job cards should still show the source name and link to the board's page.

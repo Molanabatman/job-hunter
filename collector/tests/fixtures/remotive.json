@@ -1,0 +1,67 @@
+{
+  "00-warning": "Remotive main domain moved to remotive.com ! Please make your API calls on remotive.com/api/remote-jobs instead of remotive.io now ;) Legacy endpoint remotive.io/api/remote-jobs will be terminated in June 2022. Thank you!",
+  "0-legal-notice": "Legal warning - Hey, thanks for using Remotive's API, we appreciate it! Please link back to the URL found on Remotive AND mention Remotive as a source in order to Remotive to get traffic from your listing. Jobs displayed are delayed by 24 hours. Please note that there is absolutely no need to request Remotive Job data too frequently.",
+  "job-count": 4,
+  "total-job-count": 4,
+  "jobs": [
+    {
+      "id": 9900001,
+      "url": "https://remotive.com/remote-jobs/software-dev/senior-python-engineer-9900001",
+      "title": "Senior Python Engineer",
+      "company_name": "Brightfern Systems ",
+      "company_logo": "https://remotive.com/job/9900001/logo",
+      "category": "Software Development",
+      "tags": ["python", "django", "postgresql", "AWS"],
+      "job_type": "full_time",
+      "publication_date": "2026-12-11T20:18:13",
+      "candidate_required_location": "Worldwide",
+      "salary": "$140k - $170k",
+      "description": "<p class=\"h3\">Brightfern Systems builds routing software for small fleets &amp; depots.</p><ul><li>Own Django services</li><li>Postgres &amp; Redis</li></ul><p style=\"margin: 0px; padding: 0px;\">Questions? Write to <a href=\"mailto:careers@example.com\">careers@example.com</a>.</p>",
+      "company_logo_url": "https://remotive.com/job/9900001/logo"
+    },
+    {
+      "id": 9900002,
+      "url": "https://remotive.com/remote-jobs/software-dev/frontend-developer-react-typescript-9900002",
+      "title": "Frontend Developer (React & TypeScript)",
+      "company_name": "Lumenwave Analytics",
+      "company_logo": "https://remotive.com/job/9900002/logo",
+      "category": "Software Development",
+      "tags": ["react", "typescript", "frontend"],
+      "job_type": "contract",
+      "publication_date": "2026-12-11T00:45:48",
+      "candidate_required_location": "Europe, EMEA, Germany, European timezones",
+      "salary": "",
+      "description": "<p dir=\"ltr\" style=\"line-height: 1.38;\"><span>Build dashboards in React.</span></p><p>Overlap with CET working hours is required.</p>"
+    },
+    {
+      "id": 9900003,
+      "url": "https://remotive.com/remote-jobs/customer-service/support-engineer-9900003",
+      "title": "Support Engineer",
+      "company_name": "Tidepool Robotics",
+      "company_logo": "https://remotive.com/job/9900003/logo",
+      "category": "Customer Service",
+      "tags": [],
+      "job_type": "",
+      "publication_date": null,
+      "candidate_required_location": "",
+      "salary": "$14 - $20/hour",
+      "description": "<style>.x { color: red; }</style><p>Help customers debug robot&nbsp;fleets.</p><p>Shifts &amp; weekends may apply.</p>",
+      "company_logo_url": "https://remotive.com/job/9900003/logo"
+    },
+    {
+      "id": 9900004,
+      "url": "https://remotive.com/remote-jobs/software-dev/data-engineer-9900004",
+      "title": "Data Engineer",
+      "company_name": "Copperline Software",
+      "company_logo": "https://remotive.com/job/9900004/logo",
+      "category": "Software Development",
+      "tags": ["sql", "airflow"],
+      "job_type": "part_time",
+      "publication_date": "2026-11-24T10:31:32",
+      "candidate_required_location": "Americas, LATAM, Canada, USA timezones",
+      "salary": "$3.5k–$5k/month",
+      "description": "<p>Maintain Airflow pipelines.</p>",
+      "company_logo_url": "https://remotive.com/job/9900004/logo"
+    }
+  ]
+}

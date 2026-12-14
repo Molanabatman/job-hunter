@@ -1,0 +1,123 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "11111111-aaaa-4bbb-8ccc-000000000001",
+      "title": "Senior Backend Engineer",
+      "department": "Engineering",
+      "team": "Platform",
+      "employmentType": "FullTime",
+      "location": "Remote - US",
+      "secondaryLocations": [
+        {
+          "location": "Canada",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "",
+              "addressCountry": "Canada",
+              "addressLocality": ""
+            }
+          }
+        },
+        {
+          "location": "Germany",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Germany",
+              "addressCountry": "Germany",
+              "addressLocality": "Germany"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-12-13T09:15:42.118+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "postalCode": "",
+          "addressRegion": "",
+          "addressCountry": "United States",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000001",
+      "applyUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000001/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">Hi &amp; welcome! We build warehouse robots at <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://example.org/about\"><u>Northwind Robotics</u></a>.</p><h2>What you'll do</h2><ul><li><p style=\"min-height:1.5em\">Design APIs in Python &amp; Go</p></li><li><p style=\"min-height:1.5em\">Run services on Kubernetes</p></li></ul><p style=\"min-height:1.5em\">Questions? Write to <a href=\"mailto:name@example.com\"><u>name@example.com</u></a>.</p>",
+      "descriptionPlain": "Hi & welcome! We build warehouse robots at Northwind Robotics https://example.org/about.\n\nWhat you'll do\n\nDesign APIs in Python & Go\n\nRun services on Kubernetes\n\nQuestions? Write to name@example.com."
+    },
+    {
+      "id": "11111111-aaaa-4bbb-8ccc-000000000002",
+      "title": "Product Designer",
+      "department": "Design",
+      "team": "Product Design",
+      "employmentType": "FullTime",
+      "location": "San Francisco",
+      "secondaryLocations": [],
+      "publishedAt": "2026-11-02T16:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "California",
+          "addressCountry": "United States",
+          "addressLocality": "San Francisco"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000002",
+      "applyUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000002/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">Three days a week in our office.</p>",
+      "descriptionPlain": "Three days a week in our office."
+    },
+    {
+      "id": "11111111-aaaa-4bbb-8ccc-000000000003",
+      "title": "Field Technician (Contract)",
+      "department": "Operations",
+      "team": "Field Services",
+      "employmentType": "Contract",
+      "location": "Berlin, Germany ",
+      "secondaryLocations": [],
+      "publishedAt": null,
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Berlin",
+          "addressCountry": "Germany",
+          "addressLocality": "Berlin"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000003",
+      "applyUrl": null,
+      "descriptionHtml": "",
+      "descriptionPlain": "Install and service robots at customer sites."
+    },
+    {
+      "id": "11111111-aaaa-4bbb-8ccc-000000000004",
+      "title": "Confidential Search",
+      "department": "People",
+      "team": "Recruiting",
+      "employmentType": "FullTime",
+      "location": "Remote - US",
+      "secondaryLocations": [],
+      "publishedAt": "2026-12-01T10:00:00.000+00:00",
+      "isListed": false,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "United States",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000004",
+      "applyUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000004/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">Reachable by direct link only.</p>",
+      "descriptionPlain": "Reachable by direct link only."
+    }
+  ]
+}

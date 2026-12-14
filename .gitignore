@@ -21,3 +21,6 @@ node_modules/
 supabase/.temp/
 supabase/.branches/
 .vscode/
+
+# Browser-test tool output (screenshots, logs)
+.playwright-mcp/
