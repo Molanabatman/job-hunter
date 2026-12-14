@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit message that contains private data. See scripts/check_public.py.
+if command -v python >/dev/null 2>&1; then PY=python; else PY=py; fi
+exec "$PY" scripts/check_public.py --message "$1"

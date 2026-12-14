@@ -1,0 +1,4 @@
+#!/bin/sh
+# Last check of every file in HEAD before it goes public. See scripts/check_public.py.
+if command -v python >/dev/null 2>&1; then PY=python; else PY=py; fi
+exec "$PY" scripts/check_public.py --tree HEAD

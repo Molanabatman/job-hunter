@@ -1,0 +1,23 @@
+# ---- Private: never commit (the repo is public) ----
+cvs/
+private/
+CONTEXT.md
+PROMPT.md
+BUILD_PROMPT.md
+*_INTERVIEW_REFERENCE.md
+.env*
+*.pdf
+
+# ---- Local tooling ----
+.claude/settings.local.json
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+node_modules/
+.next/
+.vercel/
+supabase/.temp/
+supabase/.branches/
+.vscode/

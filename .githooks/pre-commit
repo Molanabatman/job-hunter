@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit that would make private data public. See scripts/check_public.py.
+if command -v python >/dev/null 2>&1; then PY=python; else PY=py; fi
+exec "$PY" scripts/check_public.py --staged

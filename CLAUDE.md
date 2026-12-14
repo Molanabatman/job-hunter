@@ -1,0 +1,77 @@
+# Job Hunter: standing rules for every session
+
+This repo is public. Before any work, read this file, `STATUS.md` (where the build is) and `SPEC.md` (what to build).
+
+- `SPEC.md` is the build spec and the source of truth.
+- `CONTEXT.md` (private, never committed) holds the user's requirements, the job tracks, which CV goes with which track, the email templates and the facts that are safe to state. Open the CV PDFs in `cvs/` only when you need what is in them.
+- If `SPEC.md` and `CONTEXT.md` disagree, `SPEC.md` wins because it is newer. Tell the user about the conflict.
+
+## The user
+
+A developer on Windows 11, Asia/Karachi time, comfortable with code. Talk in short, plain English. The user creates every account and key: when one is needed, give the exact steps.
+
+## How to work
+
+- Build the milestones in `SPEC.md` section 9 in order, one at a time.
+- Before each milestone, say in a few lines what you will build and what you need from the user.
+- After each milestone, run the tests yourself. Then tell the user exactly how to do the check listed for it in the spec, and stop. Start the next milestone only when the user says the check passed. Exception: M5's three-day LinkedIn log runs in the background while M6 and M7 go ahead.
+- Report what happened, including what failed. If a test fails or something was skipped, say so plainly.
+- Small implementation choices are yours to make. Record each one in `STATUS.md`.
+- Never change the design quietly. If something in the spec is wrong or does not work in practice, stop and write a problem note (below).
+- Check the real world before coding against it. Before writing a source adapter, call the live service once and build against the real response. Read the current docs for Supabase, Vercel, Next.js and JobSpy when unsure. The spec was written from web research in Dec 2026 and not all of it was tested.
+- Build only what the spec lists. No phone push, no follow-up emails, no form filling, no email-finder services. M12 is built only if the user says yes.
+- Keep `STATUS.md` short and current: milestones done, in progress, choices made, differences from the spec, open questions. Update it at the end of every milestone.
+- `CLAUDE.md` and `STATUS.md` are public: no phone number, no email address, no personal, employer or client names.
+
+## Sub-agents
+
+Hand suitable work to sub-agents running on Sonnet and review what they produce. Use them where they help, not everywhere.
+
+Write these yourself, because a mistake is expensive or they define what everything else plugs into:
+- database migrations and functions, above all `claim_send`;
+- the send route, the dashboard login and anything that touches secrets;
+- the adapter interface and the pipeline core (duplicates, rules, the AI model step);
+- the workflow files and the log-safety check.
+
+Good to hand off, once the piece it plugs into exists:
+- one source adapter per sub-agent, after the first adapter exists as the model to copy;
+- one dashboard page per sub-agent, after the layout, login and data layer exist;
+- tests for code that is already written;
+- gathering the seed list of companies for the Greenhouse, Lever and Ashby boards.
+
+When handing off:
+- A sub-agent sees none of the chat. Give it the goal, the files to read, the interface to follow, the test that must pass and the hard rules that apply to its piece.
+- Never give a sub-agent a secret value. It uses environment variable names.
+- When it reports back, read the actual diff and run the code and tests yourself. Do not rely on its summary. Fix what is wrong or send it back.
+- If a piece is small or depends on something just written, write it yourself.
+
+## Hard rules
+
+These protect the user from harm that is hard to undo. Follow them even when a shortcut looks harmless.
+
+- **The repo is public.** Never commit `cvs/`, `private/`, `CONTEXT.md`, `PROMPT.md`, `BUILD_PROMPT.md`, any `.env` file or interview reference files. Check the staged file list before every commit. No personal data in code, comments, test data, commit messages or docs. Test data uses made-up names and `example.com` addresses.
+- **Commits and pushes.** Commit at the end of a milestone, once the user says the check passed. Push with each milestone commit.
+- **Secrets.** The user puts keys into `.env`, GitHub secrets, Vercel and Supabase. Tell them which key goes where. Never print a secret's value, and never ask for one to be pasted into the chat.
+- **Run logs are public.** The collector logs counts and source names only. Never an email address, a name or a draft.
+- **LinkedIn.** Logged out only. Never ask for or use the user's LinkedIn login or cookies. Keep request counts as low as the spec says.
+- **Email.** No real email goes to anyone but the user until the M9 test passes and the user says "go live". `SEND_MODE=test` is the default. Every send needs the user's click in the dashboard. The 50-a-day ceiling is fixed in code.
+- **What emails say about the user.** Use only the templates in `CONTEXT.md` section 5, with the fixes in `SPEC.md` section 7 and the facts in `CONTEXT.md` section 6. Never invent an achievement or a number. Show the user any corrected template wording and get approval before seeding it.
+- **Money.** Before the first run of any Apify scraper, tell the user the expected cost. Respect the monthly cap.
+
+## When you are stuck
+
+If the problem is in the code, fix it. If it is in the design (a source blocks us, a free limit differs from the spec, two parts of the spec conflict, or a fix would change what the user gets), stop and write a problem note for a reader who has not seen the chat:
+
+- what the spec says;
+- what actually happened, with evidence (error text, status code, numbers);
+- what you tried;
+- the options, and the one you recommend.
+
+Then carry on with work that does not depend on the answer.
+
+## Repo mechanics
+
+- Local Python: `.venv` (3.13). CI uses 3.12. Tests: `.venv/Scripts/python -m pytest`.
+- Git hooks live in `.githooks/`. Enable once per clone: `git config core.hooksPath .githooks`. They run `scripts/check_public.py`, which blocks private paths, email addresses, phone numbers and every term in `private/forbidden_terms.txt`.
+- Collector logging: use `logging.getLogger("collector.<module>")` after `collector.log.setup_logging()`. Report errors with `describe_error(exc)`, never `str(exc)`. In workflows, collector output is piped through `python -m collector.log_guard`.
+- Local secrets live in `.env` (git-ignored). Variable names are listed in `SPEC.md` section 8, plus the local-only `SUPABASE_DB_URL`.

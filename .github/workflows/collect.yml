@@ -1,0 +1,43 @@
+# The collector. Started every 5 minutes by the Supabase clock (M4) through
+# GitHub's "run workflow" API, or by hand from the Actions tab.
+# Run logs are public: all output goes through collector.log_guard, which
+# withholds any line containing an at-sign and then fails the run.
+name: collect
+
+on:
+  workflow_dispatch:
+    inputs:
+      trigger:
+        description: Who started this run
+        type: choice
+        options: [manual, clock]
+        default: manual
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collector   # shared with backup-clock.yml, so runs never overlap
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: python -m pip install --quiet -r collector/requirements.txt
+
+      - name: Collect
+        shell: bash # GitHub runs this with -eo pipefail, so a guard failure fails the step
+        env:
+          TRIGGER: ${{ inputs.trigger || 'manual' }}
+        run: python -m collector.main --trigger "$TRIGGER" 2>&1 | python -m collector.log_guard
