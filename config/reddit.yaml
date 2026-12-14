@@ -1,0 +1,24 @@
+# Reddit hiring posts, run through an Apify actor (collector/sources/reddit.py). Public: nothing personal here.
+#
+# The actor is free to use: only Apify's compute is billed. The source's row in the sources table starts
+# switched off, and it runs every 6 hours. One actor run per subreddit, a few at a time. The run is capped
+# at max_charge_usd, and the month's total at the apify_monthly_cap_usd setting (SPEC.md section 3).
+
+actor: red_crawler/reddit-content-fetcher
+
+# Subreddits to read, newest posts first. Only "[Hiring]" posts are kept (not "[For Hire]").
+subreddits:
+  - forhire
+  - jobbit
+  - remotejs
+  - hiring
+
+# Posts asked for per subreddit and run.
+limit: 25
+
+# The most one run (one subreddit) may cost, in dollars. Apify stops the run there.
+max_charge_usd: 0.01
+
+# Apify run settings. 512 MB is the actor's minimum.
+memory_mb: 512
+run_timeout_seconds: 90

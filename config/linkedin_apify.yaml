@@ -1,0 +1,36 @@
+# LinkedIn through Apify: the fallback for when LinkedIn refuses GitHub's servers
+# (collector/sources/linkedin_apify.py). Public: nothing personal here.
+#
+# It runs only while the Settings switch "linkedin_apify_fallback" is on, about every 2 hours, and
+# every run is paid for out of the monthly Apify cap. The searches themselves (keywords, places,
+# remote-only or not) are the ones in config/linkedin.yaml; only the Apify side is set here.
+
+actor: worldunboxer/rapid-linkedin-scraper
+
+# The page the searches are built on. LinkedIn's current job search address, as in the actor's own
+# example. If a first run returns nothing, the older https://www.linkedin.com/jobs/search is the
+# one to try.
+search_url: https://www.linkedin.com/jobs/search-results/
+
+# The most unique jobs taken from one search. The actor accepts nothing below 10 (a smaller value
+# here is raised to 10 in code).
+jobs_per_url: 10
+
+# The most jobs one run returns, over all its searches (the actor's "Number of Jobs Entries", also
+# at least 10). A job costs about $0.00035 with its full text. Two runs a pass (see
+# split_remote_runs) make at most 24 jobs, about $0.0085: about $3 a month at one pass every 2 hours.
+max_items: 12
+
+# The most one run may cost, in dollars. Apify stops the run there. The monthly cap in Settings
+# still applies on top of this.
+max_charge_usd: 0.03
+
+memory_mb: 512
+run_timeout_seconds: 180
+
+# false: one actor run for all the searches. The actor's items do not say which search found them,
+# so a job from the remote-only searches cannot be told from the others and carries no remote flag.
+# true: one run for the remote-only searches (their jobs are flagged remote) and one for the rest.
+# The cost per job is the same, a run costs a few thousandths of a cent to start.
+# On, because the remote flag decides whether the place rule keeps a job outside Pakistan.
+split_remote_runs: true

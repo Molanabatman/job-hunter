@@ -1,0 +1,74 @@
+# Glassdoor searches, run through JobSpy (collector/sources/glassdoor.py). Public: nothing personal here.
+#
+# A trial source: its row in the sources table starts switched off, and it runs every 60 minutes.
+#
+# Each search is ONE call to JobSpy. That is about 2 to 5 requests to Glassdoor: one to find the
+# place (only searches with a location), one for the search page (up to 100 jobs), and, while
+# fetch_description is true, one more for every 25 jobs (their texts). Glassdoor dates jobs by whole
+# days, so any window of 1 to 24 hours returns the jobs of the last day and 25 to 48 hours the last
+# two. The pipeline's own duplicate check drops the ones already seen.
+
+# How far back one run looks: hours since the source's window start, rounded up, kept in this range.
+min_hours: 1
+max_hours: 48
+
+# Jobs kept per search. Up to 100 is one search page.
+results_wanted: 100
+
+# Ask JobSpy for the job texts. Glassdoor's search lists only title, company, place and date; the
+# text is what holds the years asked, the apply address and the remote scope. Costs one request
+# per 25 jobs. Switch off to cut requests; jobs then reach the rules with a title and place only.
+fetch_description: true
+
+# Searches left over when less than this many seconds of the source's time budget remain are skipped.
+min_seconds_left: 30
+
+# Keywords, searched as developer OR "software engineer" OR python ... Glassdoor reads OR and quoted
+# phrases (checked live), but it also matches words in the job text, so a long list floods the
+# 100-job page with unrelated jobs (the 52 role words of config/indeed.yaml: 27 of 100 Pakistan
+# jobs passed the title rule; 15 words: 44 of 88). This default is the short list used by the
+# remote searches; the Pakistan search has a longer one of its own below.
+roles:
+  - developer
+  - programmer
+  - software engineer
+  - python
+  - react
+  - machine learning
+  - full stack
+  - wordpress
+  - shopify
+  - seo
+
+# The searches. id: short name for counts. country: JobSpy's country_indeed, which picks the Glassdoor
+# site. location: optional, omitted for the remote searches. remote: true asks for remote jobs only.
+# roles: optional, replaces the default list for that search.
+searches:
+  # JobSpy has no Glassdoor site for Pakistan (country "pakistan" is skipped without an error), so
+  # this runs on glassdoor.com with the place "Pakistan" (checked live: every job is in Pakistan).
+  - id: pk
+    country: usa
+    location: Pakistan
+    remote: false
+    roles:
+      - developer
+      - programmer
+      - software engineer
+      - python
+      - react
+      - machine learning
+      - full stack
+      - frontend
+      - backend
+      - node
+      - javascript
+      - ai
+      - wordpress
+      - shopify
+      - seo
+  - id: us_remote
+    country: usa
+    remote: true
+  - id: uk_remote
+    country: uk
+    remote: true

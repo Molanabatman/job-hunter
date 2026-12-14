@@ -23,6 +23,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--show", type=int, default=5)
     parser.add_argument("--details", action="store_true", help="also call fetch_details() on the shown jobs")
     args = parser.parse_args(argv)
+    # The Windows console cannot show every character in a job title: replace, never crash.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
 
     sources = all_sources()
     if args.source not in sources:

@@ -1,0 +1,122 @@
+{
+  "pk": [
+    {
+      "id": "gd-1010000000001",
+      "site": "glassdoor",
+      "job_url": "https://www.glassdoor.com/job-listing/j?jl=1010000000001",
+      "title": "Junior AI Engineer (Computer Vision & Agentic AI)",
+      "company": "Acme Vision Labs",
+      "date_posted": "2026-12-14",
+      "is_remote": false,
+      "listing_type": "organic",
+      "company_url": "https://www.glassdoor.com/Overview/W-EI_IE000001.htm",
+      "location": "Karāchi, Pakistan",
+      "job_type": "fulltime",
+      "description": "<p>Acme Vision Labs is looking for a motivated Junior AI Engineer with an interest in Computer Vision and agents.</p><p><b>Key Responsibilities:</b></p><ul><li>Build &amp; fine-tune vision models for detection &amp; OCR.</li><li>Prepare and annotate image datasets.</li></ul><p><b>Requirements:</b></p><ul><li>0-1 years of experience with Python &amp; PyTorch.</li><li>Working knowledge of Git &amp; REST APIs.</li></ul><p><b>How to Apply:</b> Send your updated CV to <b>careers@example.com</b></p><p>Work Location: In person</p>",
+      "emails": "careers@example.com",
+      "company_url_direct": "https://www.example.com",
+      "company_addresses": "Lahore, Pakistan",
+      "company_num_employees": "1 to 50 Employees",
+      "company_rating": 4.5
+    },
+    {
+      "id": "gd-1010000000002",
+      "site": "glassdoor",
+      "job_url": "https://www.glassdoor.com/job-listing/j?jl=1010000000002",
+      "title": "Full Stack Developer (Next.js)",
+      "company": "Tidepool Systems",
+      "date_posted": "2026-12-14",
+      "is_remote": false,
+      "listing_type": "organic",
+      "company_url": "https://www.glassdoor.com/Overview/W-EI_IE000002.htm",
+      "location": "Pakistan",
+      "job_type": "fulltime, parttime",
+      "description": "<div>We build web products for clients abroad.<br/><br/><b>Stack:</b> Next.js, TypeScript, Node.js<br/><b>Experience:</b> 1-2 years<br/><br/>Apply through the Glassdoor page.</div>"
+    },
+    {
+      "id": "gd-1010000000003",
+      "site": "glassdoor",
+      "job_url": "https://www.glassdoor.com/job-listing/j?jl=1010000000003",
+      "title": "Web & App Developer (IT Support)",
+      "company": "Quillfeather Digital",
+      "date_posted": "2026-12-13",
+      "is_remote": false,
+      "listing_type": "organic",
+      "company_url": "https://www.glassdoor.com/Overview/W-EI_IE000003.htm",
+      "location": "Lahore, Pakistan",
+      "job_type": "contract"
+    },
+    {
+      "id": "gd-1010000000004",
+      "site": "glassdoor",
+      "job_url": "https://www.glassdoor.com/job-listing/j?jl=1010000000004",
+      "title": "SEO On page Expert (Onsite)",
+      "company": "Brightfern Media",
+      "date_posted": "2026-12-13",
+      "is_remote": false,
+      "listing_type": "organic",
+      "company_url": "https://www.glassdoor.com/Overview/W-EI_IE000004.htm",
+      "location": "Lahore, Pakistan",
+      "description": "<p>Brightfern Media needs an <i>on-page SEO</i> expert.</p><ul><li>Audit sites &amp; fix issues</li><li>Report monthly</li></ul>"
+    }
+  ],
+  "us_remote": [
+    {
+      "id": "gd-1010000000011",
+      "site": "glassdoor",
+      "job_url": "https://www.glassdoor.com/job-listing/j?jl=1010000000011",
+      "title": "Python Backend Developer",
+      "company": "Northwind Metrics",
+      "date_posted": "2026-12-14",
+      "is_remote": true,
+      "listing_type": "organic",
+      "company_url": "https://www.glassdoor.com/Overview/W-EI_IE000011.htm",
+      "job_type": "fulltime",
+      "description": "<p>Northwind Metrics builds pricing models. We hire remote.</p><ul><li>2+ years with Python</li><li>Experience with \"MLOps\"</li></ul><p>Questions: <a href=\"mailto:jobs@example.org\">our team</a></p>"
+    },
+    {
+      "id": "gd-1010000000012",
+      "site": "glassdoor",
+      "job_url": "https://www.glassdoor.com/job-listing/j?jl=1010000000012",
+      "title": "React Developer (Remote)",
+      "company": "Longfield Apps",
+      "date_posted": "2026-12-13",
+      "is_remote": true,
+      "listing_type": "organic",
+      "company_url": "https://www.glassdoor.com/Overview/W-EI_IE000012.htm",
+      "location": "Springfield, IL, USA",
+      "job_type": "fulltime, contract",
+      "description": "<p>Build UI in React. US time zones preferred.</p>"
+    }
+  ],
+  "uk_remote": [
+    {
+      "id": "gd-1010000000021",
+      "site": "glassdoor",
+      "job_url": "https://www.glassdoor.co.uk/job-listing/j?jl=1010000000021",
+      "title": "Machine Learning Engineer",
+      "company": "Harwell Data",
+      "date_posted": "2026-12-14",
+      "is_remote": true,
+      "listing_type": "organic",
+      "company_url": "https://www.glassdoor.co.uk/Overview/W-EI_IE000021.htm",
+      "location": "London, England, UK",
+      "job_type": "fulltime",
+      "description": "<p>Join Harwell Data as a Machine Learning Engineer.</p><ul><li>Python</li><li>Model monitoring</li></ul>"
+    },
+    {
+      "id": "gd-1010000000012",
+      "site": "glassdoor",
+      "job_url": "https://www.glassdoor.com/job-listing/j?jl=1010000000012",
+      "title": "React Developer (Remote)",
+      "company": "Longfield Apps",
+      "date_posted": "2026-12-13",
+      "is_remote": true,
+      "listing_type": "organic",
+      "company_url": "https://www.glassdoor.com/Overview/W-EI_IE000012.htm",
+      "location": "Springfield, IL, USA",
+      "job_type": "fulltime, contract",
+      "description": "<p>Build UI in React. US time zones preferred.</p>"
+    }
+  ]
+}

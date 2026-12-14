@@ -12,15 +12,16 @@ The owner asked for speed: work on later milestones runs in parallel (sub-agents
 | M1 Database | Live on Supabase (Singapore). Migrations applied, CVs in the private bucket, 228 company boards seeded. `scripts/check_m1.py`: 21 of 21 pass. Waiting for the owner's check. Templates and blocklist are seeded after template approval. |
 | M2 Collector, first sources | Ran twice against the live database (LinkedIn and Indeed left out, as they belong to M5): the first run saved 29 jobs, the second added no repeats. Waiting for the owner's check. |
 | M3 Rules and AI model | Report of 50 live posts in `private/m3_report.md`. Waiting for the owner's check. |
-| M4 Cloud schedule | `collect.yml` (with secrets), `backup-clock.yml`, the clock migration and `scripts/setup_clock.py` written. Waiting for Supabase and the GitHub token. |
-| M5 LinkedIn and Indeed | Both written and tested. LinkedIn search checked live (job pages not yet, see the problem note). Indeed live dry run: 70 jobs, 36 kept, 3 requests. The three-day log needs the cloud schedule (M4). |
+| M4 Cloud schedule | Running since 14 Dec, 15:20 UTC: the Supabase clock starts `collect.yml` every 5 minutes (GitHub answers 204). GitHub secrets set. First cloud run: 6 sources, 36 jobs written, logs show counts only. Waiting for an hour of runs and the owner's check. |
+| M5 LinkedIn and Indeed | Three-day log running from GitHub since 14 Dec (`python scripts/source_report.py --days 3 --sources linkedin,indeed`). First cloud run: Indeed 92 jobs; LinkedIn's first search request got 429. |
 | M6 Dashboard | Login, session, data layer, shell, desktop alerts, Apply by hand, Tracker and Health written and checked with made-up data. Waiting for Supabase and Vercel to check with real data. |
 | M8 Drafts | Collector side done and tested: address checks, DNS check, template filling, drafts for saved jobs, for later duplicates with an email and for jobs classified later. Ready to send page done (Send, Edit, Skip, failed-send Retry, counter, mode banner) and checked with made-up data. Drafts appear only after the templates are approved and seeded. |
-| M9 Sending | Send code and Send button written (Gmail SMTP through `claim_send`, test mode by default). Waiting for Supabase, Vercel and the Gmail app password for the real test. |
+| M9 Sending | Send code and Send button written (Gmail SMTP through `claim_send`, test mode by default). Playwright check written (`npm run e2e` in `dashboard/`): login and a test-mode send, passing on made-up data; with `E2E_BASE_URL` and `E2E_PASSWORD` it runs against the deployed site. Waiting for Vercel and the Gmail app password for the real test. |
 | Settings page | Done and checked with made-up data: sending (mode, pause, cap, gap), sender name and signature, templates, blocklist, sources, Apify, alert switches. |
 | M7 Company boards | Done in code: clients, "ats" source and a seed list of 228 boards (101 Greenhouse, 22 Lever, 105 Ashby), all checked live. Dry run: 60 boards in 20 s. |
-| M11 Trials | Rozee.pk blocked (see the problem note). Glassdoor and Google Jobs in progress. |
-| Others | M10 (X, Reddit and the LinkedIn fallback through Apify) in progress. M12 not built (only if the owner says yes). |
+| M11 Trials | Glassdoor built (off by default): live from home, 146 jobs in 24 h with 11 requests. Rozee.pk and Google Jobs blocked (see the problem notes). The week of success rates starts when the owner switches Glassdoor on (`scripts/source_report.py --days 7`). |
+| M10 Paid sources | Built and tested with mocked Apify: X (`xquik/x-tweet-scraper`), Reddit (`red_crawler/reddit-content-fetcher`, free actor, compute only) and the LinkedIn fallback (`worldunboxer/rapid-linkedin-scraper`). X and Reddit start switched off; the fallback runs only while its Settings switch is on. The first paid test run (expected about $0.02 of the free $5 credit) waits for the owner's go-ahead. |
+| M12 | Not built (only if the owner says yes). |
 
 ## Live source check (14 Dec 2026, one run each)
 
@@ -57,6 +58,13 @@ The owner asked for speed: work on later milestones runs in parallel (sub-agents
 
 - **Rules.** Keyword lists in `config/rules.yaml`. Remote with Pakistan named in the place counts as tier 1. Region-limited remote is tier 2 with the region shown. A post the rules cannot read (a malformed link, for example) is dropped with reason `rule_error` instead of failing its source.
 - **Model step order.** The rules run per source, then cross-source duplicates are removed, then every survivor of the run goes to the model together (batches of 10). Batching per run, not per source, keeps calls near one per run: per-source batching would pass Gemini's ~500 requests a day.
+- **Apify client** (`collector/apify.py`). Runs start, are polled, then read (the sync endpoint gives no cost). Before each run: budget left = monthly cap minus the higher of our recorded spend this month and the account's own usage, minus runs under way; each run is capped with `maxTotalChargeUsd`. The cost read from the run is recorded as `apify:<source>`; if it cannot be read, the run's cap is recorded. At most 4 runs at once.
+- **X.** One actor run per pass with both queries (remote; Pakistan and its big cities), `since_time` = the window start, at most 50 tweets, capped at $0.03. Retweets skipped.
+- **Reddit.** One actor run per subreddit (forhire, jobbit, remotejs, hiring), in parallel, 25 newest posts each, capped at $0.01 a run. Only posts tagged hiring (title tag or flair) are kept; "For Hire", stickied and removed posts are dropped. The actor has no "newer than" input, so the duplicate check drops repeats. One subreddit failing does not fail the others.
+- **LinkedIn fallback.** Same searches as the own LinkedIn client, sent as LinkedIn search URLs (`search_urls`). Two runs a pass (remote-only searches, then the rest) so remote jobs keep their remote flag; at most 12 jobs a run (the actor's minimum per URL is 10). About $0.0085 a pass, about $3 a month at one pass every 2 hours.
+- **Budget stop.** When the month's Apify budget is used up, paid sources return nothing and log one line; that is not a failure.
+- **Setting gate.** A source can name a boolean setting (`requires_setting`); it runs only while that setting is true. The LinkedIn Apify fallback uses `linkedin_apify_fallback`.
+- **Clock token.** For now the Vault secret `github_pat` holds the GitHub CLI's login token (wider rights than needed). The owner will replace it with a fine-grained token (this repo, Actions: read and write).
 - **Supabase project.** Created through the Management API with the owner's access token: `job-hunter`, Singapore. The database password was generated locally and is kept only in `.env`. `scripts/seed_boards.py` loads `config/ats_seed.yaml` into `ats_boards` (keeps existing rows).
 - **Model providers.** Order and model names in `config/llm.yaml`. Tested live on 14 Dec with a real batch of 10 posts: Gemini 3.5 Flash-Lite (the "latest" alias) often answers 503 "high demand", so a second Gemini model (3.1 Flash-Lite, its own free daily quota) follows it as `gemini_backup`. NVIDIA's model thinks out loud by default (46 s, up to 8k tokens, often cut off empty), so thinking is switched off (10 s). OpenRouter: the free GLM and Gemma models were rate-limited upstream in every test; the request lists fallback models (Gemma 31B, Gemma 26B, then Nemotron) so OpenRouter picks one that answers.
 - **Hook check.** The hook may only describe the post. The prompt asks for "I saw ..."; the code drops any hook with first-person words after that opening ("I have experience in ...", "my", "we"), because the backup model wrote claims about the sender. A dropped hook leaves its line out of the email. A daily quota error (or 402) parks a provider until midnight in its own time zone (Pacific for Gemini); a per-minute limit or two failed calls park it for the run. Counts go to `usage` as `llm:<provider>` (requests) and `llm:<provider>:out`. All model calls in one run share a 150-second budget, so the 8-minute job always finishes. Settings `llm_daily_quotas` (e.g. `{"gemini": 450}`) overrides the per-provider daily limit.
@@ -75,6 +83,9 @@ The owner asked for speed: work on later milestones runs in parallel (sub-agents
 - **Settings limits.** Daily cap 0 to 50, gap 45 to 3600 seconds, source interval 5 to 1440 minutes, Apify cap 0 to 100 dollars. A template must keep `{greeting}`.
 - **Ready to send filters.** The spec gives Ready to send the same filters as Apply by hand, whose age filter defaults to 48 hours; a draft goes stale after 48 hours, so that default would hide every stale draft. Ready to send therefore adds an "Any" age choice and uses it by default. Each list page remembers its own filter choice.
 - **Tracker.** "Back to new" on a job whose email went out puts it back to `sent`, so the record is kept.
+- **Glassdoor.** JobSpy has no Glassdoor site for Pakistan, so the Pakistan search runs on glassdoor.com with the place "Pakistan" (every job came back in Pakistan). Keyword lists are short (15 words for Pakistan, 10 for remote): Glassdoor also matches words in the job text, and long lists flood the page. Job texts are fetched (about 12 requests a run over 3 searches; `fetch_description` in `config/glassdoor.yaml`). Dates are whole days, like Indeed. No employer apply link.
+- **Source report.** `scripts/source_report.py --days N [--sources a,b]` prints runs, failures, success rate, jobs and requests per source from the `runs` table (counts and source names only).
+- **Playwright check.** Default mode starts its own `next dev` with made-up data and test-only values; real mode refuses to click Send unless the page says test mode, skips the wrong-password test (it would count toward the lockout) and keeps no trace or screenshot.
 - **Dashboard.** Next.js 16 with Cache Components on (the new default; the opt-out goes away in the next major version). The login check runs twice: in `src/proxy.ts` and in the data layer before every read or change. The cookie is `v1.<expiry>.<HMAC-SHA256>` with `SESSION_SECRET`; only the canonical encoding is accepted. The browser never talks to Supabase. Headers: no-index, no framing, no referrer (job sites do not see where a click came from). `DASHBOARD_FIXTURES=1` serves made-up data in development only; production builds ignore it. `dashboard/AGENTS.md` is written by `next dev` and is committed so the tree stays clean.
 
 ## Differs from the spec (waiting for the owner's answer)
@@ -93,6 +104,14 @@ The owner asked for speed: work on later milestones runs in parallel (sub-agents
   1. Drop Rozee and cover Pakistan through Indeed (Pakistan search) and LinkedIn (Pakistan searches). Recommended: it costs nothing.
   2. A paid Apify Rozee scraper under the Apify cap. It gets past the block on Apify's side, which may break Rozee's terms.
   3. Ask Rozee for partner or feed access.
+
+## Problem note: Google Jobs needs a browser
+
+- **Spec:** Google Jobs is a trial source in M11.
+- **What happened (14 Dec):** two JobSpy searches (Pakistan, remote) both returned 0 rows with "no job data returned". The raw page (status 200, 95 KB) is Google's JavaScript check (a `<noscript>` refresh to `/httpservice/retry/enablejs`), with no job data. A plain HTTP client cannot pass it.
+- **Options:**
+  1. Drop Google Jobs. Recommended: a trial that always fails adds nothing.
+  2. A paid Apify Google Jobs scraper under the Apify cap (not checked).
 
 ## Problem note: LinkedIn job pages may be refused
 

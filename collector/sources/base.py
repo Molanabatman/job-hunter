@@ -131,6 +131,7 @@ class Source(ABC):
     timeout_seconds: ClassVar[float] = 60.0  # this source's whole budget per run
     free_text: ClassVar[bool] = False        # True when posts have no real title (HN, X, Reddit)
     default_enabled: ClassVar[bool] = True   # False: the sources row starts switched off (trials, paid)
+    requires_setting: ClassVar[str | None] = None  # runs only while this boolean setting is true
 
     def interval_minutes(self, now: datetime, configured: int) -> int:
         """How long to wait between runs. Override for schedules that vary."""

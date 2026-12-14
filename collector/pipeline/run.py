@@ -374,6 +374,11 @@ def run_collector(
         due = [sid for sid in sources if sid in only]
     else:
         due = [sid for sid, s in sources.items() if is_due(s, rows.get(sid, {}), now)]
+        gated = {sid for sid in due if sources[sid].requires_setting}
+        if gated:  # e.g. the LinkedIn Apify fallback runs only while its Settings switch is on
+            settings = store.settings()
+            due = [sid for sid in due
+                   if sid not in gated or settings.get(sources[sid].requires_setting) is True]
     run_id = store.start_run(trigger)
     log.info("run start: trigger=%s sources_due=%d", trigger, len(due))
 

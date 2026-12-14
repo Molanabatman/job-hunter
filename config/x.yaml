@@ -1,0 +1,37 @@
+# X (Twitter) search, run through an Apify actor (collector/sources/x.py). Public: nothing personal here.
+#
+# A paid source: its row in the sources table starts switched off, and it runs every 6 hours. One run
+# of the actor takes every query below in one go (the actor's searchTerms list). The run is capped at
+# max_charge_usd, and the month's total at the apify_monthly_cap_usd setting (SPEC.md section 3).
+
+actor: xquik/x-tweet-scraper
+
+# Tweets asked for per run (all queries together). The actor bills per tweet, so this is the main cost control.
+max_items: 50
+
+# The most one run may cost, in dollars. Apify stops the run there.
+max_charge_usd: 0.03
+
+# Apify run settings.
+memory_mb: 256
+run_timeout_seconds: 150
+
+# X advanced-search strings. Each one combines a hiring phrase, a role word and "remote" or a place in
+# Pakistan (SPEC.md section 3). The role words follow title_strong in rules.yaml. The filters drop
+# retweets and replies, and lang:en keeps English posts. The run only asks for tweets newer than the
+# last run (since_time), so repeats are not paid for twice.
+queries:
+  # Remote roles, worldwide.
+  - >-
+    ("we're hiring" OR "we are hiring" OR "now hiring" OR "hiring a")
+    ("backend developer" OR "full stack" OR "fullstack" OR "frontend developer" OR "react developer"
+    OR "python developer" OR "software engineer" OR "AI engineer" OR "LLM" OR "n8n"
+    OR "automation engineer" OR "MERN")
+    remote -filter:retweets -filter:replies lang:en
+  # Roles in Pakistan.
+  - >-
+    ("we're hiring" OR "we are hiring" OR "now hiring" OR "hiring a")
+    ("backend developer" OR "full stack" OR "fullstack" OR "frontend developer" OR "react developer"
+    OR "python developer" OR "software engineer" OR "AI engineer" OR "LLM" OR "n8n"
+    OR "automation engineer" OR "MERN")
+    (Pakistan OR Karachi OR Lahore OR Islamabad) -filter:retweets -filter:replies lang:en
