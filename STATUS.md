@@ -126,5 +126,9 @@ The owner asked for speed: work on later milestones runs in parallel (sub-agents
 
 ## Open questions
 
+- Vercel: the project is not created yet. It needs the owner's Vercel login (a token in `.env` as `VERCEL_TOKEN`); then the project is linked to the repo with root `dashboard/`, functions in Singapore (`dashboard/vercel.json`).
+- LinkedIn failed every cloud run so far with 429 (6 of 6 on 14 Dec). Switch on the Apify fallback after the first paid test run?
+- Drop Rozee.pk and Google Jobs (both blocked by bot checks)?
+- M12 (reading the inbox for replies and bounces): build it?
 - M9 says "go live at 10 a day", but the default cap is 15.
 - Several boards ask for a link back and credit (Remote OK, Remotive, Himalayas, Jobicy, Arbeitnow, WWR). The dashboard is private, but job cards should still show the source name and link to the board's page.
