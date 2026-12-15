@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 14 Dec 2026.
+Last updated: 16 Dec 2026.
 
 The owner asked for speed: work on later milestones runs in parallel (sub-agents), while milestone checks and the hard rules still apply.
 
@@ -12,8 +12,8 @@ The owner asked for speed: work on later milestones runs in parallel (sub-agents
 | M1 Database | Live on Supabase (Singapore). Migrations applied, CVs in the private bucket, 228 company boards seeded. `scripts/check_m1.py`: 21 of 21 pass. Waiting for the owner's check. Templates and blocklist are seeded after template approval. |
 | M2 Collector, first sources | Ran twice against the live database (LinkedIn and Indeed left out, as they belong to M5): the first run saved 29 jobs, the second added no repeats. Waiting for the owner's check. |
 | M3 Rules and AI model | Report of 50 live posts in `private/m3_report.md`. Waiting for the owner's check. |
-| M4 Cloud schedule | Running since 14 Dec, 15:20 UTC: the Supabase clock starts `collect.yml` every 5 minutes (GitHub answers 204). GitHub secrets set. First cloud run: 6 sources, 36 jobs written, logs show counts only. Waiting for an hour of runs and the owner's check. |
-| M5 LinkedIn and Indeed | Three-day log running from GitHub since 14 Dec (`python scripts/source_report.py --days 3 --sources linkedin,indeed`). First cloud run: Indeed 92 jobs; LinkedIn's first search request got 429. |
+| M4 Cloud schedule | Running since 14 Dec, 15:20 UTC: 345 cloud runs in about 29 hours (one every 5 minutes), none failed in the last 100 checked. The backup clock works too. Logs show counts only. Waiting for the owner's check. |
+| M5 LinkedIn and Indeed | Three-day log running since 14 Dec (`python scripts/source_report.py --days 3 --sources linkedin,indeed`). After about 29 hours: Indeed 58 of 58 runs good, 112 jobs kept; LinkedIn 3 of 344 runs good (the rest 429), 48 jobs kept. The Apify fallback is recommended; waiting for the owner's decision. |
 | M6 Dashboard | Login, session, data layer, shell, desktop alerts, Apply by hand, Tracker and Health written and checked with made-up data. Waiting for Supabase and Vercel to check with real data. |
 | M8 Drafts | Collector side done and tested: address checks, DNS check, template filling, drafts for saved jobs, for later duplicates with an email and for jobs classified later. Ready to send page done (Send, Edit, Skip, failed-send Retry, counter, mode banner) and checked with made-up data. Drafts appear only after the templates are approved and seeded. |
 | M9 Sending | Send code and Send button written (Gmail SMTP through `claim_send`, test mode by default). Playwright check written (`npm run e2e` in `dashboard/`): login and a test-mode send, passing on made-up data; with `E2E_BASE_URL` and `E2E_PASSWORD` it runs against the deployed site. Waiting for Vercel and the Gmail app password for the real test. |
@@ -126,8 +126,8 @@ The owner asked for speed: work on later milestones runs in parallel (sub-agents
 
 ## Open questions
 
-- Vercel: the project is not created yet. It needs the owner's Vercel login (a token in `.env` as `VERCEL_TOKEN`); then the project is linked to the repo with root `dashboard/`, functions in Singapore (`dashboard/vercel.json`).
-- LinkedIn failed every cloud run so far with 429 (6 of 6 on 14 Dec). Switch on the Apify fallback after the first paid test run?
+- Vercel: nothing is created yet. The token in `.env` works (free Hobby plan, no block), but that Vercel account is connected to a different GitHub account, so it cannot link this repo. Deploy there by uploading `dashboard/` (no automatic deploy on push), or use a Vercel account signed in with the repo owner's GitHub (the spec's way)?
+- LinkedIn gets 429 on 99% of cloud runs (341 of 344). Switch on the Apify fallback (about $3 a month of the free credit)?
 - Drop Rozee.pk and Google Jobs (both blocked by bot checks)?
 - M12 (reading the inbox for replies and bounces): build it?
 - M9 says "go live at 10 a day", but the default cap is 15.
