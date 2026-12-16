@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { JOB_TYPE_LABELS, TRACK_LABELS, type DraftWithJob, type ProblemDraft } from "@/lib/data";
+import { TRACK_LABELS, type DraftWithJob, type ProblemDraft } from "@/lib/data";
+import { jobTypeLabel } from "@/lib/job-types";
 import { ago, sourceLabel } from "@/lib/format";
 import type { SendMode } from "@/lib/send";
 import { StatusButton } from "@/components/status-button";
@@ -193,7 +194,7 @@ function PostText({ text }: { text: string | null }) {
 
 function EmailPane({ draft }: { draft: DraftWithJob }) {
   const { job } = draft;
-  const type = job.employment_type ? (JOB_TYPE_LABELS[job.employment_type] ?? job.employment_type) : null;
+  const type = jobTypeLabel(job.employment_type) ?? job.employment_type;
   const loose = job.employment_type !== null && LOOSE_TYPES.has(job.employment_type);
 
   return (

@@ -1,15 +1,21 @@
 import { unstable_rethrow } from "next/navigation";
-import { AGES, JOB_TYPES, JOB_TYPE_LABELS, TRACKS, TRACK_LABELS, parseFilters, sourceIds, type JobFilters } from "@/lib/data";
-import { DEFAULT_AGE, hasFilterParams, type FilterOptions, type Option } from "@/lib/filter-state";
+import { AGES, TRACKS, TRACK_LABELS, parseFilters, sourceIds } from "@/lib/data";
+import { DEFAULT_AGE, hasFilterParams, type FilterOptions } from "@/lib/filter-state";
 import { sourceLabel } from "@/lib/format";
+import { JOB_TYPES, jobTypeLabel } from "@/lib/job-types";
 import { JobFilters as JobFilterControls } from "./job-filters";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
 /** The filters a list page uses: what the URL says, with the page's default age
  * (48 hours; 0 means no age filter, as on Ready to send). */
-export function resolveFilters(params: SearchParams, defaultAge: number = DEFAULT_AGE): JobFilters {
+export function resolveFilters(params: SearchParams, defaultAge: number = DEFAULT_AGE, manual = false) {
   const filters = parseFilters(params);
+  if (manual) {
+    const remote = filters.remote || !filters.pakistan;
+    const age = filters.age === 24 && remote ? 24 : DEFAULT_AGE;
+    return { ...filters, remote, age };
+  }
   return { ...filters, age: filters.age ?? (defaultAge || undefined) };
 }
 
@@ -21,13 +27,15 @@ export function resolveFilters(params: SearchParams, defaultAge: number = DEFAUL
 export async function FilterBar({
   searchParams,
   defaultAge = DEFAULT_AGE,
+  manual = false,
 }: {
   searchParams: Promise<SearchParams>;
   /** 0 adds an "Any" age choice and makes it the default. */
   defaultAge?: number;
+  manual?: boolean;
 }) {
   const params = await searchParams;
-  const filters = resolveFilters(params, defaultAge);
+  const filters = resolveFilters(params, defaultAge, manual);
   // If the source list cannot be read, the other filters still work; only the Source choices are missing.
   let ids: string[] = [];
   try {
@@ -40,11 +48,12 @@ export async function FilterBar({
   if (filters.source && !ids.includes(filters.source)) ids.push(filters.source);
 
   const options: FilterOptions = {
-    types: JOB_TYPES.map((t): Option => ({ value: t, label: JOB_TYPE_LABELS[t] })),
-    tracks: TRACKS.map((t): Option => ({ value: t, label: TRACK_LABELS[t] })),
-    sources: ids.map((id): Option => ({ value: id, label: sourceLabel(id) })),
-    ages: defaultAge === 0 ? [0, ...AGES] : [...AGES],
+    types: JOB_TYPES.map((t) => ({ value: t, label: jobTypeLabel(t) ?? t })),
+    tracks: TRACKS.map((t) => ({ value: t, label: TRACK_LABELS[t] })),
+    sources: ids.map((id) => ({ value: id, label: sourceLabel(id) })),
+    ages: manual ? [24, 48] : [0, ...AGES],
     defaultAge,
+    manual,
   };
 
   return (
@@ -57,7 +66,7 @@ export async function FilterBar({
         source: filters.source ?? "",
         age: filters.age ?? defaultAge,
       }}
-      hasParams={hasFilterParams(params)}
+      hasParams={hasFilterParams(params) || !!(params.after || params.before)}
       options={options}
     />
   );

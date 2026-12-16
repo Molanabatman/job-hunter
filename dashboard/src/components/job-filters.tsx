@@ -18,12 +18,16 @@ import {
 
 const STORAGE_KEY = "jh_filters";
 
-type Place = "any" | "remote" | "pakistan";
-
-const PLACES: { value: Place; label: string }[] = [
+const DRAFT_PLACES = [
   { value: "any", label: "Any" },
   { value: "remote", label: "Remote" },
   { value: "pakistan", label: "Pakistan" },
+];
+
+const MANUAL_PLACES = [
+  { value: "remote", label: "Remote" },
+  { value: "both", label: "Remote + Pakistan" },
+  { value: "pakistan", label: "Pakistan only" },
 ];
 
 export function JobFilters({
@@ -60,7 +64,7 @@ export function JobFilters({
 
   function apply(patch: Partial<FilterState>) {
     const next = { ...shown, ...patch };
-    const query = toQuery(next, options.defaultAge);
+    const query = toQuery(next, options);
     try {
       localStorage.setItem(storageKey, query);
     } catch {
@@ -72,9 +76,10 @@ export function JobFilters({
     });
   }
 
-  const place: Place | "both" =
+  const place =
     shown.remote && shown.pakistan ? "both" : shown.remote ? "remote" : shown.pakistan ? "pakistan" : "any";
-  const filtered = toQuery(shown, options.defaultAge) !== "";
+  const filtered = toQuery(shown, options) !== "";
+  const pakistanOnly = options.manual && place === "pakistan";
 
   return (
     <section
@@ -85,16 +90,20 @@ export function JobFilters({
       <div className="flex flex-wrap items-end gap-x-3 gap-y-3">
         <Segmented
           label="Place"
-          options={PLACES}
+          options={options.manual ? MANUAL_PLACES : DRAFT_PLACES}
           value={place}
-          onChange={(v) => apply({ remote: v === "remote", pakistan: v === "pakistan" })}
+          onChange={(v) => apply({
+            remote: v === "remote" || v === "both",
+            pakistan: v === "pakistan" || v === "both",
+            age: options.manual && v === "pakistan" ? options.defaultAge : shown.age,
+          })}
         />
-        <Segmented
+        {pakistanOnly ? <span className="self-end pb-2 text-sm text-muted">Last 48 hours</span> : <Segmented
           label="Posted in the last"
           options={options.ages.map((h) => ({ value: String(h), label: h === 0 ? "Any" : `${h} h` }))}
           value={String(shown.age)}
           onChange={(v) => apply({ age: options.ages.includes(Number(v)) ? Number(v) : options.defaultAge })}
-        />
+        />}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <SelectField
@@ -123,7 +132,7 @@ export function JobFilters({
             type="button"
             disabled={!filtered}
             onClick={() =>
-              apply({ remote: false, pakistan: false, type: "", track: "", source: "", age: options.defaultAge })
+              apply({ remote: options.manual, pakistan: false, type: "", track: "", source: "", age: options.defaultAge })
             }
             className="min-h-10 w-full rounded-lg border border-line px-3 text-sm text-muted enabled:hover:bg-line/60 enabled:hover:text-ink disabled:opacity-50"
           >

@@ -132,6 +132,8 @@ class Rules:
         worldwide_location = bool(location and self.worldwide.search(location))
         remote = bool(job.is_remote) or self._says_remote(joined) or (
             worldwide_location and not self.not_remote.search(location))
+        if job.source == "linkedin_apify":
+            remote = job.is_remote is True
         scope = note = None
         if remote:
             note = location.strip() or None
@@ -187,6 +189,8 @@ class Rules:
 
     def _place_decision(self, job: RawJob, title: str, place: Place) -> Decision:
         if not (place.remote or place.pakistan):
+            if job.extra.get("work_arrangement_unclear"):
+                return Decision(True, updates={"tags": ["work_arrangement_unclear"]})
             return Decision(False, "place")
         web = bool(self.web_roles.search(title)) if not job.free_text else False
         if place.remote and (place.scope != "region" or place.pakistan):
@@ -196,6 +200,8 @@ class Rules:
         else:
             tier = 4 if web else 3
         tags = (["remote"] if place.remote else []) + (["pakistan"] if place.pakistan else [])
+        if place.remote and job.source == "linkedin_apify":
+            tags.append("remote_evidence")
         if place.scope == "region" and not place.pakistan:
             tags.append("region")
         return Decision(True, updates={

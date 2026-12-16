@@ -65,6 +65,16 @@ export const FIXTURE_JOBS: Job[] = [
   job(11, { title: "Frontend Engineer", company: "Pinecrest Apps", track: "frontend", status: "skipped", status_at: ago(300) }),
   job(12, { title: "Backend Developer", company: "Harbor Data", track: "backend", status: "sent", status_at: ago(1440), kind: "email" }),
   job(13, { title: "AI Automation Engineer", company: "Kestrel Ops", track: "ai_automation", status: "replied", status_at: ago(2880), kind: "email" }),
+  job(17, {
+    title: "Engineering role with unconfirmed eligibility", source: "linkedin_apify", location: "Paris, France",
+    is_remote: false, remote_scope: null, tags: ["work_arrangement_unclear"], tier: 3,
+  }),
+  ...Array.from({ length: 23 }, (_, index) => job(100 + index, {
+    title: `Remote Developer ${index + 1}`,
+    employment_type: "full-time",
+    posted_at: ago(100 + index * 16),
+    first_seen_at: ago(100 + index * 16),
+  })),
 ];
 
 export const FIXTURE_SOURCES: SourceRow[] = [

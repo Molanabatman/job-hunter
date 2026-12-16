@@ -1,61 +1,14 @@
-"""LinkedIn through Apify: the fallback for when LinkedIn refuses GitHub's servers.
+"""Logged-out LinkedIn fallback, gated by Settings and the Apify spending cap.
 
-SPEC.md section 3: "An Apify LinkedIn scraper can then be switched on in Settings. It runs every
-2 hours under the Apify budget cap." The source runs only while the setting
-`linkedin_apify_fallback` is true (Source.requires_setting). Logged out only, like collector/
-sources/linkedin.py: the actor reads public pages and needs no LinkedIn account or cookies.
-
-What the actor says (read on 14 Dec 2026, with no token, from
-https://api.apify.com/v2/acts/worldunboxer~rapid-linkedin-scraper/builds/default (build 1.2.164,
-its inputSchema, dataset schema and README) and .../acts/worldunboxer~rapid-linkedin-scraper
-(pricing). The actor was NOT run: runs cost money, so nothing below was seen in a live item.)
-
-Input
-* search_urls: an array of STRINGS (editor "stringList"), "LinkedIn job search URLs copied from
-  your browser". The README's example is
-  https://www.linkedin.com/jobs/search-results/?keywords=Software%20Engineer&geoId=101389470&f_TPR=r86400
-  so the filters travel in the URL. When search_urls is given, every other search field
-  (jobs_titles, location, posted_within, job_post_time, boolean_search_strings ...) is ignored,
-  so the posted-within window (f_TPR) and the remote filter (f_WT=2) must be in the URLs.
-* jobs_per_url: integer, 10 to 100000 (a value below 10 is refused by the input check, so
-  config/linkedin_apify.yaml uses 10, not the 3 first planned). Per URL, unique jobs.
-* jobs_entries: integer, 10 to 100000, default 1000: caps the whole run.
-* include_job_details: boolean, default true (full text, employment type, ...).
-  include_full_company_details and include_contact_details default to false and are sent as
-  false: they cost more and bring personal data.
-There is no work-arrangement filter outside the URL (the old field is accepted and ignored).
-
-Output (one item per job; a field LinkedIn does not show is LEFT OUT, not null)
-job_id (string), job_url, job_title, company_name, location, time_posted (relative, "2 days
-ago"), posted_date ("YYYY-MM-DD"), job_description (plain text, with details),
-job_description_raw_html, employment_type, seniority_level, easy_apply, and more that are not
-used here (poster name and profile, company links, applicants). search_keyword, "keywords of
-the search that first found the job", is documented, but no field names the search URL. Our
-remote-only and Pakistan searches use the same keyword groups, so a job cannot be traced to the
-remote-only search from its item. Hence is_remote is None, unless an item names its search URL
-(a few likely field names are tried, see SEARCH_FIELDS) or config split_remote_runs is true,
-which makes one run for the remote-only searches (all their jobs are flagged remote) and one for
-the others. Without the flag, the place rule keeps only jobs whose place or title says remote or
-that are in Pakistan.
-
-Price (pay per event, changed 12 Dec 2026): $0.0001 per job, plus $0.00025 per job with
-include_job_details, plus $0.00005 per GB of memory at the start: about $0.00035 per job, so a
-24-job run costs at most about $0.0085 and 12 runs a day about $0.10 a day. collector/apify.py
-caps each run (max_charge_usd) and the month.
-
-One run per collector run (two with split_remote_runs): one search URL for each search in
-config/linkedin.yaml, in the same order and with the same window as the own client
-(max(2 hours, time since ctx.since), at most 48 hours). The jobs are returned whole, with their
-text, so nothing is fetched later.
-
-Run logs are public: counts and source names only. Never a job, a company or an address.
+The live actor ignored LinkedIn's remote and sort filters. Search keywords help
+discover remote roles; the job itself must supply the work arrangement.
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -66,7 +19,7 @@ from collector.apify import Apify, BudgetReached
 from collector.sources.base import FetchContext, RawJob, Source
 from collector.sources.linkedin import (
     Search,
-    _merge,
+    external_apply_url,
     posted_time,
     search_params,
     search_plan,
@@ -80,10 +33,27 @@ log = logging.getLogger("collector.linkedin_apify")
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "linkedin_apify.yaml"
 JOB_URL = "https://www.linkedin.com/jobs/view"
 MIN_JOBS = 10   # the actor's own minimum for jobs_per_url and jobs_entries
-# Fields an item might use to name the search URL that found it (not documented; tried in case).
-SEARCH_FIELDS = ("search_url", "source_url", "input_url", "start_url")
+MAX_EXCLUDED_JOBS = 500
 _ID = re.compile(r"\d+")
 _ID_IN_URL = re.compile(r"/jobs/view/(?:[^/?#]*-)?(\d+)")
+_NON_REMOTE = re.compile(r"\b(?:hybrid|on[ -]?site|in[ -]office|office[ -]based|(?:no|not|non)[ -]remote)\b", re.I)
+_NON_REMOTE_TITLE = re.compile(r"\b(?:hybrid|on[ -]?site|in[ -]office|office[ -]based)\s*[)\]]?$", re.I)
+_REMOTE_LOCATION = re.compile(r"\b(?:remote|work from home|work from anywhere|worldwide)\b", re.I)
+_REMOTE_TITLE = re.compile(r"(?:[|(/–—-]\s*remote\b|\bremote$)", re.I)
+_ARRANGEMENT_LINE = re.compile(
+    r"^\s*(?:work arrangement|workplace(?: type)?|work model|work location|location)\s*:\s*([^\n]+)",
+    re.I | re.M,
+)
+_REMOTE_DESCRIPTION = re.compile(
+    r"\b(?:this (?:role|position|job) is (?:fully |100% )?remote|"
+    r"(?:fully|100%) remote (?:role|position|job|work)|work from anywhere in the world)\b",
+    re.I,
+)
+_NON_REMOTE_DESCRIPTION = re.compile(
+    r"\b(?:this (?:role|position|job) is (?:hybrid|on[ -]?site|in[ -]office|not remote)|"
+    r"no remote work|(?:on[ -]?site|in[ -]office) only)\b",
+    re.I,
+)
 
 
 # ---- config and the actor's input ---------------------------------------------------
@@ -101,14 +71,16 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
 
 
 def search_address(config: dict[str, Any], search: Search, seconds: int) -> str:
-    """The public job-search address for one search: the same keywords, place, window and
-    remote filter the own client sends (collector.sources.linkedin.search_params)."""
-    query = urlencode(search_params(search, seconds), quote_via=quote)
+    """Use the public search's supported keywords, place, and posting window."""
+    params = search_params(search, seconds)
+    if search.remote_only:
+        params["keywords"] = f'({search.keywords}) AND ("remote" OR "work from home" OR "work from anywhere")'
+    query = urlencode({key: params[key] for key in ("keywords", "location", "f_TPR")}, quote_via=quote)
     return f"{str(config['search_url']).rstrip('?')}?{query}"
 
 
-def actor_input(urls: list[str], config: dict[str, Any]) -> dict[str, Any]:
-    return {
+def actor_input(urls: list[str], config: dict[str, Any], excluded: set[str] | None = None) -> dict[str, Any]:
+    body = {
         "search_urls": urls,
         "jobs_per_url": max(MIN_JOBS, int(config["jobs_per_url"])),
         "jobs_entries": max(MIN_JOBS, int(config["max_items"])),
@@ -117,6 +89,9 @@ def actor_input(urls: list[str], config: dict[str, Any]) -> dict[str, Any]:
         "include_full_company_details": False,
         "include_contact_details": False,
     }
+    if excluded:
+        body["exclude_job_ids"] = sorted(excluded)
+    return body
 
 
 def run_groups(searches: list[Search], split_remote: bool) -> list[list[Search]]:
@@ -153,12 +128,24 @@ def _description(item: dict[str, Any]) -> str:
     return html_to_text(raw) if isinstance(raw, str) and raw.strip() else ""
 
 
-def parse_items(items: list[Any], *, now: datetime, remote: bool | None = None,
-                remote_urls: frozenset[str] = frozenset()) -> list[RawJob]:
-    """RawJobs from the actor's items. An item without an id or a title is skipped.
+def _work_arrangement(item: dict[str, Any], title: str, location: str, description: str) -> bool | None:
+    workplace = " ".join(_text(item.get(key)) or "" for key in ("workplace_type", "work_arrangement"))
+    text = description[:4000]
+    arrangement = _ARRANGEMENT_LINE.search(text)
+    setting = arrangement[1] if arrangement else ""
+    if (_NON_REMOTE.search("\n".join((workplace, location, setting))) or _NON_REMOTE_TITLE.search(title)
+            or _NON_REMOTE_DESCRIPTION.search(text)):
+        return False
+    if isinstance(item.get("is_remote"), bool):
+        return item["is_remote"]
+    if (_REMOTE_LOCATION.search(workplace) or _REMOTE_LOCATION.search(location)
+            or _REMOTE_TITLE.search(title) or _REMOTE_LOCATION.search(setting) or _REMOTE_DESCRIPTION.search(text)):
+        return True
+    return None
 
-    `remote` is the flag for every job of this run (True when the run held only remote-only
-    searches, else None); a job whose item names a remote-only search URL is flagged too."""
+
+def parse_items(items: list[Any], *, now: datetime, include_unclear: bool = True) -> list[RawJob]:
+    """Only evidence in the result can establish a work arrangement."""
     jobs: list[RawJob] = []
     for item in items:
         if not isinstance(item, dict):
@@ -166,19 +153,26 @@ def parse_items(items: list[Any], *, now: datetime, remote: bool | None = None,
         job_id, title = _job_id(item), _text(item.get("job_title"))
         if not job_id or not title:
             continue
-        named_remote = any(item.get(key) in remote_urls for key in SEARCH_FIELDS
-                           if isinstance(item.get(key), str))
+        location = _text(item.get("location"))
+        description = _description(item)
+        remote = _work_arrangement(item, title, location or "", description)
+        try:
+            apply_url = external_apply_url(_text(item.get("apply_url") or item.get("application_url")) or "")
+        except ValueError:
+            apply_url = None
         jobs.append(RawJob(
             source="linkedin_apify",
             source_id=job_id,
             url=f"{JOB_URL}/{job_id}/",
             title=title,
             company=_text(item.get("company_name")),
-            location=_text(item.get("location")),
-            description=_description(item),
+            location=location,
+            description=description,
             posted_at=posted_time(_text(item.get("time_posted")), _text(item.get("posted_date")), now),
-            is_remote=True if (remote or named_remote) else None,
+            apply_url=apply_url,
+            is_remote=remote,
             employment_type=_text(item.get("employment_type")),
+            extra={"work_arrangement_unclear": include_unclear and remote is None},
         ))
     return jobs
 
@@ -200,16 +194,18 @@ class LinkedInApify(Source):
         seconds = window_seconds(ctx.now, ctx.since, search_config)
         searches = search_plan(search_config)
         apify = Apify(ctx, self.id)               # no APIFY_TOKEN: MissingSetting, the run fails
+        store = ctx.state.get("store")
+        since = ctx.now - timedelta(seconds=seconds)
+        known = set(store.recent_job_ids(self.id, since, MAX_EXCLUDED_JOBS)) if store is not None else set()
         found: dict[str, RawJob] = {}
         items = runs = 0
         cost = 0.0
         for group in run_groups(searches, bool(config.get("split_remote_runs"))):
             urls = [search_address(config, s, seconds) for s in group]
-            remote_urls = frozenset(u for u, s in zip(urls, group) if s.remote_only)
             try:
                 result = apify.run(
                     str(config["actor"]),
-                    actor_input(urls, config),
+                    actor_input(urls, config, set(found) | known),
                     max_charge_usd=float(config["max_charge_usd"]),
                     timeout_seconds=int(config["run_timeout_seconds"]),
                     memory_mb=int(config["memory_mb"]),
@@ -221,10 +217,10 @@ class LinkedInApify(Source):
             runs += 1
             items += len(result.items)
             cost += result.cost_usd
-            parsed = parse_items(result.items, now=ctx.now, remote_urls=remote_urls,
-                                 remote=True if all(s.remote_only for s in group) else None)
+            parsed = parse_items(result.items, now=ctx.now, include_unclear=any(s.remote_only for s in group))
             for job in parsed:
-                _merge(found, job)
+                if job.source_id not in known:
+                    found.setdefault(job.source_id, job)
         log.info("linkedin_apify: searches=%d runs=%d items=%d unique=%d window_hours=%.1f cost_usd=%.4f",
                  len(searches), runs, items, len(found), seconds / 3600, cost)
         return list(found.values())

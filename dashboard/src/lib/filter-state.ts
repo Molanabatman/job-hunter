@@ -18,6 +18,7 @@ export type FilterOptions = {
   ages: number[];
   /** The age when the URL names none: 48 on Apply by hand, 0 ("any") on Ready to send. */
   defaultAge: number;
+  manual: boolean;
 };
 
 /** What the controls show. An empty string means "any". */
@@ -36,14 +37,14 @@ export function hasFilterParams(params: Record<string, string | string[] | undef
 }
 
 /** The query string for a state. Defaults are left out, so "no filters" is an empty string. */
-export function toQuery(state: FilterState, defaultAge: number = DEFAULT_AGE): string {
+export function toQuery(state: FilterState, { defaultAge, manual }: Pick<FilterOptions, "defaultAge" | "manual">): string {
   const p = new URLSearchParams();
-  if (state.remote) p.set("remote", "1");
+  if (state.remote && (!manual || state.pakistan)) p.set("remote", "1");
   if (state.pakistan) p.set("pakistan", "1");
   if (state.type) p.set("type", state.type);
   if (state.track) p.set("track", state.track);
   if (state.source) p.set("source", state.source);
-  if (state.age !== defaultAge) p.set("age", String(state.age));
+  if (state.age !== defaultAge && !(manual && state.pakistan && !state.remote)) p.set("age", String(state.age));
   return p.toString();
 }
 
@@ -58,12 +59,13 @@ export function sanitizeQuery(raw: string | null, options: FilterOptions): strin
   const has = (list: Option[], value: string | null): value is string =>
     value !== null && list.some((o) => o.value === value);
   const age = Number(from.get("age"));
+  const pakistan = from.get("pakistan") === "1";
   return toQuery({
-    remote: from.get("remote") === "1",
-    pakistan: from.get("pakistan") === "1",
+    remote: from.get("remote") === "1" || (options.manual && !pakistan),
+    pakistan,
     type: has(options.types, from.get("type")) ? from.get("type")! : "",
     track: has(options.tracks, from.get("track")) ? from.get("track")! : "",
     source: has(options.sources, from.get("source")) ? from.get("source")! : "",
     age: from.has("age") && options.ages.includes(age) ? age : options.defaultAge,
-  }, options.defaultAge);
+  }, options);
 }

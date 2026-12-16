@@ -6,6 +6,7 @@ import { EmptyState, FilterSkeleton, ListSkeleton, LoadError } from "@/component
 import {
   cvFiles,
   getSettings,
+  hasEmailTemplates,
   listProblemDrafts,
   listReadyDrafts,
   sendCounter,
@@ -86,11 +87,15 @@ async function Drafts({ searchParams }: { searchParams: SearchParams }) {
   if (drafts === null) return <LoadError what="the drafts" />;
 
   if (drafts.length === 0) {
+    const templates = await soft("email template status", hasEmailTemplates);
+    if (templates === false) {
+      return <EmptyState title="Email templates need approval." hint="Drafts can start once the approved templates are loaded. Manual applications are under Apply by hand." />;
+    }
     const narrowed = !!(filters.remote || filters.pakistan || filters.type || filters.track || filters.source || filters.age);
     return narrowed ? (
       <EmptyState title="No drafts match these filters." hint="Clear the filters to see every draft that is waiting." />
     ) : (
-      <EmptyState title="No drafts waiting." hint="Drafts appear here when a job post includes an email address." />
+      <EmptyState title="No drafts waiting." hint="Eligible jobs with an email application option appear here." />
     );
   }
 

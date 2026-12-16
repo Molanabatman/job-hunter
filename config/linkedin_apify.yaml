@@ -28,9 +28,6 @@ max_charge_usd: 0.03
 memory_mb: 512
 run_timeout_seconds: 180
 
-# false: one actor run for all the searches. The actor's items do not say which search found them,
-# so a job from the remote-only searches cannot be told from the others and carries no remote flag.
-# true: one run for the remote-only searches (their jobs are flagged remote) and one for the rest.
-# The cost per job is the same, a run costs a few thousandths of a cent to start.
-# On, because the remote flag decides whether the place rule keeps a job outside Pakistan.
+# Separate runs reserve results for both remote-keyword searches and Pakistan.
+# Neither batch establishes a work arrangement. The listing supplies that evidence.
 split_remote_runs: true

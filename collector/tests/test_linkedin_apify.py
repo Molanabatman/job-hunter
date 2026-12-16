@@ -15,6 +15,7 @@ import pytest
 
 from collector.apify import RunFailed
 from collector.config import MissingSetting
+from collector.pipeline.rules import Rules
 from collector.pipeline.run import run_collector
 from collector.pipeline.store import MemoryStore
 from collector.sources import linkedin_apify
@@ -115,7 +116,7 @@ def test_an_item_becomes_a_raw_job():
     assert job.description.startswith("Build APIs in Python.")
     assert job.employment_type == "Full-time"
     assert job.posted_at == NOW - timedelta(hours=2)
-    assert job.is_remote is None            # no item names its search: no remote flag
+    assert job.is_remote is True            # the location explicitly says remote
     assert job.details_needed is False and job.free_text is False and job.apply_url is None
 
 
@@ -154,12 +155,19 @@ def test_the_id_can_come_from_the_link_or_be_a_number():
     assert [j.source_id for j in parse_items([from_link, number], now=NOW)] == ["4100000007", "4100000008"]
 
 
-def test_an_item_that_names_a_remote_search_is_flagged_remote():
-    remote, other = "https://www.linkedin.com/jobs/search-results/?r=1", "https://www.linkedin.com/jobs/search-results/?r=2"
-    jobs = parse_items([item("4100000010", search_url=remote), item("4100000011", search_url=other),
-                        item("4100000012", search_url=["not", "a", "string"])],
-                       now=NOW, remote_urls=frozenset({remote}))
-    assert [j.is_remote for j in jobs] == [True, None, None]
+def test_work_arrangement_uses_listing_evidence_and_preserves_uncertainty():
+    unknown, hybrid, remote = parse_items([
+        item("4100000010", search_url="https://www.linkedin.com/jobs/search-results/?f_WT=2", location="Berlin"),
+        item("4100000011", location="Remote", job_description="This position is hybrid."),
+        item("4100000012", location="London", job_description="Work arrangement: Fully remote",
+             application_url="https://careers.example.com/12"),
+    ], now=NOW)
+    assert [j.is_remote for j in (unknown, hybrid, remote)] == [None, False, True]
+    rules = Rules.load()
+    assert rules.postfilter(unknown, unknown.title).updates["tags"] == ["work_arrangement_unclear"]
+    assert not rules.postfilter(hybrid, hybrid.title).keep
+    assert "remote_evidence" in rules.postfilter(remote, remote.title).updates["tags"]
+    assert remote.apply_url == "https://careers.example.com/12"
 
 
 # ---- the config and the input ---------------------------------------------------------
@@ -197,10 +205,11 @@ def test_one_run_is_sent_with_every_search_as_a_url():
         assert isinstance(url, str)
         assert url.startswith("https://www.linkedin.com/jobs/search-results/?")
         query = queries(url)
-        assert (query["keywords"], query["location"]) == (search.keywords, search.location)
-        assert query["sortBy"] == "DD" and query["f_TPR"] == "r7200"
-        assert ("f_WT" in query) is search.remote_only
-        assert query.get("f_WT", "2") == "2"
+        assert query["location"] == search.location
+        assert search.keywords in query["keywords"]
+        assert ('AND ("remote"' in query["keywords"]) is search.remote_only
+        assert set(query) == {"keywords", "location", "f_TPR"}
+        assert query["f_TPR"] == "r7200"
 
 
 def test_the_window_follows_the_time_since_the_last_good_run():
@@ -217,7 +226,7 @@ def test_the_window_follows_the_time_since_the_last_good_run():
 def test_search_address_uses_the_configured_page():
     search = search_plan(load_search_config())[0]
     url = search_address({"search_url": "https://www.linkedin.com/jobs/search"}, search, 7200)
-    assert url.startswith("https://www.linkedin.com/jobs/search?keywords=%22")   # quotes encoded, no "+"
+    assert url.startswith("https://www.linkedin.com/jobs/search?keywords=%28%22")
     assert "+" not in url
 
 
@@ -265,20 +274,25 @@ def test_the_log_holds_counts_only(caplog):
         assert private not in text
 
 
-def test_split_runs_flag_the_remote_searches(monkeypatch):
+def test_split_runs_keep_pakistan_coverage_and_do_not_infer_remote_from_the_search(monkeypatch):
     monkeypatch.setattr(linkedin_apify, "load_config", lambda: {**load_config(), "split_remote_runs": True})
+    store = MemoryStore()
+    store.jobs.append({"source": "linkedin_apify", "source_id": "4100000004", "first_seen_at": NOW})
     fake = FakeActor(
-        [item("4100000001"), item("4100000002")],                        # the remote-only searches
-        [item("4100000002"), item("4100000003", title="Python Developer")],   # Pakistan
+        [item("4100000001", location="Berlin"), item("4100000002"), item("4100000004")],
+        [item("4100000002"), item("4100000003", title="Python Developer", location="Lahore, Pakistan")],
     )
-    jobs = {j.source_id: j for j in LinkedInApify().fetch(make_ctx(fake))}
+    jobs = {j.source_id: j for j in LinkedInApify().fetch(make_ctx(fake, store))}
     assert len(fake.started) == 2
     first, second = (run["input"]["search_urls"] for run in fake.started)
     assert len(first) == len(second) == 4
-    assert all(queries(u)["f_WT"] == "2" and queries(u)["location"] == "Worldwide" for u in first)
-    assert all("f_WT" not in queries(u) and queries(u)["location"] == "Pakistan" for u in second)
-    # a job from the remote-only run is flagged, even when the other run found it too
-    assert {sid: j.is_remote for sid, j in jobs.items()} == {"4100000001": True, "4100000002": True, "4100000003": None}
+    assert all(queries(u)["location"] == "Worldwide" for u in first)
+    assert all(queries(u)["location"] == "Pakistan" for u in second)
+    assert fake.started[0]["input"]["exclude_job_ids"] == ["4100000004"]
+    assert fake.started[1]["input"]["exclude_job_ids"] == ["4100000001", "4100000002", "4100000004"]
+    assert {sid: j.is_remote for sid, j in jobs.items()} == {"4100000001": None, "4100000002": True, "4100000003": None}
+    assert jobs["4100000001"].extra["work_arrangement_unclear"]
+    assert not jobs["4100000003"].extra["work_arrangement_unclear"]
 
 
 def test_the_source_is_registered_and_gated_by_its_setting():

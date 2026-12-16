@@ -1,5 +1,7 @@
 import "server-only";
 import { requireSession } from "./auth";
+import { boundaryFilter, type FeedBoundary, type FeedCursor, type FeedJob } from "./job-feed";
+import { JOB_TYPES, jobTypeValues, type JobType } from "./job-types";
 import { FIXTURES } from "./mode";
 import * as db from "./supabase";
 
@@ -22,16 +24,6 @@ export const TRACK_LABELS: Record<string, string> = {
   ai_automation: "AI automation",
   computer_vision: "Computer vision",
   seo_web: "SEO / Web",
-};
-
-export const JOB_TYPES = ["full_time", "contract", "part_time", "internship", "gig"] as const;
-
-export const JOB_TYPE_LABELS: Record<string, string> = {
-  full_time: "Full-time",
-  contract: "Contract",
-  part_time: "Part-time",
-  internship: "Internship",
-  gig: "Gig",
 };
 
 export const STATUSES = ["new", "sent", "applied", "skipped", "replied"] as const;
@@ -71,7 +63,7 @@ const RANKING = "tier.asc,posted_at.desc.nullslast,first_seen_at.desc";
 export type JobFilters = {
   remote?: boolean;
   pakistan?: boolean;
-  type?: string;
+  type?: JobType;
   age?: number;
   track?: string;
   source?: string;
@@ -90,21 +82,21 @@ export function parseFilters(params: Record<string, string | string[] | undefine
   return {
     remote: one("remote") === "1" || undefined,
     pakistan: one("pakistan") === "1" || undefined,
-    type: type && (JOB_TYPES as readonly string[]).includes(type) ? type : undefined,
+    type: JOB_TYPES.find((t) => t === type),
     age: (AGES as readonly number[]).includes(age) ? age : undefined,
     track: track && (TRACKS as readonly string[]).includes(track) ? track : undefined,
     source: source && /^[a-z0-9_-]{1,32}$/.test(source) ? source : undefined,
   };
 }
 
-function filterParams(f: JobFilters): Record<string, string> {
+function manualFeedParams(f: JobFilters): Record<string, string> {
   const p: Record<string, string> = {};
-  if (f.remote) p.is_remote = "eq.true";
-  if (f.pakistan) p.tags = "cs.{pakistan}";
-  if (f.type) p.employment_type = `eq.${f.type}`;
+  if (f.remote && !f.pakistan) p.feed_remote = "eq.true";
+  if (f.pakistan && !f.remote) p.feed_pakistan = "eq.true";
+  if (f.type) p.employment_type = `in.(${jobTypeValues(f.type).map((value) => `"${value}"`).join(",")})`;
   if (f.track) p.track = `eq.${f.track}`;
   if (f.source) p.source = `eq.${f.source}`;
-  if (f.age) p.posted_at = `gte.${new Date(Date.now() - f.age * 3600_000).toISOString()}`;
+  if (f.age) p.feed_posted_at = `gte.${new Date(Date.now() - f.age * 3600_000).toISOString()}`;
   return p;
 }
 
@@ -122,28 +114,61 @@ function rank(a: Job, b: Job): number {
 function matches(job: Job, f: JobFilters): boolean {
   if (f.remote && !job.is_remote) return false;
   if (f.pakistan && !job.tags.includes("pakistan")) return false;
-  if (f.type && job.employment_type !== f.type) return false;
+  if (f.type && !jobTypeValues(f.type).includes(job.employment_type ?? "")) return false;
   if (f.track && job.track !== f.track) return false;
   if (f.source && job.source !== f.source) return false;
   if (f.age && new Date(job.posted_at ?? job.first_seen_at).getTime() < Date.now() - f.age * 3600_000) return false;
   return true;
 }
 
-/** Apply by hand: new jobs without an email draft, in ranking order. */
-export async function listManualJobs(filters: JobFilters, limit = 200): Promise<Job[]> {
+function asFeedJob(job: Job): FeedJob {
+  const pakistan = job.country === "PK" || job.tags.includes("pakistan");
+  const restricted = job.is_remote && job.remote_scope === "region" && !pakistan;
+  const eligible = (pakistan || (job.is_remote && job.remote_scope === "worldwide")) && !job.tags.includes("citizenship");
+  return {
+    ...job,
+    feed_priority: restricted ? 2 : eligible ? 0 : 1,
+    feed_posted_at: job.posted_at ?? job.first_seen_at,
+  };
+}
+
+function compareFeed(a: FeedCursor, b: FeedCursor): number {
+  return a.feed_priority - b.feed_priority || Date.parse(b.feed_posted_at) - Date.parse(a.feed_posted_at) || b.id.localeCompare(a.id);
+}
+
+/** Use the last visible row as the next boundary so new jobs or status changes don't shift later pages. */
+export async function listManualJobs(filters: JobFilters, boundary?: FeedBoundary, limit = 20) {
   await requireSession();
+  const backwards = boundary?.direction === "before";
+  let rows: FeedJob[];
   if (FIXTURES) {
     const { FIXTURE_JOBS } = await fixtures();
-    return FIXTURE_JOBS.filter((j) => j.status === "new" && j.kind === "manual" && matches(j, filters)).sort(rank).slice(0, limit);
+    const otherFilters = { ...filters, remote: false, pakistan: false };
+    rows = FIXTURE_JOBS.filter((job) => {
+      const remote = job.is_remote || job.tags.includes("work_arrangement_unclear");
+      const pakistan = job.country === "PK" || job.tags.includes("pakistan");
+      const inView = filters.remote && filters.pakistan ? remote || pakistan : filters.pakistan ? pakistan : remote;
+      return inView && job.status === "new" && job.kind === "manual" && matches(job, otherFilters);
+    }).map(asFeedJob)
+      .filter((job) => !boundary || compareFeed(job, boundary.cursor) * (backwards ? -1 : 1) > 0)
+      .sort((a, b) => compareFeed(a, b) * (backwards ? -1 : 1))
+      .slice(0, limit + 1);
+  } else {
+    rows = await db.select<FeedJob>("manual_job_feed", {
+      select: `${JOB_COLUMNS},feed_priority,feed_posted_at`,
+      ...manualFeedParams(filters),
+      ...(boundary && { or: boundaryFilter(boundary) }),
+      order: backwards ? "feed_priority.desc,feed_posted_at.asc,id.asc" : "feed_priority.asc,feed_posted_at.desc,id.desc",
+      limit: String(limit + 1),
+    });
   }
-  return db.select<Job>("jobs", {
-    select: JOB_COLUMNS,
-    status: "eq.new",
-    kind: "eq.manual",
-    ...filterParams(filters),
-    order: RANKING,
-    limit: String(limit),
-  });
+  const jobs = rows.slice(0, limit);
+  if (backwards) jobs.reverse();
+  return {
+    jobs,
+    hasPrevious: backwards ? rows.length > limit : !!boundary,
+    hasNext: backwards || rows.length > limit,
+  };
 }
 
 /** Tracker: one status at a time, most recently changed first. */
@@ -295,6 +320,11 @@ export async function pollCounts(since: Date): Promise<PollCounts> {
 }
 
 // ---- Drafts (Ready to send, M8) ----
+
+export async function hasEmailTemplates(): Promise<boolean> {
+  await requireSession();
+  return FIXTURES || (await db.count("templates")) > 0;
+}
 
 export type Draft = {
   id: string;

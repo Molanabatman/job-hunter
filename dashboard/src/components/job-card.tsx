@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { setStatusAction } from "@/app/actions";
-import { JOB_TYPE_LABELS, TRACK_LABELS, type Job, type JobStatus } from "@/lib/data";
+import { TRACK_LABELS, type Job, type JobStatus } from "@/lib/data";
 import { ago, sourceLabel } from "@/lib/format";
+import { jobTypeLabel } from "@/lib/job-types";
 import { StatusButton } from "./status-button";
 
 // One job, phone-first (SPEC.md section 4 Ranking tags, section 6 Apply by hand).
@@ -75,16 +76,20 @@ export function JobCard({
   /** Status buttons to show, left to right, after Open. */
   actions: CardAction[];
 }) {
-  const openUrl = webUrl(job.apply_url) ?? webUrl(job.url);
+  const applicationUrl = webUrl(job.apply_url);
   const boardUrl = webUrl(job.url);
+  const openUrl = applicationUrl ?? boardUrl;
   const source = sourceLabel(job.source);
 
-  // Where the job is: tier 1 shows the place, tier 2 the region limit, tiers 3 and 4 the city (SPEC.md section 4, Ranking).
-  const place = job.tier === 1 ? (job.location ?? "Remote") : null;
-  const pakistanCity = job.tier >= 3 ? city(job.location) : null;
-  const region = job.tier === 2 ? `Remote: ${job.region_note ?? "limited to a region"}` : null;
+  const pakistan = job.country === "PK" || job.tags.includes("pakistan");
+  const place = job.location ?? (job.is_remote ? "Remote" : null);
+  const pakistanCity = pakistan && !job.is_remote ? city(job.location) : null;
+  const region = job.is_remote && job.remote_scope === "region"
+    ? `Remote: ${job.region_note ?? "limited to a region"}` : null;
+  const unclear = job.tags.includes("work_arrangement_unclear") ||
+    (job.is_remote && !pakistan && (!job.remote_scope || job.remote_scope === "unclear"));
 
-  const type = job.employment_type ? JOB_TYPE_LABELS[job.employment_type] : undefined;
+  const type = jobTypeLabel(job.employment_type);
   const track = job.track ? TRACK_LABELS[job.track] : undefined;
 
   const posted = job.posted_at
@@ -98,12 +103,13 @@ export function JobCard({
         <h2 className="break-words text-base font-semibold leading-snug">{job.title}</h2>
         <p className="mt-0.5 break-words text-sm text-muted">
           {job.company ?? <span className="italic">Company not named</span>}
-          {place ? <> · {place}</> : null}
+          {place && !pakistanCity ? <> · {place}</> : null}
         </p>
       </div>
 
       <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
         {region ? <Badge tone="warn">{region}</Badge> : null}
+        {unclear ? <Badge tone="warn">Eligibility unclear</Badge> : null}
         {pakistanCity ? <Badge tone="strong">{pakistanCity}</Badge> : null}
         {type ? <Badge tone="neutral">{type}</Badge> : null}
         {job.min_years !== null ? <Badge tone="neutral">{yearsText(job.min_years)}</Badge> : null}
@@ -134,7 +140,7 @@ export function JobCard({
         <div className="flex gap-2 sm:shrink-0 [&>*]:flex-1 sm:[&>*]:w-auto sm:[&>*]:min-w-24 sm:[&>*]:flex-none">
           {openUrl ? (
             <a href={openUrl} target="_blank" rel="noopener noreferrer" className={BUTTON_PRIMARY}>
-              Open<span className="sr-only">: {job.title}</span>
+              {applicationUrl ? "Open application" : "Open posting"}<span className="sr-only">: {job.title}</span>
             </a>
           ) : (
             <span className={`${BUTTON} border border-dashed border-line text-muted`}>No link</span>

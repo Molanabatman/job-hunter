@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 16 Dec 2026, 08:00 UTC. Numbers below were read from the live system at 07:41 UTC.
+Last updated: 16 Dec 2026. The source counts below are from the original 07:41 UTC snapshot.
 
 ## Start here (handover)
 
@@ -9,25 +9,23 @@ M0 to M11 are built and the system is live in test mode. No email has ever been 
 | Part | State now |
 |---|---|
 | Clock | Supabase starts `collect.yml` every 5 minutes. The last 99 runs listed all succeeded. `backup-clock.yml` works too. |
-| Database | Supabase, Singapore. Migrations 1 to 4 applied. 328 jobs, 235 company boards (7 added by itself), 8 CVs in the private bucket. **0 templates and 0 drafts**, because the wording is not approved yet. |
-| Dashboard | Live on Vercel (Hobby plan, Singapore), same code as `main`. Sign-in and all five pages load with real data. The URL is in the private `CONTEXT.md`. **A push does not deploy it**: see README, "Deploy the dashboard". |
+| Database | Supabase, Singapore. Migrations 1 to 5 applied. The owner approved the wording and all **9 templates** are loaded. There were 0 drafts immediately after seeding. |
+| Dashboard | Live on Vercel (Hobby plan, Singapore). The URL is in the private `CONTEXT.md`. Dashboard releases use the direct upload in README, "Deploy the dashboard". |
 | Email | `SEND_MODE=test`. Gmail accepted the app password from the owner's PC; not yet tried from Vercel's servers. |
 | Off for now | X, Reddit, Glassdoor (source switches) and the LinkedIn Apify fallback (Settings switch). |
 | Live settings | Daily cap 40, gap 58 seconds, Apify cap $5. The cap and gap were changed on the Settings page (the defaults are 15 and 45). Leave them alone. |
 
 ### Next steps, in order
 
-1. **Owner: approve the email wording.** Read `private/templates.yaml`, then set `approved: true` (it is `false` now).
-2. **Agent: seed it.** Run `scripts/seed_private.py` and check that `templates` has 9 rows. Only jobs found after this get drafts: the addresses in earlier posts were not stored.
-3. **Owner: fix six CVs before go-live.** All but the two frontend CVs still say "10.6s", five say "174 sections" and five say "24.5 minutes" (checked in the PDFs on 16 Dec). The corrected templates say otherwise, and each email must match its CV (SPEC section 7). Then run `scripts/upload_cvs.py`.
-4. **M8 check.** The owner reads 20 drafts. Expect few at first: Hacker News, X and Reddit are the sources that often hold an email, and X and Reddit are off.
-5. **M9 check.** A real test-mode send from the live site (README, "Browser check"). It must arrive in the owner's own inbox with the right CV.
-6. **Go live**, only when the owner says "go live": set `SEND_MODE` to `live` in Vercel and deploy again.
-7. **M5 decision.** The three-day log completes on 17 Dec, about 15:20 UTC.
+1. **M8 check.** The owner reads 20 drafts as they arrive. Only newly processed jobs generate drafts. Hacker News, X and Reddit often hold application emails, and X and Reddit are off.
+2. **Owner: fix six CVs before go-live.** All but the two frontend CVs still say "10.6s", five say "174 sections" and five say "24.5 minutes" (checked in the PDFs on 16 Dec). The corrected templates say otherwise, and each email must match its CV (SPEC section 7). Then run `scripts/upload_cvs.py`.
+3. **M9 check.** Send a test-mode email from the live site (README, "Browser check"). It must arrive in the owner's own inbox with the right CV.
+4. **Go live**, only when the owner says "go live". Set `SEND_MODE` to `live` in Vercel and deploy again.
+5. **M5 decision.** The three-day log completes on 17 Dec, about 15:20 UTC.
 
 ### Decisions waiting for the owner
 
-- **LinkedIn fallback:** switch it on? LinkedIn refused 98% of runs. The fallback worked in its test and costs about $3 a month, inside Apify's free credit. Recommended.
+- **LinkedIn fallback:** the owner chose a two-hour interval. The corrected one-pass retest billed $0.00625 for 24 jobs, or a projected $2.25 per 30 days at that sample rate. Two results passed the local screen as Pakistan matches. The recurring switch is off.
 - **Rozee.pk and Google Jobs:** drop both? Each blocks automated requests (problem notes below). Recommended.
 - **M12** (reading the inbox for replies and bounces): build it or not?
 - **Daily cap at go-live:** it is set to 40. The spec starts at 15 and M9 says 10, because bursts can get a Gmail account limited.
@@ -41,8 +39,8 @@ M0 to M11 are built and the system is live in test mode. No email has ever been 
 
 ### Approvals do not carry over
 
-- The owner approved **one** paid Apify run, and it has been used. Ask again, with the expected cost, before any other paid run. X has never completed a run; it is capped at $0.03 a run.
-- Template wording, new sources and "go live" all need the owner's own words.
+- The approved 16 Dec LinkedIn cost check and corrected retest each covered one pass and both have been used. Review the expected cost before any further paid test. X has never completed a run and is capped at $0.03 a run.
+- New template wording, new sources and "go live" all need the owner's own words.
 
 ### Not tested yet
 
@@ -62,8 +60,8 @@ M0 to M11 are built and the system is live in test mode. No email has ever been 
 | M5 LinkedIn and Indeed | Yes. Three-day log running. | Decision after 17 Dec |
 | M6 Dashboard | Yes, live with real data. | Waiting |
 | M7 Company boards | Yes. 228 seeded boards (101 Greenhouse, 22 Lever, 105 Ashby), 7 added by itself. | Waiting |
-| M8 Drafts | Yes, tested. Nothing to show until the templates are seeded. | Blocked by step 1 |
-| M9 Sending | Yes. The browser check passes up to the send step, which it skips while there are no drafts. | Blocked by step 1 |
+| M8 Drafts | Yes, tested. Nine approved templates loaded. | Waiting for drafts |
+| M9 Sending | Yes. The fixture browser check passes. | Waiting for a live test-mode draft |
 | M10 Paid sources | Yes. First paid test on 14 Dec: Reddit works ($0.0006 a pass, 38 hiring posts, none kept), the LinkedIn fallback works ($0.0085 a pass, 24 jobs, 8 kept), X was refused (HTTP 400, nothing charged) and then fixed. | Waiting |
 | M11 Trials | Glassdoor built, off. Rozee.pk and Google Jobs blocked. The week of success rates starts when Glassdoor is switched on. | Waiting |
 | M12 Replies and bounces | No. Only if the owner says yes. | |
@@ -94,6 +92,7 @@ From `python scripts/source_report.py --days 3` (about 40 hours of cloud runs). 
 Each of these is deliberate. Do not "correct" the code back to the spec. The owner has agreed to the first; the rest wait for an answer.
 
 - **Vercel is not linked to the repo.** The Vercel account is connected to a different GitHub account, so deploys are by direct upload (agreed 16 Dec).
+- **Jobs feed (agreed 16 Dec).** Apply by hand defaults to Remote, with 24/48-hour windows, Remote + Pakistan for the combined list, and Pakistan only for the last 48 hours. Jobs likely open to a Pakistan applicant come first, followed by unclear eligibility and region-restricted remote jobs, newest first within each group. Page links preserve filters and use the last job as the boundary. Filters include every employment type by default, and the common stored spellings share a filter. Migration 5 is applied.
 - The collector uses its own small `httpx` client for Supabase's HTTPS APIs, not `supabase-py`.
 - Supabase is retiring the legacy `service_role` key at the end of 2026: the new secret key (`sb_secret_...`) is used under the same env name, `SUPABASE_SERVICE_ROLE_KEY`.
 - A local-only `SUPABASE_DB_URL` (session pooler) in `.env` applies migrations.
@@ -126,6 +125,7 @@ Each of these is deliberate. Do not "correct" the code back to the spec. The own
 
 - **Spec:** our own logged-out client runs every 5 minutes. M5 logs three days before LinkedIn is trusted, with Apify as the fallback.
 - **What happened (14 to 16 Dec):** 473 of 484 runs were refused with 429 and got nothing. The 11 good runs fetched 539 jobs and saved 56, all with a description.
+- **Paid fallback check (16 Dec):** Apify ignored the remote and newest-first parameters on all four remote search URLs. The old adapter treated every result in that batch as remote. The fix uses remote-related search terms for discovery, verifies the work arrangement from each listing, and marks earlier inferred labels as unclear in migration 5. Previously saved Apify IDs are excluded from paid requests. The corrected live retest returned 24 results, with one carrying explicit remote-work evidence.
 - **Tried:** nothing to get around it, on purpose: the rule is to stop on a 429.
 - **Options:**
   1. Switch on the Apify fallback in Settings: every 2 hours, about $3 a month. Recommended.

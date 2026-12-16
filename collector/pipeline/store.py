@@ -28,6 +28,7 @@ class Store(Protocol):
     def filter_unseen(self, keys: list[str]) -> set[str]: ...
     def mark_seen(self, keys: list[str]) -> None: ...
     def jobs_by_fingerprint(self, fingerprints: list[str]) -> dict[str, dict[str, Any]]: ...
+    def recent_job_ids(self, source: str, since: datetime, limit: int) -> list[str]: ...
     def insert_jobs(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
     def update_job(self, job_id: str, values: dict[str, Any]) -> None: ...
     def start_run(self, trigger: str) -> int | None: ...
@@ -92,6 +93,16 @@ class SupabaseStore:
             for row in rows:
                 found.setdefault(row["fingerprint"], row)  # the earliest copy
         return found
+
+    def recent_job_ids(self, source: str, since: datetime, limit: int) -> list[str]:
+        rows = self.db.select("jobs", {
+            "select": "source_id",
+            "source": f"eq.{source}",
+            "first_seen_at": f"gte.{since.isoformat()}",
+            "order": "first_seen_at.desc,id.desc",
+            "limit": str(limit),
+        })
+        return [row["source_id"] for row in rows]
 
     def insert_jobs(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The rows actually inserted (id, source, source_id); duplicates are skipped."""
@@ -234,6 +245,12 @@ class MemoryStore:
             if job["fingerprint"] in fingerprints:
                 found.setdefault(job["fingerprint"], job)
         return found
+
+    def recent_job_ids(self, source: str, since: datetime, limit: int) -> list[str]:
+        rows = [job for job in self.jobs if job["source"] == source and job.get("first_seen_at")
+                and job["first_seen_at"] >= since]
+        rows.sort(key=lambda job: job["first_seen_at"], reverse=True)
+        return [job["source_id"] for job in rows[:limit]]
 
     def insert_jobs(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         existing = {(j["source"], j["source_id"]) for j in self.jobs}

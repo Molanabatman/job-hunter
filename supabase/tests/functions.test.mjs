@@ -196,6 +196,37 @@ test("seen helpers and usage counter", async () => {
   assert.equal(Number(total), 3);
 });
 
+test("the manual feed ranks eligibility and clears legacy Apify remote labels", async () => {
+  await db.exec(`
+    insert into sources (id, interval_minutes) values ('linkedin_apify', 120);
+    insert into jobs (source, source_id, fingerprint, url, title, tier, kind, is_remote, remote_scope, tags, country)
+    values
+      ('hn', 'worldwide', 'a', 'https://example.com', 'Worldwide role', 1, 'manual', true, 'worldwide', '{remote}', null),
+      ('hn', 'pakistan', 'b', 'https://example.com', 'Pakistan role', 3, 'manual', false, null, '{}', 'PK'),
+      ('hn', 'restricted', 'c', 'https://example.com', 'Restricted role', 2, 'manual', true, 'region', '{remote}', null),
+      ('linkedin_apify', 'legacy', 'd', 'https://example.com', 'Legacy role', 1, 'manual', true, 'worldwide', '{remote}', null),
+      ('linkedin_apify', 'verified', 'e', 'https://example.com', 'Verified role', 1, 'manual', true, 'worldwide', '{remote,remote_evidence}', null),
+      ('hn', 'draft', 'f', 'https://example.com', 'Draft role', 1, 'email', true, 'worldwide', '{remote}', null);
+  `);
+  await db.exec(readFileSync(join(MIGRATIONS, "20261216000005_job_feed.sql"), "utf8"));
+  await db.exec("set role service_role");
+  const feed = await db.query(`
+    select source_id, feed_pakistan, feed_remote, feed_priority, is_remote
+    from manual_job_feed order by feed_priority, source_id
+  `);
+  assert.deepEqual(feed.rows, [
+    { source_id: "pakistan", feed_pakistan: true, feed_remote: false, feed_priority: 0, is_remote: false },
+    { source_id: "verified", feed_pakistan: false, feed_remote: true, feed_priority: 0, is_remote: true },
+    { source_id: "worldwide", feed_pakistan: false, feed_remote: true, feed_priority: 0, is_remote: true },
+    { source_id: "legacy", feed_pakistan: false, feed_remote: true, feed_priority: 1, is_remote: false },
+    { source_id: "restricted", feed_pakistan: false, feed_remote: true, feed_priority: 2, is_remote: true },
+  ]);
+  await db.exec("set role anon");
+  await assert.rejects(db.query("select * from manual_job_feed"), { code: "42501" });
+  await db.exec("set role authenticated");
+  await assert.rejects(db.query("select * from manual_job_feed"), { code: "42501" });
+});
+
 test("the public API roles can read no table and call no function", async () => {
   const id = await draft("a@example.com");
   for (const role of ["anon", "authenticated"]) {
