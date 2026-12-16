@@ -81,5 +81,6 @@ Then carry on with work that does not depend on the answer.
 - Local secrets live in `.env` (git-ignored), and every value is set. Variable names are listed in `SPEC.md` section 8. Local-only extras: `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PUBLISHABLE_KEY`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
 - A push changes the live collector within 5 minutes, because GitHub runs it from `main`. Run the tests before you push. The dashboard changes only when it is deployed by hand (`README.md`).
 - If `git push` hangs, the Windows credential helper is waiting on a hidden window. Stop it and push with the GitHub CLI's login: `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`.
-- The git name and email are already set in this clone. Do not change them.
+- Commits use the author name and email of the existing commits (`git log -1`). On a new machine, set the same two for this repo.
+- The files this repo must never hold (`.env`, `CONTEXT.md`, `PROMPT.md`, `BUILD_PROMPT.md`, `private/`, `cvs/`) are kept in a second, **private** repo of the same owner, `job-hunter-private`, with the same paths. On a new machine, copy them from there into this folder. After changing one, push it there too. Never push them here.
 - A new source: copy the pattern in `collector/sources/base.py` and an existing adapter, list the class in the module's `SOURCES`, and add a saved fixture and a test. No shared file needs editing.
