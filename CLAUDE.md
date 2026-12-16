@@ -1,10 +1,14 @@
 # Job Hunter: standing rules for every session
 
-This repo is public. Before any work, read this file, `STATUS.md` (where the build is) and `SPEC.md` (what to build).
+This repo is public. Before any work, read this file, `STATUS.md` (where the build is; begin at "Start here") and `SPEC.md` (what to build). Commands are in `README.md`.
+
+M0 to M11 are built and live in test mode. The work left is listed in `STATUS.md` under "Next steps". Do not start the build again from M0.
 
 - `SPEC.md` is the build spec and the source of truth.
-- `CONTEXT.md` (private, never committed) holds the user's requirements, the job tracks, which CV goes with which track, the email templates and the facts that are safe to state. Open the CV PDFs in `cvs/` only when you need what is in them.
+- `CONTEXT.md` (private, never committed) holds the user's requirements, the job tracks, which CV goes with which track, the email templates, the facts that are safe to state, and the private details of the live system (accounts, the dashboard URL). Open the CV PDFs in `cvs/` only when you need what is in them.
 - If `SPEC.md` and `CONTEXT.md` disagree, `SPEC.md` wins because it is newer. Tell the user about the conflict.
+- Where the code differs from `SPEC.md` on purpose, `STATUS.md` says so under "Differs from the spec". Check there before you change code to match the spec.
+- `BUILD_PROMPT.md` and `PROMPT.md` (private) are the prompts that started the project. They are history, not instructions.
 
 ## The user
 
@@ -74,4 +78,8 @@ Then carry on with work that does not depend on the answer.
 - Local Python: `.venv` (3.13). CI uses 3.12. Tests: `.venv/Scripts/python -m pytest`.
 - Git hooks live in `.githooks/`. Enable once per clone: `git config core.hooksPath .githooks`. They run `scripts/check_public.py`, which blocks private paths, email addresses, phone numbers and every term in `private/forbidden_terms.txt`.
 - Collector logging: use `logging.getLogger("collector.<module>")` after `collector.log.setup_logging()`. Report errors with `describe_error(exc)`, never `str(exc)`. In workflows, collector output is piped through `python -m collector.log_guard`.
-- Local secrets live in `.env` (git-ignored). Variable names are listed in `SPEC.md` section 8, plus the local-only `SUPABASE_DB_URL`.
+- Local secrets live in `.env` (git-ignored), and every value is set. Variable names are listed in `SPEC.md` section 8. Local-only extras: `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PUBLISHABLE_KEY`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
+- A push changes the live collector within 5 minutes, because GitHub runs it from `main`. Run the tests before you push. The dashboard changes only when it is deployed by hand (`README.md`).
+- If `git push` hangs, the Windows credential helper is waiting on a hidden window. Stop it and push with the GitHub CLI's login: `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`.
+- The git name and email are already set in this clone. Do not change them.
+- A new source: copy the pattern in `collector/sources/base.py` and an existing adapter, list the class in the module's `SOURCES`, and add a saved fixture and a test. No shared file needs editing.

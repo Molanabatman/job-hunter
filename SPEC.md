@@ -1,6 +1,6 @@
 # Job Hunter: build spec
 
-Status: reviewed on 13 Dec 2026 and ready to build. Nothing is built yet.
+Status: reviewed on 13 Dec 2026. M0 to M11 were built by 16 Dec 2026 and run live in test mode. This text is the design as agreed before the build. `STATUS.md` says what is done, and lists under "Differs from the spec" where the build departs from this text on purpose.
 
 This spec turns the decisions in `CONTEXT.md` into a build plan. It also records what changed after the review on 12 Dec 2026. It holds no personal data, so it can be committed to the public repo. `CONTEXT.md`, `PROMPT.md` and `cvs/` must never be committed.
 
