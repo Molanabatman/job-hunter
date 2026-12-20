@@ -1,50 +1,70 @@
 # Status
 
-Last updated: 16 Dec 2026. The source counts below are from the original 07:41 UTC snapshot.
+Last updated 20 Dec 2026.
 
 ## Start here (handover)
 
-M0 to M11 are built and the system is live in test mode. No email has ever been sent by it, not even a test. The owner asked for speed, so later milestones were built before earlier checks were confirmed: **no milestone check has been confirmed by the owner yet.** What is left is mostly the owner's decisions, then the M9 send test.
+M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13 is done locally and is not committed. Nothing is released until M14 to M17 (project hunting) are built: M13 to M17 go live together (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
 
 | Part | State now |
 |---|---|
-| Clock | Supabase starts `collect.yml` every 5 minutes. The last 99 runs listed all succeeded. `backup-clock.yml` works too. |
-| Database | Supabase, Singapore. Migrations 1 to 5 applied. The owner approved the wording and all **9 templates** are loaded. There were 0 drafts immediately after seeding. |
-| Dashboard | Live on Vercel (Hobby plan, Singapore). The URL is in the private `CONTEXT.md`. Dashboard releases use the direct upload in README, "Deploy the dashboard". |
-| Email | `SEND_MODE=test`. Gmail accepted the app password from the owner's PC; not yet tried from Vercel's servers. |
-| Off for now | X, Reddit, Glassdoor (source switches) and the LinkedIn Apify fallback (Settings switch). |
-| Live settings | Daily cap 40, gap 58 seconds, Apify cap $5. The cap and gap were changed on the Settings page (the defaults are 15 and 45). Leave them alone. |
+| Clock | Supabase starts `collect.yml` every 5 minutes; `backup-clock.yml` is configured. |
+| Database | Supabase, Singapore. Migrations 1 to 5 applied; migration 6 is ready locally. |
+| Dashboard | Live on Vercel (Hobby plan, Singapore). The URL is in the private `CONTEXT.md`. Releases use the direct upload in README, "Deploy the dashboard". |
+| Email | `SEND_MODE=test`. **The M9 check passed on 19 Dec:** a test-mode send from the live dashboard reached the owner's inbox with the CV attached. |
+| Off for now | X and Reddit (source switches) and the LinkedIn Apify fallback (Settings switch). |
+| Live settings | Daily cap 40 until the M13 release sets 50, gap 58 seconds, Apify cap $5. The send pause switch is off. |
+
+### M13: finish pending work
+
+Done locally on 19 Dec. On 20 Dec the owner put the release on hold: nothing is applied, pushed or deployed until project hunting is built, and then everything is released together. The owner also widened project hunting: every kind of development project; Reddit, forums, Facebook groups, LinkedIn posts, marketplaces and Upwork as sources; Fiverr gigs; a business brief and a personalised first message for each lead. The research round on those points finished on 20 Dec (report kept private on the owner's PC). The owner approved the plan the same day, with two additions: the Upwork lane with outside contact, and the gig kit. `SCOPE.md`, `SPEC.md` section 9 and `CLAUDE.md` are in line with it.
+
+The M13 work sits uncommitted in the working tree. The first step of the next session is to commit it on a new local branch, `phase2`, without pushing.
+
+Ready for that release:
+
+- The paste-intake form and its code are removed (the owner's Chrome extension already covers that workflow). Migration 6 no longer has the intake table or its function, and is renamed `20261217000006_cooldown_evidence.sql`.
+- Kept from the 17 Dec work: the LinkedIn cooldown after throttling (30 minutes, doubling to 6 hours, honoring `Retry-After`, shown on Health); full-post email evidence saved on each draft; atomic draft creation (`create_review_drafts`); the Himalayas Pakistan search with a one-hour interval.
+- Source defaults in code: Remotive, Working Nomads and Remote OK start off; Glassdoor starts on. The live switches change at release.
+- `scripts/db_push.py` now finds `npx` on Windows.
+- Checks on 19 Dec: 1,507 Python tests, 21 database tests, 3 browser checks on made-up data, dashboard lint, type check and build all pass. The privacy scan of every changed file is clean. The migration dry run lists only migration 6. The read-only draft preview scanned 218 recent jobs and found none to backfill.
+
+Release steps, in order: apply migration 6; switch Remotive, Working Nomads and Remote OK off and Glassdoor on; set the daily cap to 50; commit and push; deploy the dashboard. The owner's check: tests pass, the dashboard is deployed, and Health shows the new source switches.
 
 ### Next steps, in order
 
-1. **M8 check.** The owner reads 20 drafts as they arrive. Only newly processed jobs generate drafts. Hacker News, X and Reddit often hold application emails, and X and Reddit are off.
-2. **Owner: fix six CVs before go-live.** All but the two frontend CVs still say "10.6s", five say "174 sections" and five say "24.5 minutes" (checked in the PDFs on 16 Dec). The corrected templates say otherwise, and each email must match its CV (SPEC section 7). Then run `scripts/upload_cvs.py`.
-3. **M9 check.** Send a test-mode email from the live site (README, "Browser check"). It must arrive in the owner's own inbox with the right CV.
-4. **Go live**, only when the owner says "go live". Set `SEND_MODE` to `live` in Vercel and deploy again.
-5. **M5 decision.** The three-day log completes on 17 Dec, about 15:20 UTC.
+1. Commit the M13 work on the local branch `phase2`. Push nothing (`CLAUDE.md`, "Release hold").
+2. Build M14 (project hunting core), M15 (first-message drafts and the gig kit), M16 (more lead sources) and M17 (the Upwork lane), one at a time, each with its laptop check.
+3. With the owner's approval, release M13 to M17 together: the M13 steps above, plus the new migrations, source switches and secrets.
+4. M18, the home LinkedIn worker, and the remaining milestones as `SCOPE.md` lists them.
+5. Last: correct the six CVs listed in private `CONTEXT.md` section 6, run `scripts/upload_cvs.py`, and go live only when the owner says "go live".
+
+Needed from the owner along the way (all free; `SCOPE.md` section 7): the ntfy app and one phone test (M14); accounts on the n8n and Make forums (M14); the projects file and a Fiverr seller account (M15); Freelancer.com and PeoplePerHour accounts (M16); approval of the expected Apify cost before each new scraper's first run.
 
 ### Decisions waiting for the owner
 
-- **LinkedIn fallback:** the owner chose a two-hour interval. The corrected one-pass retest billed $0.00625 for 24 jobs, or a projected $2.25 per 30 days at that sample rate. Two results passed the local screen as Pakistan matches. The recurring switch is off.
-- **Rozee.pk and Google Jobs:** drop both? Each blocks automated requests (problem notes below). Recommended.
+- After M16's phrase test: which LinkedIn post phrases to keep.
+- After a month of the Upwork lane: keep it, change it or switch it off.
 - **M12** (reading the inbox for replies and bounces): build it or not?
-- **Daily cap at go-live:** it is set to 40. The spec starts at 15 and M9 says 10, because bursts can get a Gmail account limited.
-- **X, Reddit and Glassdoor:** when to switch each on.
-- The list under "Differs from the spec".
+- When to go live.
+
+Settled on 19 Dec (`SCOPE.md`): daily cap 50; Glassdoor on; Remotive, Working Nomads and Remote OK off; X stays off; Rozee.pk and Wellfound come in through email alerts in M19; Google Jobs data through free API tiers in M20; LinkedIn jobs move to the home worker in M18.
+
+Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy, because Telegram does not answer from the owner's connection; Reddit and the tool forums become project sources in M14; Freelancer.com, PeoplePerHour, LinkedIn posts and three public Facebook groups in M16; the Upwork lane in M17; Fiverr as a shop window only. The system never works out who a poster is when the post names no business.
 
 ### Security follow-ups for the owner
 
-- The Vault secret `github_pat` holds the GitHub CLI's login token, which can do far more than needed. Replace it with a fine-grained token (this repo, Actions: read and write).
+- The Vault secret `github_pat` holds the old GitHub CLI login token. Replace it with a fine-grained token for this repo with Actions read and write. Verify the clock with the replacement before revoking the old token.
 - Revoke the Supabase access token once no agent needs it, and rotate the other keys as planned.
 
 ### Approvals do not carry over
 
-- The approved 16 Dec LinkedIn cost check and corrected retest each covered one pass and both have been used. Review the expected cost before any further paid test. X has never completed a run and is capped at $0.03 a run.
+- Each paid test needs the owner's approval of its expected cost first. X has never completed a run and is capped at $0.03 a run.
 - New template wording, new sources and "go live" all need the owner's own words.
 
 ### Not tested yet
 
-- A real email send, from Vercel or anywhere else.
+- A real email send to an employer.
 - X after its fix (`since_time` is now sent as text, matching the scraper's schema).
 - The dashboard on a real phone, and a Chrome notification for a real job. Both were checked in an automated browser or with made-up data only.
 
@@ -53,43 +73,48 @@ M0 to M11 are built and the system is live in test mode. No email has ever been 
 | # | Built | Owner's check |
 |---|---|---|
 | M0 Repo and safety rails | Yes. CI green. | Waiting |
-| M1 Database | Yes. `scripts/check_m1.py`: 21 of 21. Templates wait for approval. | Waiting |
+| M1 Database | Yes. `scripts/check_m1.py` passed 21 of 21 on 17 Dec. | Waiting |
 | M2 First sources | Yes. The second live run added no repeats. | Waiting |
 | M3 Rules and AI model | Yes. Report of 50 real posts in `private/m3_report.md`. | Waiting |
 | M4 Cloud schedule | Yes, running since 14 Dec, 15:20 UTC. | Waiting |
-| M5 LinkedIn and Indeed | Yes. Three-day log running. | Decision after 17 Dec |
+| M5 LinkedIn and Indeed | Yes. Three-day log complete. Direct LinkedIn from GitHub stays unreliable; replaced by M18. | Done |
 | M6 Dashboard | Yes, live with real data. | Waiting |
 | M7 Company boards | Yes. 228 seeded boards (101 Greenhouse, 22 Lever, 105 Ashby), 7 added by itself. | Waiting |
-| M8 Drafts | Yes, tested. Nine approved templates loaded. | Waiting for drafts |
-| M9 Sending | Yes. The fixture browser check passes. | Waiting for a live test-mode draft |
+| M8 Drafts | Yes. Nine approved templates loaded and 23 ready drafts on 18 Dec. | Owner review pending |
+| M9 Sending | Yes. | **Passed 19 Dec** (test-mode send with CV reached the owner's inbox) |
 | M10 Paid sources | Yes. First paid test on 14 Dec: Reddit works ($0.0006 a pass, 38 hiring posts, none kept), the LinkedIn fallback works ($0.0085 a pass, 24 jobs, 8 kept), X was refused (HTTP 400, nothing charged) and then fixed. | Waiting |
-| M11 Trials | Glassdoor built, off. Rozee.pk and Google Jobs blocked. The week of success rates starts when Glassdoor is switched on. | Waiting |
+| M11 Trials | Glassdoor built; switched on at the release. Rozee.pk and Google Jobs blocked; replaced by M19 and M20. | Done |
 | M12 Replies and bounces | No. Only if the owner says yes. | |
+| M13 Finish pending work | Done locally, not committed; released with M14 to M17. | |
+| M14 Project hunting core | Not started. | |
+| M15 First-message drafts and the gig kit | Not started. | |
+| M16 More lead sources | Not started. | |
+| M17 The Upwork lane | Not started. | |
+| M18 to M21 | Not started. See `SCOPE.md`. | |
 
-## Sources, 14 to 16 Dec
+## Live sources, 15 to 18 Dec
 
-From `python scripts/source_report.py --days 3` (about 40 hours of cloud runs). "Saved" is jobs written to the database.
+From `python scripts/source_report.py --days 3`, run at 15:02 UTC on 18 Dec. "Saved" counts jobs written to the database. The run totals cover the last three days.
 
 | Source | Good runs | Saved | Note |
 |---|---|---|---|
-| indeed | 81 of 81 | 162 | The best source so far. |
-| linkedin | 11 of 484 | 56 | All or nothing: a refused run (429) gets nothing. 0 of 92 runs worked on 16 Dec. |
-| himalayas | 83 of 83 | 44 | Busy feed, many non-tech jobs. |
-| jobicy | 43 of 43 | 27 | Legacy endpoint still works; a newer one exists. |
-| ats | 486 of 486 | 14 | Greenhouse needs 1 more request per new matching job. |
-| wwr | 83 of 83 | 12 | All-jobs feed plus the full-stack feed. |
-| arbeitnow | 43 of 43 | 5 | Mostly on-site in Germany. |
-| hn | 43 of 43 | 3 | Mid-month; busiest in the first week of a month. |
-| workingnomads | 43 of 43 | 1 | Only a small sponsored slice of the board. |
-| remoteok | 83 of 83 | 0 | Feed lags about a day; most posts say "US Only". |
-| remotive | 8 of 8 | 0 | 12 jobs, delayed 24 hours on purpose. |
-| linkedin_apify | 1 of 1 | 8 | The paid test. |
-| reddit | 1 of 1 | 0 | The paid test. |
-| x | 0 of 1 | 0 | The paid test, before the fix. |
+| Indeed | 144 of 144 | 202 | Largest source by saved jobs. |
+| Himalayas | 144 of 144 | 95 | The Pakistan search change is still local. |
+| LinkedIn Jobs | 13 of 859 | 94 | 846 runs hit HTTP 429. |
+| Company boards | 859 of 859 | 21 | Greenhouse, Lever and Ashby combined. |
+| Arbeitnow | 72 of 72 | 16 | |
+| Jobicy | 72 of 72 | 13 | |
+| We Work Remotely | 144 of 144 | 2 | |
+| Remote OK | 143 of 144 | 2 | One read timeout. |
+| Hacker News | 72 of 72 | 1 | |
+| Remotive | 12 of 12 | 0 | |
+| Working Nomads | 72 of 72 | 0 | |
+
+Glassdoor, Reddit and X are off. The LinkedIn Jobs Apify fallback is also off. Rozee.pk and Google Jobs were blocked in testing. See the milestone table and problem notes for trial results.
 
 ## Differs from the spec
 
-Each of these is deliberate. Do not "correct" the code back to the spec. The owner has agreed to the first; the rest wait for an answer.
+These choices explain how the current code differs from the original spec. The owner approved direct Vercel uploads and the feed changes below.
 
 - **Vercel is not linked to the repo.** The Vercel account is connected to a different GitHub account, so deploys are by direct upload (agreed 16 Dec).
 - **Jobs feed (agreed 16 Dec).** Apply by hand defaults to Remote, with 24/48-hour windows, Remote + Pakistan for the combined list, and Pakistan only for the last 48 hours. Jobs likely open to a Pakistan applicant come first, followed by unclear eligibility and region-restricted remote jobs, newest first within each group. Page links preserve filters and use the last job as the boundary. Filters include every employment type by default, and the common stored spellings share a filter. Migration 5 is applied.
@@ -124,12 +149,10 @@ Each of these is deliberate. Do not "correct" the code back to the spec. The own
 ### LinkedIn refuses GitHub's servers
 
 - **Spec:** our own logged-out client runs every 5 minutes. M5 logs three days before LinkedIn is trusted, with Apify as the fallback.
-- **What happened (14 to 16 Dec):** 473 of 484 runs were refused with 429 and got nothing. The 11 good runs fetched 539 jobs and saved 56, all with a description.
+- **What happened (15 to 18 Dec):** 846 of 859 runs were refused with HTTP 429. The 13 successful runs saved 94 jobs.
 - **Paid fallback check (16 Dec):** Apify ignored the remote and newest-first parameters on all four remote search URLs. The old adapter treated every result in that batch as remote. The fix uses remote-related search terms for discovery, verifies the work arrangement from each listing, and marks earlier inferred labels as unclear in migration 5. Previously saved Apify IDs are excluded from paid requests. The corrected live retest returned 24 results, with one carrying explicit remote-work evidence.
-- **Tried:** nothing to get around it, on purpose: the rule is to stop on a 429.
-- **Options:**
-  1. Switch on the Apify fallback in Settings: every 2 hours, about $3 a month. Recommended.
-  2. Keep only the free client, and accept a good run a few times a day at best.
+- **Local fix:** the collector records a persistent cooldown for direct LinkedIn requests and honors `Retry-After`. This reduces repeated calls after a refusal.
+- **Two decisions remain:** whether to enable the two-hour Jobs fallback and which authorized source, if any, to trial for automatic feed-post discovery.
 
 ## Choices made
 
@@ -142,7 +165,7 @@ Each of these is deliberate. Do not "correct" the code back to the spec. The own
 - **Repo settings.** Workflows from outside contributors' pull requests need approval; the default workflow token is read-only.
 - **Action pinning.** Actions are pinned to commit SHAs. Checkout does not keep the token.
 - **Python.** Local venv on 3.13; CI uses 3.12.
-- **No `.env.example`.** The spec ignores `.env*`; a local `.env` with empty names exists.
+- **Local configuration.** `.env*` stays git-ignored. The variable names and setup steps are in `CLAUDE.md` and `SPEC.md`.
 
 ### Database and clock
 
@@ -157,7 +180,7 @@ Each of these is deliberate. Do not "correct" the code back to the spec. The own
 
 ### Sources
 
-- **Sources.** A source can start switched off (`default_enabled = False` on the class: trials and paid sources); once its row exists, the Settings switch wins, and `--only` still runs it for a test. Remotive and Working Nomads stay on (one request a run). Each source module lists its classes in `SOURCES`; `registry.py` finds them, so adding a source touches no shared file. Board clients do the same with `CLIENT`. Parsers raise on an unexpected payload, so a broken API shows as a failed run, not as zero jobs.
+- **Sources.** A source can start switched off (`default_enabled = False` on the class: trials and paid sources); once its row exists, the Settings switch wins, and `--only` still runs it for a test. Remotive, Working Nomads and Remote OK start off since phase 2 (few saved jobs; `SCOPE.md`). Each source module lists its classes in `SOURCES`; `registry.py` finds them, so adding a source touches no shared file. Board clients do the same with `CLIENT`. Parsers raise on an unexpected payload, so a broken API shows as a failed run, not as zero jobs.
 - **Setting gate.** A source can name a boolean setting (`requires_setting`); it runs only while that setting is true. The LinkedIn Apify fallback uses `linkedin_apify_fallback`.
 - **LinkedIn.** Searches use LinkedIn's OR syntax, 4 keyword groups (`config/linkedin.yaml`), 10 jobs per page. A throttled job page (429/999) defers the job to the next run and stops further job-page requests that run; the run log shows a `deferred` count.
 - **Indeed.** JobSpy 1.5.0 (about 130 MB with pandas; cached in CI). Searches by title (`title:(a OR "b c" ...)`) in Pakistan and remote on the US and UK sites (`config/indeed.yaml`), one page of up to 100 each. JobSpy hides refusals; the adapter turns an empty answer with an error into a failure. Indeed gives dates only: a post time is no earlier than the start of the window asked for.
@@ -172,7 +195,7 @@ Each of these is deliberate. Do not "correct" the code back to the spec. The own
 - **Budget stop.** When the month's Apify budget is used up, paid sources return nothing and log one line; that is not a failure.
 - **X.** One actor run per pass with both queries (remote; Pakistan and its big cities), `since_time` = the window start, at most 50 tweets, capped at $0.03. Retweets skipped.
 - **Reddit.** One actor run per subreddit (forhire, jobbit, remotejs, hiring), in parallel, 25 newest posts each, capped at $0.01 a run. Only posts tagged hiring (title tag or flair) are kept; "For Hire", stickied and removed posts are dropped. The actor has no "newer than" input, so the duplicate check drops repeats. One subreddit failing does not fail the others.
-- **LinkedIn fallback.** Same searches as the own LinkedIn client, sent as LinkedIn search URLs (`search_urls`). Two runs a pass (remote-only searches, then the rest) so remote jobs keep their remote flag; at most 12 jobs a run (the actor's minimum per URL is 10). About $0.0085 a pass, about $3 a month at one pass every 2 hours.
+- **LinkedIn Jobs fallback.** Uses LinkedIn search URLs and remote-related query terms. The adapter checks each result's work arrangement because the actor ignored the remote filter in testing. The corrected sample cost $0.00625 per pass (about $2.25 per 30 days at one pass every two hours).
 
 ### Rules and AI model
 
@@ -187,7 +210,7 @@ Each of these is deliberate. Do not "correct" the code back to the spec. The own
 ### Drafts and sending
 
 - **Template approval gate.** `scripts/seed_private.py` seeds templates, signature and sender name only when `private/templates.yaml` says `approved: true`. The blocklist is seeded either way (the current employer goes on it from day one).
-- **Contact details** (checked email, first name, hook) are never stored on the job. They stay in memory and go straight to the drafts step, so a job saved while there are no templates cannot get a draft later. A job's `kind` is `manual` until it has a draft.
+- **Contact details** (checked email, first name, hook) go straight to the draft step without separate job fields. A job's `kind` is `manual` until it has a draft. The local backfill reads the original job description to recover qualifying saved jobs.
 - **Drafts.** Role addresses, blocklist, "emailed before" (a sent or sending draft) and a DNS check (DNS over HTTPS, so no new dependency; only the employer's domain is looked up). When the DNS lookup itself fails, the draft is still made. A later duplicate whose post has an email the kept job lacks goes to the model only for that email, and the draft attaches to the kept job. Jobs saved unclassified get their draft when a later run classifies them. A job with a draft has `kind = 'email'`.
 - **Sending guard details.** `claim_send` serialises claims with a lock. The minimum gap can be raised in Settings but never below 45 seconds. The blocklist is checked again at send time. A test-mode send leaves the draft `ready` (so the real send can happen after go-live) and does not count toward the cap.
 - **Sending.** Test mode unless `SEND_MODE` is exactly `live`, so a typo or a missing value cannot send for real. A test email goes to your own address with the real recipient in the subject (`[Test for ...]`), and the draft stays ready. The CV is fetched after `claim_send`, so the attached file is the one the claim saw. A failed send saves a short reason with the SMTP code on the draft (never the server's text); a dropped connection says to check the Sent folder before retrying, because the email may have gone out. A send that never finished stays `sending` (it still counts for the cap and the one-per-address rule) and is shown on Ready to send. The one-per-address override is a second, separate click after the refusal. The From name comes from the `sender_name` setting.

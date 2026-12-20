@@ -318,15 +318,16 @@ def test_a_refused_search_raises_and_stops_at_once(status):
     assert len(rec.requests) == 1  # no retries, no more searches
 
 
-def test_a_refusal_midway_raises_instead_of_returning_what_was_found():
+def test_a_refusal_midway_stops_searches_and_keeps_earlier_results():
     calls = []
 
     def handler(request):
         calls.append(request)
         return httpx.Response(200 if len(calls) < 3 else 429, text=fixture("linkedin_search.html"))
 
-    with pytest.raises(httpx.HTTPStatusError):
-        LinkedIn().fetch(make_ctx(handler))
+    ctx = make_ctx(handler)
+    assert LinkedIn().fetch(ctx)
+    assert ctx.throttle.response.status_code == 429
     assert len(calls) == 3
 
 

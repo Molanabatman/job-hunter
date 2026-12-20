@@ -47,6 +47,7 @@ Run these from the repo root, unless a line says otherwise.
 | Try one source live, saving nothing | `.venv/Scripts/python -m collector.try_source hn` |
 | Full run, saving nothing | `.venv/Scripts/python -m collector.main --dry-run` |
 | Success rate per source | `.venv/Scripts/python scripts/source_report.py --days 3` |
+| Preview draft recovery for jobs from the last 48 hours | `.venv/Scripts/python scripts/backfill_drafts.py --dry-run` |
 | Is the clock running? | `.venv/Scripts/python scripts/setup_clock.py --status` |
 | Database check | `.venv/Scripts/python scripts/check_m1.py` |
 | Apply new migrations | `.venv/Scripts/python scripts/db_push.py --dry-run`, then without `--dry-run` |
@@ -54,6 +55,8 @@ Run these from the repo root, unless a line says otherwise.
 | Upload the CVs | `.venv/Scripts/python scripts/upload_cvs.py` |
 
 `try_source` and `--only` also run the paid sources (`x`, `reddit`, `linkedin_apify`), which costs money. Ask the owner first.
+
+Once draft recovery is released, `backfill_drafts.py --apply` queues the eligible drafts for review.
 
 ### Browser check
 

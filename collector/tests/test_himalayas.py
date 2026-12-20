@@ -10,8 +10,8 @@ from pathlib import Path
 from collector.sources.himalayas import (
     MAX_PAGES,
     Himalayas,
+    has_more,
     location_text,
-    next_cursor,
     parse_jobs,
 )
 
@@ -35,13 +35,13 @@ class FakeCtx:
         return self.pages[len(self.calls) - 1]  # IndexError here means too many requests
 
 
-def page_of(n, pub_date, cursor):
+def page_of(n, pub_date, *, offset, total):
     """A one-job page made from the fixture's first job."""
     job = copy.deepcopy(load("himalayas.json")["jobs"][0])
     job["guid"] = f"https://himalayas.app/companies/brightloop-systems/jobs/job-{n}"
     job["applicationLink"] = job["guid"] + "?utm_source=api"
     job["pubDate"] = pub_date
-    return {"jobs": [job], "nextCursor": cursor}
+    return {"jobs": [job], "offset": offset, "limit": 20, "totalCount": total}
 
 
 def test_parse_keeps_every_job():
@@ -112,50 +112,57 @@ def test_job_without_any_id_is_skipped():
     assert parse_jobs(None) == [] and parse_jobs({}) == []
 
 
-def test_next_cursor():
-    assert next_cursor(load("himalayas.json")) == "ZXhhbXBsZS1jdXJzb3ItMDAx"
-    assert next_cursor({"nextCursor": None}) is None
-    assert next_cursor({"nextCursor": ""}) is None
+def test_pagination_metadata():
+    assert has_more({"offset": 20, "limit": 20, "totalCount": 42})
+    assert not has_more({"offset": 40, "limit": 20, "totalCount": 42})
+    assert not has_more({})
 
 
 def test_class_attributes():
     assert Himalayas.id == "himalayas"
-    assert Himalayas.default_interval_minutes == 30
+    assert Himalayas.default_interval_minutes == 60
     assert Himalayas.gives_post_time is True
 
 
-def test_fetch_stops_when_a_page_reaches_past_since():
-    # The fixture's last job is two days older than its first; since is one day back.
-    ctx = FakeCtx([load("himalayas.json")], since=datetime(2026, 12, 13, 9, 0, tzinfo=timezone.utc))
+def test_fetch_keeps_paging_past_old_outliers_and_one_old_page():
+    since = datetime(2026, 12, 13, 9, 0, tzinfo=timezone.utc)
+    recent = 1797239627
+    pages = [
+        {**load("himalayas.json"), "offset": 0, "limit": 20, "totalCount": 200},
+        page_of(2, recent - 259_200, offset=20, total=200),
+        page_of(3, recent, offset=40, total=200),
+        page_of(4, recent - 259_200, offset=60, total=200),
+        page_of(5, recent - 259_200, offset=80, total=200),
+    ]
+    ctx = FakeCtx(pages, since=since)
     jobs = Himalayas().fetch(ctx)
-    assert len(jobs) == 4
-    assert len(ctx.calls) == 1
-    assert ctx.calls[0][1] == {"limit": 20}                            # no cursor on the first request
+    assert len(jobs) == 8
+    assert len(ctx.calls) == 5
+    assert ctx.calls[0] == ("https://himalayas.app/jobs/api/search", {"country": "PK", "sort": "recent", "page": 1})
 
 
-def test_fetch_follows_the_cursor_while_pages_are_new():
+def test_fetch_follows_page_numbers_while_pages_are_new():
     since = datetime(2026, 12, 1, tzinfo=timezone.utc)
-    page2 = {"jobs": load("himalayas.json")["jobs"][:1], "nextCursor": None}
-    page2["jobs"][0]["guid"] += "-again"
-    ctx = FakeCtx([load("himalayas.json"), page2], since=since)
+    page1 = {**load("himalayas.json"), "offset": 0, "limit": 20, "totalCount": 21}
+    page2 = page_of(2, 1797239627, offset=20, total=21)
+    ctx = FakeCtx([page1, page2], since=since)
     jobs = Himalayas().fetch(ctx)
-    assert len(ctx.calls) == 2                                         # page 2 has no cursor: done
-    assert ctx.calls[1][1] == {"limit": 20, "cursor": "ZXhhbXBsZS1jdXJzb3ItMDAx"}
+    assert len(ctx.calls) == 2
+    assert ctx.calls[1][1] == {"country": "PK", "sort": "recent", "page": 2}
     assert len(jobs) == 5
 
 
 def test_fetch_never_exceeds_the_page_cap():
     now_ts = 1797239627
-    pages = [page_of(n, now_ts - n, f"cursor{n}") for n in range(MAX_PAGES + 3)]
+    pages = [page_of(n, now_ts - n, offset=20 * n, total=1000) for n in range(MAX_PAGES + 3)]
     ctx = FakeCtx(pages, since=datetime(2026, 12, 1, tzinfo=timezone.utc))
     jobs = Himalayas().fetch(ctx)
-    assert len(ctx.calls) == MAX_PAGES == 5
-    assert len(jobs) == 5
-    assert ctx.calls[1][1]["cursor"] == "cursor0"
+    assert len(ctx.calls) == len(jobs) == MAX_PAGES
+    assert ctx.calls[-1][1]["page"] == MAX_PAGES
 
 
 def test_fetch_drops_repeats_across_pages():
     now_ts = 1797239627
-    pages = [page_of(1, now_ts, "c1"), page_of(1, now_ts, None)]       # same job twice
+    pages = [page_of(1, now_ts, offset=0, total=21), page_of(1, now_ts, offset=20, total=21)]
     ctx = FakeCtx(pages, since=datetime(2026, 12, 1, tzinfo=timezone.utc))
     assert len(Himalayas().fetch(ctx)) == 1

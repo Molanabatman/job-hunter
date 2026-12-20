@@ -1,11 +1,9 @@
 """Himalayas (himalayas.app): remote jobs from its public JSON feed.
 
-Feed: https://himalayas.app/jobs/api. It gives at most 20 jobs per request (the
-documented maximum), ordered by most recently updated, and pages with an opaque
-cursor: pass the response's nextCursor back as ?cursor=. (limit/offset paging
-still works but is deprecated.) We read pages until the oldest job on a page is
-older than ctx.since, up to MAX_PAGES. Responses are cached on their side for up
-to two hours, so polling faster than that gains nothing.
+Search: https://himalayas.app/jobs/api/search. The country filter includes
+worldwide roles and roles open to Pakistan. Recent results are paged by number
+and cached for up to an hour. Re-read that hour to cover changes that were still
+in the API cache at the last poll.
 
 Fields (checked against the live API on 14 Dec 2026): title, companyName,
 employmentType, locationRestrictions (list of countries/regions; empty means
@@ -26,16 +24,19 @@ Himalayas; do not pass the jobs on to other job boards or aggregators.
 from __future__ import annotations
 
 import html
+import logging
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from collector.sources.base import FetchContext, RawJob, Source
 from collector.text import html_to_text, parse_time
 
-API = "https://himalayas.app/jobs/api"
-PAGE_SIZE = 20   # the documented maximum
-MAX_PAGES = 5
+log = logging.getLogger(__name__)
+API = "https://himalayas.app/jobs/api/search"
+COUNTRY = "PK"
+CACHE_MINUTES = 60
+MAX_PAGES = 10
 WORLDWIDE = "Worldwide"
 
 
@@ -100,39 +101,44 @@ def parse_jobs(payload: Any) -> list[RawJob]:
     return jobs
 
 
-def next_cursor(payload: Any) -> str | None:
-    cursor = payload.get("nextCursor") if isinstance(payload, dict) else None
-    return cursor if isinstance(cursor, str) and cursor else None
+def has_more(payload: dict[str, Any]) -> bool:
+    offset, limit, total = (payload.get(key) for key in ("offset", "limit", "totalCount"))
+    return all(type(value) is int for value in (offset, limit, total)) and limit > 0 and offset + limit < total
 
 
-def older_than(jobs: list[RawJob], since: datetime) -> bool:
-    """True when the oldest dated job on a page is older than since."""
+def page_is_old(jobs: list[RawJob], since: datetime) -> bool:
+    """Search results can mix old and new pubDate values on one page."""
     times = [j.posted_at for j in jobs if j.posted_at is not None]
-    return bool(times) and min(times) < since
+    return bool(times) and max(times) < since
 
 
 class Himalayas(Source):
     id = "himalayas"
-    default_interval_minutes = 30
+    default_interval_minutes = CACHE_MINUTES
     gives_post_time = True
 
     def fetch(self, ctx: FetchContext) -> list[RawJob]:
         jobs: list[RawJob] = []
         seen: set[str] = set()
-        cursor: str | None = None
-        for _ in range(MAX_PAGES):
-            params: dict[str, Any] = {"limit": PAGE_SIZE}
-            if cursor:
-                params["cursor"] = cursor
+        since = ctx.since - timedelta(minutes=CACHE_MINUTES)
+        old_pages = 0
+        for number in range(1, MAX_PAGES + 1):
+            params = {"country": COUNTRY, "sort": "recent", "page": number}
             payload = ctx.get_json(API, params=params)
             page = parse_jobs(payload)
             for job in page:
                 if job.source_id not in seen:
                     seen.add(job.source_id)
                     jobs.append(job)
-            cursor = next_cursor(payload)
-            if not page or not cursor or older_than(page, ctx.since):
+            if not page or not has_more(payload):
                 break
+            # Search rank is not strictly sorted by pubDate. Keep going past an
+            # old outlier or a single old page, within the source request budget.
+            old_pages = old_pages + 1 if page_is_old(page, since) else 0
+            if old_pages >= 2:
+                break
+        else:
+            log.warning("Himalayas reached the %s-page limit before the start of its collection window", MAX_PAGES)
         return jobs
 
 

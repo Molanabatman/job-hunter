@@ -2,9 +2,9 @@
 
 This repo is public. Before any work, read this file, `STATUS.md` (where the build is; begin at "Start here") and `SPEC.md` (what to build). Commands are in `README.md`.
 
-M0 to M11 are built and live in test mode. The work left is listed in `STATUS.md` under "Next steps". Do not start the build again from M0.
+M0 to M11 are built and live in test mode. Phase 2 (M13 to M21, then go-live) is approved: its goals, ground rules and milestones are in `SCOPE.md`. The work left is listed in `STATUS.md` under "Next steps". Do not start the build again from M0.
 
-- `SPEC.md` is the build spec and the source of truth.
+- `SPEC.md` is the build spec and the source of truth. `SCOPE.md` (phase 2, approved 19 and 20 Dec 2026) wins where the two differ.
 - `CONTEXT.md` (private, never committed) holds the user's requirements, the job tracks, which CV goes with which track, the email templates, the facts that are safe to state, and the private details of the live system (accounts, the dashboard URL). Open the CV PDFs in `cvs/` only when you need what is in them.
 - If `SPEC.md` and `CONTEXT.md` disagree, `SPEC.md` wins because it is newer. Tell the user about the conflict.
 - Where the code differs from `SPEC.md` on purpose, `STATUS.md` says so under "Differs from the spec". Check there before you change code to match the spec.
@@ -16,14 +16,16 @@ A developer on Windows 11, Asia/Karachi time, comfortable with code. Talk in sho
 
 ## How to work
 
-- Build the milestones in `SPEC.md` section 9 in order, one at a time.
+- Build the milestones in `SPEC.md` section 9 in order, one at a time. Phase 2 starts at M13.
 - Before each milestone, say in a few lines what you will build and what you need from the user.
 - After each milestone, run the tests yourself. Then tell the user exactly how to do the check listed for it in the spec, and stop. Start the next milestone only when the user says the check passed. Exception: M5's three-day LinkedIn log runs in the background while M6 and M7 go ahead.
 - Report what happened, including what failed. If a test fails or something was skipped, say so plainly.
 - Small implementation choices are yours to make. Record each one in `STATUS.md`.
 - Never change the design quietly. If something in the spec is wrong or does not work in practice, stop and write a problem note (below).
 - Check the real world before coding against it. Before writing a source adapter, call the live service once and build against the real response. Read the current docs for Supabase, Vercel, Next.js and JobSpy when unsure. The spec was written from web research in Dec 2026 and not all of it was tested.
-- Build only what the spec lists. No phone push, no follow-up emails, no form filling, no email-finder services. M12 is built only if the user says yes.
+- Build only what the spec and `SCOPE.md` list. Phone alerts only through ntfy (M14), with Chrome web push and Gmail as backups. No follow-up emails, no form filling, no email-finder services. M12 is built only if the user says yes.
+- **Release hold.** M13 to M17 go live together. Until the user approves that release, commit each finished milestone on the local branch `phase2` and push nothing: no push, no migration on the live database, no dashboard deploy, no change to live settings. Checks run on the laptop, with live sources read but nothing saved, and the dashboard on made-up data.
+- **Budget: $0 a month.** Free tiers, open-source software and free trials of two months or more only. Never upgrade the AWS account to Paid.
 - Keep `STATUS.md` short and current: milestones done, in progress, choices made, differences from the spec, open questions. Update it at the end of every milestone.
 - `CLAUDE.md` and `STATUS.md` are public: no phone number, no email address, no personal, employer or client names.
 
@@ -54,10 +56,12 @@ When handing off:
 These protect the user from harm that is hard to undo. Follow them even when a shortcut looks harmless.
 
 - **The repo is public.** Never commit `cvs/`, `private/`, `CONTEXT.md`, `PROMPT.md`, `BUILD_PROMPT.md`, any `.env` file or interview reference files. Check the staged file list before every commit. No personal data in code, comments, test data, commit messages or docs. Test data uses made-up names and `example.com` addresses.
-- **Commits and pushes.** Commit at the end of a milestone, once the user says the check passed. Push with each milestone commit.
+- **Commits and pushes.** Commit at the end of a milestone, once the user says the check passed. Push with each milestone commit, except during the release hold (above): then the commit stays on the local `phase2` branch.
 - **Secrets.** The user puts keys into `.env`, GitHub secrets, Vercel and Supabase. Tell them which key goes where. Never print a secret's value, and never ask for one to be pasted into the chat.
 - **Run logs are public.** The collector logs counts and source names only. Never an email address, a name or a draft.
-- **LinkedIn.** Logged out only. Never ask for or use the user's LinkedIn login or cookies. Keep request counts as low as the spec says.
+- **LinkedIn.** Logged out only. Never ask for or use the user's LinkedIn login or cookies. Keep request counts as low as the spec says. The user's account must never be at risk: the Chrome extension stays click-only, and nothing sends a message, connection request, comment, bid or application by itself, on any site. The home worker waits 12 to 20 seconds between requests and stops at the first block.
+- **Bot checks.** Use only access a site openly offers, or a third-party service that reads the site on its own servers. Never disguise requests or use a challenge solver.
+- **Project leads.** The system drafts and the user sends by hand: nothing posts, messages, bids or emails a lead by itself. Drafts state only facts from the user's projects file. Reach a poster only through the route they gave, or the public contact route on the own site of a business the post names. Never work out who a person is from clues, never guess an address, never use people-search or email-finder services, and keep no personal details about a poster. Lead text, names, business names and contact routes never go into logs. The Upwork lane's limits are in `SCOPE.md` section 4.
 - **Email.** No real email goes to anyone but the user until the M9 test passes and the user says "go live". `SEND_MODE=test` is the default. Every send needs the user's click in the dashboard. The 50-a-day ceiling is fixed in code.
 - **What emails say about the user.** Use only the templates in `CONTEXT.md` section 5, with the fixes in `SPEC.md` section 7 and the facts in `CONTEXT.md` section 6. Never invent an achievement or a number. Show the user any corrected template wording and get approval before seeding it.
 - **Money.** Before the first run of any Apify scraper, tell the user the expected cost. Respect the monthly cap.

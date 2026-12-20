@@ -78,8 +78,6 @@ DETAIL_URL = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting"
 JOB_URL = "https://www.linkedin.com/jobs/view"
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "linkedin.yaml"
 
-THROTTLE_STATUSES = frozenset({429, 999})
-THROTTLED_KEY = "linkedin_throttled"   # in ctx.state: set once job pages are being refused
 
 _URN = re.compile(r"urn:li:jobPosting:(\d+)")
 _AGE = re.compile(
@@ -446,6 +444,7 @@ def _merge(found: dict[str, RawJob], job: RawJob) -> None:
 class LinkedIn(Source):
     id = "linkedin"
     default_interval_minutes = 5
+    back_off_when_throttled = True
     gives_post_time = True
     timeout_seconds = 60.0
 
@@ -455,7 +454,12 @@ class LinkedIn(Source):
         found: dict[str, RawJob] = {}
         searches = cards = 0
         for search in search_plan(config):
-            markup = ctx.get_text(SEARCH_URL, params=search_params(search, seconds))  # raises on non-200
+            try:
+                markup = ctx.get_text(SEARCH_URL, params=search_params(search, seconds))
+            except httpx.HTTPStatusError:
+                if found and ctx.throttle is not None:
+                    break  # keep completed search results and let the scheduler record throttling
+                raise
             page = parse_search(markup, now=ctx.now, remote=True if search.remote_only else None)
             searches += 1
             cards += len(page)
@@ -466,14 +470,13 @@ class LinkedIn(Source):
         return list(found.values())
 
     def fetch_details(self, ctx: FetchContext, job: RawJob) -> RawJob:
-        if ctx.state.get(THROTTLED_KEY):
+        if ctx.throttle:
             raise SourceTimeout()  # job pages are being refused: no more requests this run
         try:
             markup = ctx.get_text(f"{DETAIL_URL}/{job.source_id}")
         except httpx.HTTPStatusError as exc:
-            if exc.response.status_code not in THROTTLE_STATUSES:
+            if ctx.throttle is None:
                 raise
-            ctx.state[THROTTLED_KEY] = True
             log.warning("job pages refused (%s): the rest wait for the next run", describe_error(exc))
             raise SourceTimeout() from exc  # the pipeline retries this job next run
         detail = parse_detail(markup)

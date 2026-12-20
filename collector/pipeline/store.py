@@ -46,7 +46,6 @@ class Store(Protocol):
     def templates(self) -> dict[str, dict[str, Any]]: ...
     def emailed_addresses(self, emails: list[str]) -> set[str]: ...
     def insert_drafts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
-    def mark_jobs_email(self, job_ids: list[str]) -> None: ...
 
 
 # Columns the model step needs to classify a saved job again.
@@ -86,7 +85,7 @@ class SupabaseStore:
         found: dict[str, dict[str, Any]] = {}
         for chunk in _chunks(sorted(set(fingerprints)), 100):
             rows = self.db.select("jobs", {
-                "select": "id,fingerprint,apply_url,kind,first_seen_at",
+                "select": "id,source,fingerprint,apply_url,kind,first_seen_at",
                 "fingerprint": f"in.({','.join(chunk)})",
                 "order": "first_seen_at.asc",
             })
@@ -194,15 +193,7 @@ class SupabaseStore:
         return found
 
     def insert_drafts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """One draft per job (drafts.job_id is unique): an existing draft is kept."""
-        if not rows:
-            return []
-        return self.db.insert("drafts", rows, on_conflict="job_id", duplicates="ignore",
-                              returning=True, select="id,job_id")
-
-    def mark_jobs_email(self, job_ids: list[str]) -> None:
-        for chunk in _chunks(sorted(set(job_ids)), 100):
-            self.db.update("jobs", {"id": f"in.({','.join(chunk)})"}, {"kind": "email"})
+        return (self.db.rpc("create_review_drafts", {"p_rows": rows}) or []) if rows else []
 
 
 class MemoryStore:
@@ -323,16 +314,15 @@ class MemoryStore:
 
     def insert_drafts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         have = {d["job_id"] for d in self.drafts}
+        eligible = {j["id"]: j for j in self.jobs
+                    if j.get("status", "new") == "new" and j.get("kind", "manual") == "manual"}
         made = []
         for row in rows:
-            if row["job_id"] not in have:
+            job_id = row["job_id"]
+            if job_id in eligible and job_id not in have:
                 draft = {"id": f"draft-{len(self.drafts) + 1}", **row}
                 self.drafts.append(draft)
-                have.add(row["job_id"])
-                made.append({"id": draft["id"], "job_id": row["job_id"]})
+                have.add(job_id)
+                eligible[job_id]["kind"] = "email"
+                made.append({"id": draft["id"], "job_id": job_id})
         return made
-
-    def mark_jobs_email(self, job_ids: list[str]) -> None:
-        for job in self.jobs:
-            if job["id"] in job_ids:
-                job["kind"] = "email"

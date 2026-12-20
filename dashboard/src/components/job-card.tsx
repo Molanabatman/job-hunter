@@ -76,7 +76,7 @@ export function JobCard({
   /** Status buttons to show, left to right, after Open. */
   actions: CardAction[];
 }) {
-  const applicationUrl = webUrl(job.apply_url);
+  const applicationUrl = job.source === "himalayas" ? null : webUrl(job.apply_url);
   const boardUrl = webUrl(job.url);
   const openUrl = applicationUrl ?? boardUrl;
   const source = sourceLabel(job.source);
@@ -93,7 +93,7 @@ export function JobCard({
   const track = job.track ? TRACK_LABELS[job.track] : undefined;
 
   const posted = job.posted_at
-    ? `posted ${ago(job.posted_at)}`
+    ? `${job.source === "himalayas" ? "updated" : "posted"} ${ago(job.posted_at)}`
     : `first seen ${ago(job.first_seen_at)}`;
   const moved = job.status !== "new" && job.status_at ? `${STATUS_WORDS[job.status]} ${ago(job.status_at)}` : null;
 

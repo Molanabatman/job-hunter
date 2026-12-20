@@ -94,6 +94,37 @@ def test_a_failing_source_does_not_stop_the_others():
     assert result["totals"]["failed"] == 1
 
 
+def test_throttle_cooldown_survives_runs_and_preserves_last_success():
+    class ThrottledSource(ListSource):
+        back_off_when_throttled = True
+
+        def fetch(self, ctx):
+            ctx.get("https://example.com/jobs")
+            return self.jobs
+
+    store = MemoryStore()
+    source = ThrottledSource("a", [job()])
+    run(store, ListSource("a", []), now=NOW - timedelta(hours=1))
+    responses = iter([
+        httpx.Response(429, headers={"Retry-After": "2400"}),
+        httpx.Response(429, headers={"Retry-After": "Mon, 14 Dec 2026 15:00:00 GMT"}),
+        httpx.Response(200),
+    ])
+    with httpx.Client(transport=httpx.MockTransport(lambda _: next(responses))) as client:
+        def poll(now, only=None):
+            return run_collector(store, {"a": source}, "manual", now=now, only=only, client=client)
+
+        assert poll(NOW)["totals"]["failed"] == 1
+        assert store.sources["a"]["last_ok_at"] == NOW - timedelta(hours=1)
+        assert store.sources["a"]["cooldown_until"] == NOW + timedelta(minutes=40)
+        assert poll(NOW + timedelta(minutes=39), {"a"})["totals"]["sources"] == 0
+        assert poll(NOW + timedelta(minutes=40))["totals"]["failed"] == 1
+        assert store.sources["a"]["cooldown_until"] == NOW + timedelta(hours=3)
+        assert poll(NOW + timedelta(hours=3))["totals"]["written"] == 1
+        assert store.sources["a"]["cooldown_until"] is None
+        assert store.sources["a"]["fail_streak"] == 0
+
+
 def test_same_job_on_two_sources_is_written_once_and_the_company_link_is_kept():
     store = MemoryStore()
     a = ListSource("a", [job(source="a", sid="1", title="Backend Engineer (Remote)", company="Acme Inc.")])

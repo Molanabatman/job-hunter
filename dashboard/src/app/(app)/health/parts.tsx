@@ -172,10 +172,17 @@ function lastGood(s: SourceRow, now: number) {
   return s.last_ok_at ? `${karachiTime(s.last_ok_at)} · ${ago(s.last_ok_at, now)}` : "never";
 }
 
-function lastError(s: SourceRow, state: SourceState) {
+function lastError(s: SourceRow, state: SourceState, now: number) {
   if (!s.last_error) return <span className="text-muted">none</span>;
   // After a recovery the old error stays on the row: show it quietly.
-  return <span className={s.fail_streak > 0 && state !== "off" ? TEXT[STATE_TONE[state]] : "text-muted"}>{s.last_error}</span>;
+  return (
+    <>
+      <span className={s.fail_streak > 0 && state !== "off" ? TEXT[STATE_TONE[state]] : "text-muted"}>{s.last_error}</span>
+      {s.enabled && s.cooldown_until && Date.parse(s.cooldown_until) > now ? (
+        <span className="block text-xs text-muted">Retry after {karachiTime(s.cooldown_until)}</span>
+      ) : null}
+    </>
+  );
 }
 
 export function SourcesSection({ sources, now }: { sources: SourceRow[]; now: number }) {
@@ -215,7 +222,7 @@ export function SourcesSection({ sources, now }: { sources: SourceRow[]; now: nu
                   {s.fail_streak > 0 ? `${s.fail_streak} in a row` : "0"}
                 </dd>
                 <dt className="text-muted">Last error</dt>
-                <dd className="break-words">{lastError(s, state)}</dd>
+                <dd className="break-words">{lastError(s, state, now)}</dd>
               </dl>
             </li>
           );
@@ -259,7 +266,7 @@ export function SourcesSection({ sources, now }: { sources: SourceRow[]; now: nu
                   <td className={`px-3 py-2 text-right tabular-nums ${s.fail_streak > 0 ? `font-medium ${TEXT[tone]}` : ""}`}>
                     {s.fail_streak}
                   </td>
-                  <td className="max-w-xs break-words px-3 py-2">{lastError(s, state)}</td>
+                  <td className="max-w-xs break-words px-3 py-2">{lastError(s, state, now)}</td>
                 </tr>
               );
             })}

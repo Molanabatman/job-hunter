@@ -240,3 +240,34 @@ test("the public API roles can read no table and call no function", async () => 
   assert.equal((await claim(id)).ok, true);
   await db.exec("reset role");
 });
+
+test("review drafts update eligible jobs atomically and are safe to retry", async () => {
+  await db.exec(readFileSync(join(MIGRATIONS, "20261217000006_cooldown_evidence.sql"), "utf8"));
+  const jobs = (await db.query(`
+    insert into jobs (source, source_id, fingerprint, url, title, tier, kind, status)
+    values ('hn', 'new', 'a', 'https://example.com', 'Engineer', 1, 'manual', 'new'),
+           ('hn', 'skipped', 'b', 'https://example.com', 'Designer', 1, 'manual', 'skipped')
+    returning id, status
+  `)).rows;
+  const rows = jobs.map(({ id }) => ({ job_id: id, to_email: "jobs@example.com", subject: "Application", body: "Body",
+    cv_file: "cv.pdf", application_evidence: "Apply by email to jobs@example.com" }));
+  const eligible = jobs.find((job) => job.status === "new").id;
+  await db.exec("set role service_role");
+  const create = () => db.query("select * from create_review_drafts($1::jsonb)", [JSON.stringify(rows)]);
+  assert.deepEqual((await create()).rows.map((row) => row.job_id), [eligible]);
+  assert.deepEqual((await create()).rows, []);
+  const review = await db.query(`select job_id, application_evidence, kind, state
+    from drafts d join jobs j on j.id = d.job_id`);
+  assert.deepEqual(review.rows, [{ job_id: eligible, application_evidence: rows[0].application_evidence,
+    kind: "email", state: "ready" }]);
+});
+
+test("only the service role can create review drafts", async () => {
+  await db.exec(readFileSync(join(MIGRATIONS, "20261217000006_cooldown_evidence.sql"), "utf8"));
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select create_review_drafts('[]')"), { code: "42501" });
+  }
+  await db.exec("set role service_role");
+  assert.deepEqual((await db.query("select * from create_review_drafts('[]')")).rows, []);
+});

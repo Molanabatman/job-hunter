@@ -425,6 +425,26 @@ Each milestone ends with something you can check yourself. The next one starts o
 
 M12 needs the Gmail app password in GitHub secrets as well, and lets the system read your inbox. It is built only if you say yes.
 
+### Phase 2 (approved 19 and 20 Dec 2026)
+
+`SCOPE.md` holds the phase 2 goals, ground rules, sources and risks. Its budget is $0 a month. Where it changes a part of this spec (sources switched on or off, phone alerts, the daily cap of 50), `SCOPE.md` wins. The table below is the short form of `SCOPE.md` section 6, which also lists what you do for each milestone.
+
+M13 to M17 are released together (your decision, 20 Dec). Until that release, each finished milestone is committed on a local branch, nothing is pushed, and the checks run on your laptop.
+
+| # | Milestone | What gets built | How you test it |
+|---|---|---|---|
+| M13 | Finish pending work | Done locally: paste-intake form removed, migration 6 ready, Remotive, Working Nomads and Remote OK off, Glassdoor on, daily cap 50. | Released with M14 to M17. |
+| M14 | Project hunting core | Projects page with route labels; AI lead check; phone alerts through ntfy and a daily summary; outcome log; tool forums and Reddit as the first sources | A test alert reaches your phone; a live read of the forums and Reddit lists real requests; the Projects page works with made-up data. |
+| M15 | First-message drafts and the gig kit | The projects file and its loader; the business brief; drafts with source tags; the gig kit for Fiverr, Upwork and LinkedIn | Read 10 drafts for real posts and the gig kit: specific, true, and written like a person. |
+| M16 | More lead sources | Freelancer.com API; PeoplePerHour feed; LinkedIn post search after a 6 to 8 phrase test; three public Facebook groups | A live read of each source lists real requests; costs stay inside the free credit. |
+| M17 | The Upwork lane | Upwork watcher with client checks and a hard monthly cap; named-business finder; public contact lookup; same-request match; "bid only" list; the daily limit of 5 | A two-day live read: the cost fits the cap; of 20 "named business" posts at least 15 show the right business and a working public contact route; 5 drafts read well. |
+| Release | M13 to M17 go live | Apply the migrations; set the source switches and the daily cap; push the collector; deploy the dashboard | Tests pass; real leads, drafts and a real phone alert; Health shows every new source. |
+| M18 | Home LinkedIn worker | Logged-out LinkedIn job search on your laptop (Task Scheduler, auto-resume after restart and sleep), block handling, heartbeat on Health, Apify fallback when the laptop is off | A 48-hour log: under 20% of requests blocked, blocks clear within minutes, fresh jobs on the dashboard; a restart and a sleep-wake both resume by themselves. |
+| M19 | Gmail alert reader | Reads only the "Job Alerts" label, read-only, from a fixed list of senders; marketplace inbox emails become phone alerts | The inbox looks the same; jobs from alert emails appear on the dashboard. |
+| M20 | New and fixed job sources | WWR and HN fixes, Workable, Remote Rocketship, Google Jobs APIs, TheirStack, remote-filter changes, database clean-up | One day: new jobs, duplicates and jobs open to Pakistan, per source. |
+| M21 | Optional extras | AWS Bedrock as the last AI fallback, a 10-request LinkedIn test from AWS | Per item. |
+| Last | Go live and CVs | Correct the six CVs; re-upload; go live | First real emails go out within the cap. |
+
 Tests: `pytest` covers the rules, email extraction, template filling and the log-safety check. One Playwright check covers login and a send in test mode.
 
 ## 10. Assumptions to confirm

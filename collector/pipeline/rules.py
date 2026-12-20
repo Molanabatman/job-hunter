@@ -16,13 +16,13 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from collector.pipeline.application import EMAIL_RE
 from collector.pipeline.normalise import norm, norm_company
 from collector.pipeline.run import Decision
 from collector.sources.base import RawJob
 
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "rules.yaml"
 
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
 _NUM = r"(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|—|to)\s*(\d{1,2})\s*\+?\s*)?(?:years?|yrs?)\b"
 # "3-5 years of experience", "2+ yrs professional ..."
 YEARS_RE = re.compile(

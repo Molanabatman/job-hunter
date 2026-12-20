@@ -16,7 +16,6 @@ Logs hold counts and source names only (see collector/log.py).
 from __future__ import annotations
 
 import logging
-import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
@@ -26,6 +25,7 @@ from typing import Any, Callable
 import httpx
 
 from collector.log import describe_error
+from collector.pipeline.application import application_evidence
 from collector.pipeline.normalise import fingerprint, is_fresh, provisional_title
 from collector.pipeline.store import Store
 from collector.sources.base import FetchContext, RawJob, Source, SourceTimeout, new_http_client
@@ -36,11 +36,11 @@ log = logging.getLogger("collector.run")
 DUE_SLACK = timedelta(seconds=60)          # the clock is every 5 minutes; runs take time
 WINDOW_OVERLAP = timedelta(minutes=15)     # re-read a little before the last good run
 MAX_WINDOW = timedelta(hours=48)
+FIRST_COOLDOWN = timedelta(minutes=30)
+MAX_COOLDOWN = timedelta(hours=6)
 DETAILS_BUDGET_SECONDS = 60.0
 DESCRIPTION_LIMIT = 20_000
 FETCH_THREADS = 6
-# A later copy of a saved job may carry an email the kept one lacks (SPEC.md section 4, rule 1).
-EMAIL_HINT = re.compile(r"@|[\[\(\{<]\s*at\s*[\]\)\}>]", re.IGNORECASE)
 
 
 @dataclass
@@ -115,11 +115,30 @@ def _as_time(value: Any) -> datetime | None:
 def is_due(source: Source, row: dict[str, Any], now: datetime) -> bool:
     if not row.get("enabled", True):
         return False
+    if _cooling_down(row, now):
+        return False
     last = _as_time(row.get("last_run_at"))
     if last is None:
         return True
     minutes = source.interval_minutes(now, int(row.get("interval_minutes") or source.default_interval_minutes))
     return now - last >= timedelta(minutes=minutes) - DUE_SLACK
+
+
+def _cooling_down(row: dict[str, Any], now: datetime) -> bool:
+    until = _as_time(row.get("cooldown_until"))
+    return until is not None and until > now
+
+
+def _cooldown_until(now: datetime, previous: dict[str, Any], response: httpx.Response) -> datetime:
+    # An expired cooldown remains recorded until a successful run clears it.
+    streak = int(previous.get("fail_streak") or 0) if previous.get("cooldown_until") else 0
+    until = now + min(FIRST_COOLDOWN * 2 ** min(streak, 4), MAX_COOLDOWN)
+    hint = response.headers.get("Retry-After", "").strip()
+    try:
+        retry_at = now + timedelta(seconds=int(hint)) if hint.isascii() and hint.isdecimal() else _as_time(hint)
+    except (OverflowError, ValueError):
+        retry_at = None
+    return max(until, retry_at) if retry_at else until
 
 
 def window_start(row: dict[str, Any], now: datetime) -> datetime:
@@ -269,12 +288,14 @@ def screen_source(
                 if trace:
                     trace(sid, dup.job, dup.title, "duplicate", None)
                 original = kept.get(dup.fp)
+                if not original or original.get("source") == "himalayas":
+                    continue
                 # Prefer the company's own link for applying.
-                if original and not original.get("apply_url") and dup.job.apply_url:
+                if not original.get("apply_url") and dup.job.apply_url:
                     store.update_job(original["id"], {"apply_url": dup.job.apply_url})
                 # The kept copy has no draft but this one may hold an email: ask the model.
-                if (pipeline.drafts and original and original.get("kind") == "manual"
-                        and EMAIL_HINT.search(dup.job.description or "")):
+                if (pipeline.drafts and original.get("kind") == "manual"
+                        and application_evidence(dup.job.description or "")):
                     dup.merge_into = original["id"]
         work.candidates = [c for c in fresh_in_run
                            if f"fp:{c.fp}" in unseen_fps or c.merge_into is not None]
@@ -371,7 +392,7 @@ def run_collector(
                          {sid for sid, s in sources.items() if not s.default_enabled})
     rows = store.load_sources()
     if only:
-        due = [sid for sid in sources if sid in only]
+        due = [sid for sid in sources if sid in only and not _cooling_down(rows.get(sid, {}), now)]
     else:
         due = [sid for sid, s in sources.items() if is_due(s, rows.get(sid, {}), now)]
         gated = {sid for sid in due if sources[sid].requires_setting}
@@ -390,11 +411,18 @@ def run_collector(
         stats = all_stats[sid]
         stats.error = describe_error(exc)
         try:
-            store.update_source(sid, {
+            previous = rows.get(sid, {})
+            values = {
                 "last_run_at": now,
-                "fail_streak": int(rows.get(sid, {}).get("fail_streak") or 0) + 1,
+                "fail_streak": int(previous.get("fail_streak") or 0) + 1,
                 "last_error": stats.error,
-            })
+            }
+            throttle = contexts[sid].throttle if sources[sid].back_off_when_throttled else None
+            if throttle:
+                if not previous.get("cooldown_until"):
+                    values["fail_streak"] = 1
+                values["cooldown_until"] = _cooldown_until(now, previous, throttle.response)
+            store.update_source(sid, values)
         except Exception as store_exc:
             log.error("source=%s could not record failure: %s", sid, describe_error(store_exc))
 
@@ -429,9 +457,13 @@ def run_collector(
         stats = all_stats[sid]
         try:
             write_source(store, sid, work, decisions[sid], now, pipeline, stats)
+            if sources[sid].back_off_when_throttled and contexts[sid].throttle:
+                record_failure(sid, contexts[sid].throttle)
+                continue
             store.update_source(sid, {
                 "last_run_at": now, "last_ok_at": now, "last_count": stats.fetched,
                 "fail_streak": 0, "last_error": None,
+                **({"cooldown_until": None} if rows.get(sid, {}).get("cooldown_until") else {}),
             })
         except Exception as exc:
             record_failure(sid, exc)

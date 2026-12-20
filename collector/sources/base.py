@@ -35,6 +35,9 @@ class SourceTimeout(Exception):
     """The source used up its time budget for this run."""
 
 
+THROTTLE_STATUSES = frozenset({429, 999})
+
+
 @dataclass
 class RawJob:
     """One post as a source returned it, before any filtering."""
@@ -78,6 +81,7 @@ class FetchContext:
         self.last_ok_at = last_ok_at    # last good run of this source, or None
         self.deadline = time.monotonic() + timeout_seconds
         self.requests = 0               # HTTP requests made, for health stats
+        self.throttle: httpx.HTTPStatusError | None = None
         self.state = state if state is not None else {}  # extra handles (e.g. the store)
 
     def remaining(self) -> float:
@@ -104,7 +108,12 @@ class FetchContext:
             headers=headers,
             timeout=max(1.0, min(timeout, self.remaining())),
         )
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            if response.status_code in THROTTLE_STATUSES:
+                self.throttle = exc
+            raise
         return response
 
     def get_json(self, url: str, **kwargs) -> Any:
@@ -132,6 +141,7 @@ class Source(ABC):
     free_text: ClassVar[bool] = False        # True when posts have no real title (HN, X, Reddit)
     default_enabled: ClassVar[bool] = True   # False: the sources row starts switched off (trials, paid)
     requires_setting: ClassVar[str | None] = None  # runs only while this boolean setting is true
+    back_off_when_throttled: ClassVar[bool] = False
 
     def interval_minutes(self, now: datetime, configured: int) -> int:
         """How long to wait between runs. Override for schedules that vary."""

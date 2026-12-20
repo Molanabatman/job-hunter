@@ -1,7 +1,7 @@
 """Drafts (SPEC.md section 7, steps 1 and 2).
 
-A matched job gets an email draft when the model found an application address
-that passed the answer checks (it is in the post) and also:
+A matched job gets an email draft when its original text invites applications
+to a verified address and the job is eligible. We also check that:
 - it is not a role address (noreply, privacy, legal, abuse, security, press, ...);
 - its domain accepts mail (DNS, see maildns.py);
 - it is not blocklisted;
@@ -18,6 +18,8 @@ import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any
+
+from collector.pipeline.application import application_evidence
 
 log = logging.getLogger("collector.drafts")
 
@@ -37,6 +39,14 @@ ROLE_MAX = 80
 def is_role_address(email: str) -> bool:
     local = email.split("@", 1)[0].lower().split("+", 1)[0]
     return local in ROLE_LOCALS or local.startswith(ROLE_PREFIXES)
+
+
+def eligible_to_email(values: dict[str, Any]) -> bool:
+    tags = values.get("tags") or []
+    return "citizenship" not in tags and (
+        "pakistan" in tags or values.get("country") == "PK"
+        or (values.get("is_remote") is True and values.get("remote_scope") == "worldwide")
+    )
 
 
 def greeting(first_name: str | None, company: str | None) -> str:
@@ -87,19 +97,22 @@ class DraftMaker:
         self.blocked = blocked      # callable(email) -> bool
         self.stats = DraftStats()
 
-    def __call__(self, pairs: list[tuple[str, Any]]) -> int:
-        """pairs: (job id, Candidate) for saved jobs whose candidate has a checked email."""
+    def prepare(self, pairs: list[tuple[str, Any]]) -> list[dict[str, Any]]:
+        """Validate recipient and template, and build reviewable rows without writing."""
         wanted = [(job_id, c) for job_id, c in pairs if c.contact.get("email")]
         if not wanted:
-            return 0
+            return []
         emailed = self.store.emailed_addresses(sorted({c.contact["email"] for _, c in wanted}))
         rows: list[dict[str, Any]] = []
         for job_id, cand in wanted:
             email = cand.contact["email"].lower()
+            evidence = application_evidence(cand.job.description or "").get(email)
             track = (cand.updates.get("track") if cand.updates else None)
             template = self.templates.get(track or "")
             reason = None
-            if template is None:
+            if cand.job.source == "himalayas":
+                reason = "source_application_link_required"
+            elif template is None:
                 reason = "no_template"
             elif is_role_address(email):
                 reason = "role_address"
@@ -107,6 +120,10 @@ class DraftMaker:
                 reason = "blocked"
             elif email in emailed:
                 reason = "emailed_before"
+            elif evidence is None:
+                reason = "no_application_evidence"
+            elif not eligible_to_email(cand.updates):
+                reason = "eligibility_unconfirmed"
             else:
                 accepts = self.dns.accepts_mail(email.rsplit("@", 1)[1])
                 if accepts is False:
@@ -129,10 +146,14 @@ class DraftMaker:
                 "hook": cand.contact.get("hook"),
                 "cv_file": template["cv_file"],
                 "state": "ready",
+                "application_evidence": evidence,
             })
+        return rows
+
+    def __call__(self, pairs: list[tuple[str, Any]]) -> int:
+        rows = self.prepare(pairs)
         if not rows:
             return 0
         made = self.store.insert_drafts(rows)
-        self.store.mark_jobs_email([r["job_id"] for r in made])
         self.stats.made += len(made)
         return len(made)

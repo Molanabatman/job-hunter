@@ -222,6 +222,12 @@ function EmailPane({ draft }: { draft: DraftWithJob }) {
         </p>
       </div>
 
+      {draft.application_evidence ? (
+        <div className="border-l-2 border-line pl-3 text-sm">
+          <p className="font-medium">Application instructions from the post</p>
+          <blockquote className="mt-1 whitespace-pre-wrap break-words text-muted">{draft.application_evidence}</blockquote>
+        </div>
+      ) : null}
       <div className="whitespace-pre-wrap break-words rounded-lg bg-page p-3 text-sm leading-relaxed">{draft.body}</div>
 
       <p className="break-words text-sm">

@@ -270,7 +270,6 @@ def run_search(search: Search, hours: int, fetch_description: bool = True) -> tu
 class Glassdoor(Source):
     id = "glassdoor"
     default_interval_minutes = 60
-    default_enabled = False  # a trial: the sources row starts switched off
     gives_post_time = True
     timeout_seconds = 120.0
 

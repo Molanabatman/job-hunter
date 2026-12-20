@@ -85,20 +85,20 @@ class FakeDns:
 
 def cand(n, email, track="backend", first_name=None, hook=None, title="Backend Engineer", company="Acme"):
     job = RawJob(source="a", source_id=str(n), url=f"https://jobs.example.com/{n}", title=title,
-                 company=company, location="Remote", description="", posted_at=NOW)
-    c = Candidate("a", job, title, {"track": track}, f"fp{n}")
+                 company=company, location="Remote", description=f"Apply at {email}.", posted_at=NOW)
+    c = Candidate("a", job, title, {"track": track, "is_remote": True, "remote_scope": "worldwide"}, f"fp{n}")
     c.contact = {k: v for k, v in (("email", email), ("first_name", first_name), ("hook", hook)) if v}
     return c
 
 
 def maker(store=None, templates=TEMPLATES, dns=None, signature="Sam Example"):
     store = store or MemoryStore()
+    store.jobs.append({"id": "job-1", "kind": "manual", "status": "new"})
     return DraftMaker(store, templates, signature, dns or FakeDns(), RULES.email_blocked), store
 
 
 def test_a_checked_email_makes_one_ready_draft_and_marks_the_job():
     m, store = maker()
-    store.jobs.append({"id": "job-1", "kind": "manual"})
     made = m([("job-1", cand(1, "Jobs@Acme.example.com", first_name="Dana", hook="I saw your API launch."))])
     assert made == 1
     d = store.drafts[0]
@@ -106,6 +106,7 @@ def test_a_checked_email_makes_one_ready_draft_and_marks_the_job():
         ("job-1", "jobs@acme.example.com", "Dana", "Backend_CV.pdf", "ready")
     assert d["body"].startswith("Hi Dana,\n\nI saw your API launch.") and d["hook"] == "I saw your API launch."
     assert store.jobs[0]["kind"] == "email"
+    assert d["application_evidence"] == "Apply at Jobs@Acme.example.com"
 
 
 @pytest.mark.parametrize("email,track,dns,reason", [
@@ -263,6 +264,30 @@ def test_a_new_job_with_an_email_in_the_post_gets_a_draft():
     result = run_collector(store, {"a": src}, "manual", now=NOW, pipeline=pipe, client=httpx.Client())
     assert result["sources"]["a"]["drafted"] == 1 and result["totals"]["drafted"] == 1
     assert store.jobs[0]["kind"] == "email" and store.drafts[0]["job_id"] == store.jobs[0]["id"]
+
+
+def test_an_instruction_deep_in_a_long_post_makes_a_draft_and_keeps_the_original():
+    store = MemoryStore()
+    quote = "Send your CV to jobs [at] acme [dot] example [dot] com"
+    text = "Hiring a remote backend engineer. " + ENGLISH * 75 + "\n" + quote + "."
+    assert text.index(quote) > 6000
+    pipe, _, _ = pipeline_for(store, model_answer(None))
+    src = ListSource("a", [posting("a", "1", text)])
+    with httpx.Client() as client:
+        result = run_collector(store, {"a": src}, "manual", now=NOW, pipeline=pipe, client=client)
+    assert result["totals"]["drafted"] == 1
+    assert store.drafts[0]["application_evidence"] == quote
+    assert store.jobs[0]["description"].startswith(text)
+
+
+def test_a_general_contact_or_negated_instruction_cannot_create_a_draft():
+    store = MemoryStore()
+    pipe, _, _ = pipeline_for(store, model_answer("jobs@acme.example.com"))
+    src = ListSource("a", [posting("a", "1", "Do not send your CV to jobs@acme.example.com. Apply via our website.")])
+    with httpx.Client() as client:
+        result = run_collector(store, {"a": src}, "manual", now=NOW, pipeline=pipe, client=client)
+    assert result["totals"]["written"] == 1 and result["totals"]["drafted"] == 0
+    assert store.jobs[0]["kind"] == "manual"
 
 
 def test_a_later_copy_with_an_email_adds_a_draft_to_the_kept_job():

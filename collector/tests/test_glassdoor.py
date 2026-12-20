@@ -568,7 +568,7 @@ def test_fixture_has_no_personal_data():
 def test_source_settings_and_registration():
     assert Glassdoor.id == "glassdoor"
     assert Glassdoor.default_interval_minutes == 60
-    assert Glassdoor.default_enabled is False   # a trial: its sources row starts switched off
+    assert Glassdoor.default_enabled is True    # switched on in phase 2 (SCOPE.md, M13)
     assert Glassdoor.gives_post_time is True
     assert Glassdoor.timeout_seconds == 120
     assert Glassdoor.free_text is False

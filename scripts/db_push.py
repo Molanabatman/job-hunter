@@ -35,7 +35,9 @@ def main(argv: list[str]) -> int:
     load_dotenv()
     url = require("SUPABASE_DB_URL")
     cli = shutil.which("supabase") or shutil.which("supabase.exe")
-    command = [cli, "db", "push", "--db-url", url, "--yes"] if cli else ["npx", "-y", "supabase", "db", "push", "--db-url", url, "--yes"]
+    # On Windows npx is npx.cmd, which subprocess finds only by its full path.
+    npx = shutil.which("npx") or "npx"
+    command = [cli, "db", "push", "--db-url", url, "--yes"] if cli else [npx, "-y", "supabase", "db", "push", "--db-url", url, "--yes"]
     if "--dry-run" in argv:
         command.append("--dry-run")
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, input="y\n", timeout=300)

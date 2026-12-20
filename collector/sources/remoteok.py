@@ -100,6 +100,7 @@ def parse_jobs(payload: Any) -> list[RawJob]:
 class RemoteOK(Source):
     id = "remoteok"
     default_interval_minutes = 30
+    default_enabled = False  # dropped in phase 2: few saved jobs (SCOPE.md, M13)
     gives_post_time = True
 
     def fetch(self, ctx: FetchContext) -> list[RawJob]:

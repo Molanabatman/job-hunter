@@ -227,6 +227,7 @@ export async function sourceIds(): Promise<string[]> {
 // ---- Health ----
 
 export type SourceRow = {
+  cooldown_until?: string | null;
   id: string;
   enabled: boolean;
   interval_minutes: number;
@@ -339,6 +340,7 @@ export type Draft = {
   edited: boolean;
   error: string | null;
   created_at: string;
+  application_evidence?: string | null;
 };
 
 export type DraftWithJob = Draft & { job: Job & { description: string | null }; stale: boolean };
@@ -358,7 +360,7 @@ export async function listReadyDrafts(filters: JobFilters, limit = 100): Promise
     }));
   } else {
     rows = await db.select("drafts", {
-      select: `id,job_id,to_email,to_name,subject,body,hook,cv_file,state,edited,error,created_at,job:jobs(${JOB_COLUMNS},description)`,
+      select: `id,job_id,to_email,to_name,subject,body,hook,cv_file,state,edited,error,created_at,application_evidence,job:jobs(${JOB_COLUMNS},description)`,
       state: "eq.ready",
       order: "created_at.desc",
       limit: String(limit * 3),
@@ -366,7 +368,7 @@ export async function listReadyDrafts(filters: JobFilters, limit = 100): Promise
   }
   const now = Date.now();
   return rows
-    .filter((d) => d.job && matches(d.job, filters))
+    .filter((d) => d.job?.status === "new" && matches(d.job, filters))
     .map((d) => ({ ...d, stale: now - new Date(d.created_at).getTime() > STALE_MS }))
     .sort((a, b) => Number(a.stale) - Number(b.stale) || rank(a.job, b.job))
     .slice(0, limit);
