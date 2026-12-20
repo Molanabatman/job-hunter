@@ -181,3 +181,72 @@ def test_a_gated_source_runs_only_while_its_setting_is_on():
     on = MemoryStore(settings={"linkedin_apify_fallback": True})
     assert run_collector(on, {"gated": src}, "manual", now=NOW, client=httpx.Client())["totals"]["sources"] == 1
     assert src.calls == 1
+
+
+# ---- three accounts, watcher caps, the start gap (SCOPE.md section 3) ----
+
+def test_account_two_uses_its_own_token_and_key(monkeypatch):
+    monkeypatch.delenv("APIFY_TOKEN", raising=False)
+    monkeypatch.setenv("APIFY_TOKEN2", "test-token")
+    store = MemoryStore()
+    fake = FakeApify(cost=0.003)
+    apify = Apify(ctx_for(fake, store), "watch", account=2)
+    assert apify.usage_key == "apify2:watch"
+    run_once(apify)
+    assert store.usage([NOW.date()], "apify2:") == {(NOW.date().isoformat(), "apify2:watch"): pytest.approx(0.003)}
+    assert month_spend(store, NOW.date()) == 0                          # account 1 is untouched
+    assert month_spend(store, NOW.date(), "apify2:") == pytest.approx(0.003)
+
+
+def test_a_missing_account_token_names_its_variable(monkeypatch):
+    monkeypatch.delenv("APIFY_TOKEN3", raising=False)
+    with pytest.raises(MissingSetting, match="APIFY_TOKEN3"):
+        Apify(ctx_for(FakeApify(), MemoryStore()), "x", account=3)
+
+
+def test_an_unknown_account_is_refused():
+    with pytest.raises(ValueError):
+        Apify(ctx_for(FakeApify(), MemoryStore()), "x", token="test-token", account=4)
+
+
+def test_each_account_has_its_own_cap():
+    store = MemoryStore(settings={"apify_monthly_cap_usd": 1, "apify2_monthly_cap_usd": 1})
+    store.add_usage(NOW.date(), "apify:linkedin", 1.0)                  # account 1 is full
+    fake = FakeApify()
+    run_once(Apify(ctx_for(fake, store), "watch", token="test-token", account=2))
+    assert fake.started_with is not None
+    with pytest.raises(BudgetReached):
+        run_once(Apify(ctx_for(FakeApify(), store), "other", token="test-token", account=1))
+
+
+def test_a_watcher_cap_stops_that_watcher_only():
+    store = MemoryStore(settings={"apify2_monthly_cap_usd": 5})
+    store.add_usage(NOW.date(), "apify2:watch", 3.996)
+    with pytest.raises(BudgetReached):
+        run_once(Apify(ctx_for(FakeApify(), store), "watch", token="test-token", account=2, watcher_cap_usd=4.0))
+    fake = FakeApify()
+    run_once(Apify(ctx_for(fake, store), "another", token="test-token", account=2, watcher_cap_usd=4.0))
+    assert fake.started_with is not None
+
+
+def test_a_watcher_cap_limits_the_runs_charge():
+    store = MemoryStore(settings={"apify2_monthly_cap_usd": 5})
+    store.add_usage(NOW.date(), "apify2:watch", 3.99)
+    fake = FakeApify()
+    run_once(Apify(ctx_for(fake, store), "watch", token="test-token", account=2, watcher_cap_usd=4.0),
+             max_charge_usd=0.03)
+    assert fake.started_with["params"]["maxTotalChargeUsd"] == "0.0100"
+
+
+def test_run_starts_on_one_account_are_spaced(monkeypatch):
+    import time as time_module
+
+    import collector.apify as apify_module
+
+    monkeypatch.setattr(apify_module, "START_GAP_SECONDS", 0.2)
+    store = MemoryStore()
+    apify = Apify(ctx_for(FakeApify(), store), "x", token="test-token")
+    started = time_module.monotonic()
+    run_once(apify)
+    run_once(Apify(ctx_for(FakeApify(), store), "x", token="test-token"))
+    assert time_module.monotonic() - started >= 0.2

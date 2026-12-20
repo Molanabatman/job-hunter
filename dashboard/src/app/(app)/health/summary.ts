@@ -133,15 +133,23 @@ export function providerUsage(usage: UsageRow[]): ProviderUsage[] {
   });
 }
 
-/** Dollars spent through Apify this month (UTC month, as health() reads it): the sum of every `apify:` key. */
-export function apifySpend(usage: UsageRow[], now: number): number {
+/** Dollars spent through one Apify account this month (UTC month, as health() reads it): the sum of
+ * every key with that account's prefix (`apify:`, `apify2:` or `apify3:`, collector/apify.py). */
+export function apifySpend(usage: UsageRow[], now: number, prefix = "apify:"): number {
   const d = new Date(now);
   const monthStart = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString().slice(0, 10);
   let total = 0;
   for (const u of usage) {
-    if (u.key.startsWith("apify:") && day(u.day) >= monthStart) total += Number(u.amount) || 0;
+    if (u.key.startsWith(prefix) && day(u.day) >= monthStart) total += Number(u.amount) || 0;
   }
   return total;
+}
+
+export type ApifyAccount = { label: string; spent: number; cap: number };
+
+/** Runs saved in the window and the project leads they found. */
+export function leadsFound(runs: RunRow[]): number {
+  return runs.reduce((sum, r) => sum + (Number(r.stats?.totals?.leads) || 0), 0);
 }
 
 export function dollars(value: number): string {

@@ -13,7 +13,7 @@ const KEY_SINCE = "jh_alert_since";
 const KEY_PAKISTAN = "jh_alert_pakistan";
 const KEY_SOUND = "jh_alert_sound";
 
-type Counts = { remote: number; pakistan: number; drafts: number; now: string };
+type Counts = { remote: number; pakistan: number; drafts: number; leads?: number; now: string };
 
 // Browser-only values read without setState-in-effect: the server snapshot is the default.
 const CHANGED = "jh-alert-settings";
@@ -91,7 +91,9 @@ export function Alerts() {
     if (counts.remote) parts.push(plural(counts.remote, "new remote job", "new remote jobs"));
     if (wantPakistan && counts.pakistan) parts.push(plural(counts.pakistan, "new Pakistan job", "new Pakistan jobs"));
     if (counts.drafts) parts.push(plural(counts.drafts, "draft ready", "drafts ready"));
-    const total = counts.remote + counts.drafts + (wantPakistan ? counts.pakistan : 0);
+    const leads = counts.leads ?? 0;
+    if (leads) parts.push(plural(leads, "new project lead", "new project leads"));
+    const total = counts.remote + counts.drafts + leads + (wantPakistan ? counts.pakistan : 0);
     if (total > 0) {
       if (document.visibilityState !== "visible") {
         unseen.current += total;
@@ -163,7 +165,7 @@ export function AlertSwitches() {
           Turn on desktop alerts
         </button>
       )}
-      <p className="mt-2 text-xs text-muted">New remote jobs and new drafts alert by default. These switches are saved in this browser only.</p>
+      <p className="mt-2 text-xs text-muted">New remote jobs, new drafts and new project leads alert by default. These switches are saved in this browser only.</p>
       <label className="mt-3 flex items-center gap-2">
         <input type="checkbox" checked={pakistan} onChange={(e) => setFlag(KEY_PAKISTAN, e.target.checked)} />
         Also new Pakistan jobs

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Short labels on a phone, so all five fit on one row at 390px.
+// Short labels on a phone, so all six fit on one row at 390px.
 const LINKS = [
   { href: "/", label: "Apply by hand", short: "Jobs" },
   { href: "/ready", label: "Ready to send", short: "Ready" },
+  { href: "/projects", label: "Projects", short: "Leads" },
   { href: "/tracker", label: "Tracker", short: "Tracker" },
   { href: "/health", label: "Health", short: "Health" },
   { href: "/settings", label: "Settings", short: "Settings" },

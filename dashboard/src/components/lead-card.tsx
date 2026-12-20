@@ -1,0 +1,179 @@
+import type { ReactNode } from "react";
+import { leadActionAction } from "@/app/actions";
+import { ROUTE_LABELS, WORK_KIND_LABELS, type Lead, type LeadAction, type LeadStatus } from "@/lib/data";
+import { ago } from "@/lib/format";
+import { webUrl } from "./job-card";
+import { StatusButton } from "./status-button";
+
+// One project lead, phone-first. A server component: the only client piece is the
+// submit button's pending state. Lead text comes from public posts and is untrusted:
+// it is rendered as text only, and every link goes through webUrl.
+
+const ACTION_LABELS: Record<LeadAction, string> = {
+  replied: "Replied",
+  skipped: "Skip",
+  won: "Won",
+  lost: "Lost",
+  answered: "They answered",
+  reopen: "Back to new",
+};
+
+const BUTTON = "inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm font-medium";
+const BUTTON_PRIMARY = `${BUTTON} bg-accent text-accent-ink hover:opacity-90`;
+const BUTTON_SECONDARY = `${BUTTON} border border-line bg-card text-ink hover:bg-line/60`;
+const LINK = "font-medium text-ink underline decoration-line underline-offset-2 hover:decoration-ink";
+
+type Tone = "neutral" | "strong" | "accent" | "warn" | "good" | "muted";
+
+const TONES: Record<Tone, string> = {
+  neutral: "border border-line text-muted",
+  strong: "bg-line/60 text-ink",
+  accent: "bg-accent/10 text-accent",
+  warn: "bg-warn-bg text-warn",
+  good: "bg-accent/10 text-accent",
+  muted: "border border-dashed border-line text-muted",
+};
+
+function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <li className={`rounded-md px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}>{children}</li>;
+}
+
+function scoreTone(score: number): Tone {
+  if (score >= 70) return "accent";
+  if (score >= 50) return "neutral";
+  return "muted";
+}
+
+function repliesText(replies: number): string {
+  if (replies <= 0) return "No replies yet";
+  return replies === 1 ? "1 reply" : `${replies} replies`;
+}
+
+function budgetText(lead: Lead): string {
+  if (lead.budget_text === null) return "No budget stated";
+  return lead.budget_type ? `${lead.budget_text} (${lead.budget_type})` : lead.budget_text;
+}
+
+function hostName(href: string): string {
+  try {
+    return new URL(href).hostname.replace(/^www\./, "");
+  } catch {
+    return href;
+  }
+}
+
+/** The buttons each tab offers, left to right, after "Open post". */
+function actionsFor(status: LeadStatus, answered: boolean): LeadAction[] {
+  switch (status) {
+    case "new":
+      return ["replied", "skipped"];
+    case "replied":
+      return answered ? ["won", "lost", "reopen"] : ["answered", "won", "lost", "reopen"];
+    default:
+      return ["reopen"];
+  }
+}
+
+export function LeadCard({ lead }: { lead: Lead }) {
+  const postUrl = webUrl(lead.url);
+  const formUrl = webUrl(lead.route_detail);
+  const otherUrls = lead.other_urls
+    .map((u) => webUrl(u))
+    .filter((u): u is string => u !== null);
+  const actions = actionsFor(lead.status, lead.answered_at !== null);
+  const kind = WORK_KIND_LABELS[lead.work_kind] ?? "Software";
+  const routeLabel = ROUTE_LABELS[lead.route] ?? lead.route;
+
+  return (
+    <article className="flex flex-col gap-2.5 rounded-xl border border-line bg-card p-4">
+      <div className="min-w-0">
+        <h2 className="break-words text-base font-semibold leading-snug">
+          {postUrl ? (
+            <a href={postUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+              {lead.title}
+            </a>
+          ) : (
+            lead.title
+          )}
+        </h2>
+        <p className="mt-0.5 break-words text-sm text-muted">
+          {lead.place} · {ago(lead.posted_at)} · {kind}
+          {lead.replies !== null ? <> · {repliesText(lead.replies)}</> : null}
+        </p>
+      </div>
+
+      <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
+        <Badge tone={scoreTone(lead.score)}>Score {lead.score}</Badge>
+        {lead.alerted_at ? <Badge tone="neutral">Alerted</Badge> : null}
+        {lead.answered_at ? <Badge tone="good">They answered</Badge> : null}
+        {lead.flags.includes("vague") ? <Badge tone="warn">Vague</Badge> : null}
+        {lead.flags.includes("copy_paste") ? <Badge tone="warn">Looks copy-pasted</Badge> : null}
+        {lead.location_limit ? <Badge tone="warn">Limit: {lead.location_limit}</Badge> : null}
+      </ul>
+
+      <p className="break-words text-sm">
+        <span className="font-medium">{budgetText(lead)}</span>
+        {lead.deadline_text ? <span className="text-muted"> · {lead.deadline_text}</span> : null}
+      </p>
+
+      {lead.summary ? <p className="break-words text-sm text-muted">{lead.summary}</p> : null}
+
+      <p className={`break-words text-sm ${lead.route === "bid_only" ? "rounded-md bg-warn-bg px-2 py-1 text-warn" : ""}`}>
+        <span className="font-medium">Reply by: {routeLabel}</span>
+        {lead.route_detail ? (
+          <>
+            {" · "}
+            {formUrl ? (
+              <a href={formUrl} target="_blank" rel="noopener noreferrer" className={LINK}>
+                Open the form
+              </a>
+            ) : (
+              <span className="select-text">{lead.route_detail}</span>
+            )}
+          </>
+        ) : null}
+      </p>
+
+      {otherUrls.length > 0 ? (
+        <p className="break-words text-xs text-muted">
+          Also posted at:{" "}
+          {otherUrls.map((href, i) => (
+            <span key={href}>
+              {i > 0 ? ", " : null}
+              <a href={href} target="_blank" rel="noopener noreferrer" className={LINK}>
+                {hostName(href)}
+              </a>
+            </span>
+          ))}
+        </p>
+      ) : null}
+
+      <details className="text-sm">
+        <summary className="min-h-8 cursor-pointer text-muted">Full post</summary>
+        <div className="mt-1 max-h-72 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-line/30 p-3 text-sm">
+          {lead.body}
+        </div>
+      </details>
+
+      <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {postUrl ? (
+          <a href={postUrl} target="_blank" rel="noopener noreferrer" className={BUTTON_SECONDARY}>
+            Open post<span className="sr-only">: {lead.title}</span>
+          </a>
+        ) : (
+          <span className={`${BUTTON} border border-dashed border-line text-muted`}>No link</span>
+        )}
+        {actions.map((action, i) => (
+          <form key={action} action={leadActionAction}>
+            <input type="hidden" name="id" value={lead.id} />
+            <input type="hidden" name="action" value={action} />
+            <StatusButton className={lead.status === "new" && i === 0 ? BUTTON_PRIMARY : BUTTON_SECONDARY}>
+              {ACTION_LABELS[action]}
+              <span className="sr-only">: {lead.title}</span>
+            </StatusButton>
+          </form>
+        ))}
+      </div>
+    </article>
+  );
+}

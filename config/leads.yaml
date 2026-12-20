@@ -1,0 +1,92 @@
+# Project leads (SCOPE.md section 5): the lead rules, the score and the alert window.
+# The pipeline is collector/pipeline/leads.py. Public: nothing personal here.
+
+# Posts older than this are not read as leads. On Reddit the first public reply lands
+# after a median of 5 minutes, so an old request is rarely still open.
+max_age_hours: 48
+
+# A phone alert goes only to a lead posted within this many hours.
+alert_max_age_hours: 6
+
+# Each post goes to the AI lead check cut to this many characters.
+post_chars: 3000
+
+# Titles that mean a seller is advertising, not a client asking. Dropped before the
+# AI lead check to save calls (forums_niche_boards research: "For Hire", "Available",
+# "Open to" and "Looking for work" titles are nearly all sellers). Case is ignored.
+seller_titles:
+  - '^\W*for[\s-]*hire\b'
+  - '[\[\(\{]\s*for[\s-]*hire\s*[\]\)\}]'
+  - '^\W*[\[\(\{]?\s*(available|open)\s+(for|to)\s+(work|hire|projects?|freelance|new\s+projects?|gigs?)\b'
+  - '^\W*[\[\(\{]?\s*offering\b'
+  - '^\W*[\[\(\{]?\s*(i\s*am\s*|i''m\s*)?looking\s+for\s+(work|a\s+job|jobs|projects|clients|gigs|freelance\s+work)\b'
+  - '^\W*[\[\(\{]?\s*hire\s+me\b'
+  - '^\W*[\[\(\{]?\s*task\s+completed\b'
+
+# Kinds of work the AI lead check can return (SCOPE.md section 1, goal 2), with the
+# points each adds to the score. "none" (not software work) is dropped.
+work_kinds:
+  website: 10
+  frontend: 10
+  backend: 10
+  fullstack: 10
+  mobile_app: 10
+  crm_erp: 10
+  automation: 10
+  ai_automation: 10
+  genai_app: 10
+  ai_video: 10
+  seo: 8
+  other: 0
+
+# The score, 0 to 100. A phone alert needs at least the Settings value
+# lead_alert_min_score (default 70). Lists are read top down: the first row whose
+# number the lead reaches (or, for age, stays within) gives the points.
+score:
+  base: 45
+  budget_fixed_usd:        # the top of a fixed budget, in dollars
+    - [1000, 20]
+    - [300, 12]
+    - [100, 4]
+    - [0, -10]
+  budget_hourly_usd:
+    - [30, 15]
+    - [15, 6]
+    - [0, -10]
+  budget_monthly_usd:
+    - [1500, 15]
+    - [500, 6]
+    - [0, -10]
+  route:                   # private routes the poster asked for score a little higher
+    email_or_form: 6
+    direct_message: 3
+    reply_on_post: 0
+    free_bid: 0
+    outside_contact: 0
+    bid_only: -30
+  replies:                 # public replies when read: fewer rivals score higher
+    - [30, -15]
+    - [10, -8]
+    - [3, -2]
+    - [0, 5]
+  age_minutes:             # minutes since the post went up
+    - [30, 10]
+    - [120, 5]
+    - [1440, 0]
+    - [100000, -10]
+  flags:
+    vague: -15
+    copy_paste: -20
+    location_limit: -5     # a stated location or time-zone limit that still allows Pakistan
+
+# Rough rates to compare budgets (checked on 20 Dec 2026, rounded). Only used for the score.
+currency_to_usd:
+  USD: 1.0
+  EUR: 1.05
+  GBP: 1.25
+  CAD: 0.72
+  AUD: 0.65
+  INR: 0.0115
+  PKR: 0.0036
+  AED: 0.27
+  SGD: 0.74

@@ -140,6 +140,7 @@ class Source(ABC):
     timeout_seconds: ClassVar[float] = 60.0  # this source's whole budget per run
     free_text: ClassVar[bool] = False        # True when posts have no real title (HN, X, Reddit)
     default_enabled: ClassVar[bool] = True   # False: the sources row starts switched off (trials, paid)
+    kind: ClassVar[str] = "jobs"             # "leads": project leads (collector/pipeline/leads.py), not jobs
     requires_setting: ClassVar[str | None] = None  # runs only while this boolean setting is true
     back_off_when_throttled: ClassVar[bool] = False
 

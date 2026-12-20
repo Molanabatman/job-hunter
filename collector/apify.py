@@ -21,6 +21,14 @@ runs already under way in this process may still spend. The account figure also 
 made outside the collector. At most MAX_CONCURRENT_RUNS runs go at once (the free plan
 allows 5).
 
+Three accounts (SCOPE.md section 3, "Apify free credit, by account"). Each has its own token,
+its own usage keys and its own cap:
+  account 1  APIFY_TOKEN   keys apify:<watcher>   cap: setting apify_monthly_cap_usd (default $5)
+  account 2  APIFY_TOKEN2  keys apify2:<watcher>  cap: setting apify2_monthly_cap_usd (default $5)
+  account 3  APIFY_TOKEN3  keys apify3:<watcher>  cap: setting apify3_monthly_cap_usd (default $5)
+A watcher (one paid reader, which may be several sources) can also have a hard monthly cap
+of its own, from its config file: it stops for the month when its recorded spend reaches it.
+
 The token goes only in the Authorization header. Nothing here logs inputs, items or URLs.
 """
 
@@ -30,6 +38,7 @@ import logging
 import math
 import os
 import threading
+import time
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -46,10 +55,19 @@ DEFAULT_CAP_USD = 5.0
 MIN_RUN_BUDGET_USD = 0.005     # do not start a run with less than this left
 MAX_CONCURRENT_RUNS = 4
 MAX_WAIT_SECONDS = 60          # Apify's ceiling for waitForFinish
+START_GAP_SECONDS = 1.2        # between run starts on one account (some actors allow about 1 a second)
+
+ACCOUNTS: dict[int, tuple[str, str, str]] = {   # account -> (token env, usage key prefix, cap setting)
+    1: ("APIFY_TOKEN", "apify:", "apify_monthly_cap_usd"),
+    2: ("APIFY_TOKEN2", "apify2:", "apify2_monthly_cap_usd"),
+    3: ("APIFY_TOKEN3", "apify3:", "apify3_monthly_cap_usd"),
+}
 
 _budget_lock = threading.RLock()   # budget check and reservation happen together
-_reserved_usd = 0.0                # charge caps of runs under way in this process
+_reserved: dict[tuple[int, str | None], float] = {}   # charge caps of runs under way: (account, None) and (account, watcher)
 _slots = threading.BoundedSemaphore(MAX_CONCURRENT_RUNS)
+_start_lock = threading.Lock()
+_last_start: dict[int, float] = {}   # account -> monotonic time of its last run start
 
 
 class ApifyError(Exception):
@@ -78,43 +96,55 @@ def month_days(today: date) -> list[date]:
     return [first + timedelta(days=n) for n in range((today - first).days + 1)]
 
 
-def month_spend(store: Any, today: date) -> float:
-    """Dollars recorded under apify:* keys this UTC month."""
-    rows = store.usage(month_days(today), "apify:")
-    return sum(float(v) for (_day, key), v in rows.items() if str(key).startswith("apify:"))
+def month_spend(store: Any, today: date, prefix: str = "apify:", key: str | None = None) -> float:
+    """Dollars recorded this UTC month under keys with this prefix (one account), or under one key."""
+    rows = store.usage(month_days(today), prefix)
+    return sum(float(v) for (_day, k), v in rows.items()
+               if (k == key if key is not None else str(k).startswith(prefix)))
 
 
-def monthly_cap(settings: dict[str, Any]) -> float:
+def monthly_cap(settings: dict[str, Any], setting: str = "apify_monthly_cap_usd") -> float:
     try:
-        cap = float(settings.get("apify_monthly_cap_usd", DEFAULT_CAP_USD))
+        cap = float(settings.get(setting, DEFAULT_CAP_USD))
     except (TypeError, ValueError):
         cap = DEFAULT_CAP_USD
     return cap if math.isfinite(cap) and cap > 0 else 0.0
 
 
-def _reserve(amount: float) -> None:
-    global _reserved_usd
+def _reserve(keys: list[tuple[int, str | None]], amount: float) -> None:
     with _budget_lock:
-        _reserved_usd += amount
+        for k in keys:
+            _reserved[k] = _reserved.get(k, 0.0) + amount
 
 
-def _release(amount: float) -> None:
-    global _reserved_usd
+def _release(keys: list[tuple[int, str | None]], amount: float) -> None:
     with _budget_lock:
-        _reserved_usd = max(0.0, _reserved_usd - amount)
+        for k in keys:
+            _reserved[k] = max(0.0, _reserved.get(k, 0.0) - amount)
 
 
 class Apify:
-    """Runs actors for one source within one collector run (one FetchContext)."""
+    """Runs actors for one watcher (a source, or a group of sources that share a cap) within
+    one collector run (one FetchContext), on one of the Apify accounts."""
 
-    def __init__(self, ctx: FetchContext, source_id: str, token: str | None = None) -> None:
+    def __init__(self, ctx: FetchContext, source_id: str, token: str | None = None, *,
+                 account: int = 1, watcher_cap_usd: float | None = None) -> None:
+        if account not in ACCOUNTS:
+            raise ValueError("unknown Apify account")
         self.ctx = ctx
-        self.source_id = source_id
+        self.source_id = source_id      # the watcher: its spend is recorded as <prefix><source_id>
+        self.account = account
+        self.token_env, self.prefix, self.cap_setting = ACCOUNTS[account]
+        self.watcher_cap_usd = watcher_cap_usd
         self.store = ctx.state.get("store")
-        token = (token if token is not None else os.environ.get("APIFY_TOKEN", "")).strip()
+        token = (token if token is not None else os.environ.get(self.token_env, "")).strip()
         if not token:
-            raise MissingSetting("APIFY_TOKEN is not set (put it in .env locally, or in GitHub secrets)")
+            raise MissingSetting(f"{self.token_env} is not set (put it in .env locally, or in GitHub secrets)")
         self._headers = {"Authorization": f"Bearer {token}"}
+
+    @property
+    def usage_key(self) -> str:
+        return f"{self.prefix}{self.source_id}"
 
     # ---- HTTP ----
 
@@ -133,8 +163,9 @@ class Apify:
 
     def budget_left(self) -> float:
         settings = self.store.settings() if self.store is not None else {}
-        cap = monthly_cap(settings)
-        spent = month_spend(self.store, self.ctx.now.date()) if self.store is not None else 0.0
+        cap = monthly_cap(settings, self.cap_setting)
+        today = self.ctx.now.date()
+        spent = month_spend(self.store, today, self.prefix) if self.store is not None else 0.0
         account_left = math.inf
         try:
             limits = (self._request("GET", "/users/me/limits") or {}).get("data") or {}
@@ -148,14 +179,20 @@ class Apify:
         except Exception as exc:  # the cap still applies with our own records
             log.warning("apify: account usage not readable: %s", describe_error(exc))
         with _budget_lock:
-            reserved = _reserved_usd
-        return min(cap - spent - reserved, account_left)
+            reserved = _reserved.get((self.account, None), 0.0)
+            watcher_reserved = _reserved.get((self.account, self.source_id), 0.0)
+        left = min(cap - spent - reserved, account_left)
+        if self.watcher_cap_usd is not None:
+            watcher_spent = (month_spend(self.store, today, self.prefix, self.usage_key)
+                             if self.store is not None else 0.0)
+            left = min(left, float(self.watcher_cap_usd) - watcher_spent - watcher_reserved)
+        return left
 
     def _record(self, cost: float) -> None:
         if self.store is None or cost <= 0:
             return
         try:
-            self.store.add_usage(self.ctx.now.date(), f"apify:{self.source_id}", round(cost, 6))
+            self.store.add_usage(self.ctx.now.date(), self.usage_key, round(cost, 6))
         except Exception as exc:
             log.error("apify: could not record the cost of a run: %s", describe_error(exc))
 
@@ -168,21 +205,30 @@ class Apify:
         if not _slots.acquire(timeout=max(0.0, self.ctx.remaining())):
             raise SourceTimeout()
         try:
+            keys = [(self.account, None), (self.account, self.source_id)]
             with _budget_lock:
                 charge = round(min(max_charge_usd, self.budget_left()), 4)
                 if charge < MIN_RUN_BUDGET_USD:
                     raise BudgetReached("Apify budget for this month is used up")
-                _reserve(charge)
+                _reserve(keys, charge)
             try:
                 return self._run(actor, run_input, charge, timeout_seconds, memory_mb, max_items)
             finally:
-                _release(charge)
+                _release(keys, charge)
         finally:
             _slots.release()
+
+    def _wait_for_start_slot(self) -> None:
+        with _start_lock:
+            wait = _last_start.get(self.account, -math.inf) + START_GAP_SECONDS - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            _last_start[self.account] = time.monotonic()
 
     def _run(self, actor: str, run_input: dict[str, Any], charge: float, timeout_seconds: int,
              memory_mb: int, max_items: int) -> RunResult:
         timeout_seconds = max(10, min(int(timeout_seconds), int(self.ctx.remaining()) - 5))
+        self._wait_for_start_slot()
         run = self._request(
             "POST", f"/acts/{actor.replace('/', '~')}/runs",
             params={"maxTotalChargeUsd": f"{charge:.4f}", "timeout": timeout_seconds, "memory": memory_mb},
@@ -206,7 +252,8 @@ class Apify:
             cost = self._final_cost(run_id, run, charge)
             self._record(cost)
         status = str(run["status"])
-        log.info("apify: source=%s status=%s items=%d cost_usd=%.4f", self.source_id, status, len(items), cost)
+        log.info("apify: source=%s account=%d status=%s items=%d cost_usd=%.4f",
+                 self.source_id, self.account, status, len(items), cost)
         if status == "FAILED" or (status != "SUCCEEDED" and not items):
             raise RunFailed(status)
         return RunResult(items, cost, status)

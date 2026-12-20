@@ -4,7 +4,7 @@ Last updated 20 Dec 2026.
 
 ## Start here (handover)
 
-M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13 is done locally and is not committed. Nothing is released until M14 to M17 (project hunting) are built: M13 to M17 go live together (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
+M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13 and M14 are committed on the local branch `phase2`; the owner asked on 20 Dec to build on to M17 and take every check and approval at the end. Nothing is released until M14 to M17 (project hunting) are built: M13 to M17 go live together (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
 
 | Part | State now |
 |---|---|
@@ -19,7 +19,7 @@ M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md
 
 Done locally on 19 Dec. On 20 Dec the owner put the release on hold: nothing is applied, pushed or deployed until project hunting is built, and then everything is released together. The owner also widened project hunting: every kind of development project; Reddit, forums, Facebook groups, LinkedIn posts, marketplaces and Upwork as sources; Fiverr gigs; a business brief and a personalised first message for each lead. The research round on those points finished on 20 Dec (report kept private on the owner's PC). The owner approved the plan the same day, with two additions: the Upwork lane with outside contact, and the gig kit. `SCOPE.md`, `SPEC.md` section 9 and `CLAUDE.md` are in line with it.
 
-The M13 work sits uncommitted in the working tree. The first step of the next session is to commit it on a new local branch, `phase2`, without pushing.
+The M13 work is committed on the local branch `phase2` (20 Dec), not pushed.
 
 Ready for that release:
 
@@ -33,13 +33,24 @@ Release steps, in order: apply migration 6; switch Remotive, Working Nomads and 
 
 ### Next steps, in order
 
-1. Commit the M13 work on the local branch `phase2`. Push nothing (`CLAUDE.md`, "Release hold").
+1. ~~Commit the M13 work on the local branch `phase2`.~~ Done 20 Dec. Push nothing (`CLAUDE.md`, "Release hold").
 2. Build M14 (project hunting core), M15 (first-message drafts and the gig kit), M16 (more lead sources) and M17 (the Upwork lane), one at a time, each with its laptop check.
 3. With the owner's approval, release M13 to M17 together: the M13 steps above, plus the new migrations, source switches and secrets.
 4. M18, the home LinkedIn worker, and the remaining milestones as `SCOPE.md` lists them.
 5. Last: correct the six CVs listed in private `CONTEXT.md` section 6, run `scripts/upload_cvs.py`, and go live only when the owner says "go live".
 
 Needed from the owner along the way (all free; `SCOPE.md` section 7): the ntfy app and one phone test (M14); accounts on the n8n and Make forums (M14); the projects file and a Fiverr seller account (M15); Freelancer.com and PeoplePerHour accounts (M16); approval of the expected Apify cost before each new scraper's first run.
+
+### Waiting for the owner (asked together at the end)
+
+The owner asked on 20 Dec to keep building and to collect every check, approval and decision for one message at the end. Milestones are committed on `phase2` with their checks pending.
+
+- **M14 phone test:** install ntfy, subscribe to the topic in `.env` (`NTFY_TOPIC`), then run `scripts/ntfy_test.py`.
+- **M14 Reddit test cost:** about 10 reader runs on the third Apify account, about $0.01 in total, each capped at $0.02. Then the live read.
+- **M14 forums:** choose an option in the problem note "The n8n and Make forums forbid automated reading" (recommended: the forums' own emails).
+- **M14 check:** the test alert on the phone; `scripts/try_leads.py` lists real requests; the Projects page on made-up data.
+- **Security:** reset the live Apify account's proxy password (it showed once in a local tool output on 20 Dec; it is in no file, log or commit).
+- **Housekeeping:** copy the changed `.env` to the private repo. At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`.
 
 ### Decisions waiting for the owner
 
@@ -85,8 +96,8 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 | M10 Paid sources | Yes. First paid test on 14 Dec: Reddit works ($0.0006 a pass, 38 hiring posts, none kept), the LinkedIn fallback works ($0.0085 a pass, 24 jobs, 8 kept), X was refused (HTTP 400, nothing charged) and then fixed. | Waiting |
 | M11 Trials | Glassdoor built; switched on at the release. Rozee.pk and Google Jobs blocked; replaced by M19 and M20. | Done |
 | M12 Replies and bounces | No. Only if the owner says yes. | |
-| M13 Finish pending work | Done locally, not committed; released with M14 to M17. | |
-| M14 Project hunting core | Not started. | |
+| M13 Finish pending work | Done; committed on local `phase2`; released with M14 to M17. | |
+| M14 Project hunting core | Built on `phase2`, except the forum readers (problem note). Live Reddit test waits for the cost approval. | Pending (asked at the end) |
 | M15 First-message drafts and the gig kit | Not started. | |
 | M16 More lead sources | Not started. | |
 | M17 The Upwork lane | Not started. | |
@@ -126,6 +137,24 @@ These choices explain how the current code differs from the original spec. The o
 - Small schema additions: `drafts.claimed_at`, `ats_boards.fail_streak`.
 
 ## Problem notes
+
+### The n8n and Make forums forbid automated reading
+
+- **Scope:** M14 reads the tool forums (n8n Jobs, Make Hire Help, jobs.wordpress.net; Airtable and Bubble optional) through their open feeds (`SCOPE.md` section 4). The risk table adds: read the terms first, and use email alerts where scraping is banned.
+- **What we found (20 Dec):** both forums run Discourse with its standard terms: "You may not automate access to the forum, or monitor the forum, such as with a web crawler, browser plug-in or add-on, or other computer program that is not a web browser." Only crawling for a public search engine is allowed. The JSON feeds answer (status 200), but reading them on a schedule is the monitoring the terms forbid. The Bubble forum's terms page points to the main Bubble terms, which need a browser to read. jobs.wordpress.net has an official RSS feed and no such rule; it is built.
+- **Tried:** read both forums' terms and robots.txt. Nothing is built for the two forums.
+- **At stake:** about 3 hiring posts a week on n8n and 1 on Make (research, Dec 2026).
+- **Options:**
+  1. The forums' own emails. On each forum the owner sets the job category to "Watching First Post" and email notifications to "always", so each new request is emailed. Until M19 they land in the inbox; M19's Gmail reader (already planned for Rozee.pk and Wellfound alerts) then turns them into leads. Free and within the terms. **Recommended.**
+  2. Build the forum part of the Gmail reader now, in M14. Leads reach the Projects page sooner, but Gmail reading moves forward from M19.
+  3. The owner accepts the risk and the collector reads the JSON feeds every 30 minutes (about 100 light requests a day, no login). Breaks the terms.
+  4. Read them through Apify. Same terms problem, plus cost.
+
+### The live Apify account has $5 of free credit, not $10
+
+- **Scope:** section 3 lists the live collector's account at $10 a month (LinkedIn post watcher about $5, Upwork watcher $3 to $4) and asks for confirmation before the Upwork watcher is built.
+- **What we found (20 Dec, account API):** free plan, $5 of monthly usage credit, a $10 usage limit, no payment method; cycle 12 Dec to 11 Jan. Only $5 is free.
+- **Plan:** `SCOPE.md` section 3 already covers this: the Upwork watcher runs less often and shares the third account. The code keeps account 1's cap at $5, so nothing is billed. Exact caps are set when M16 and M17 are built. Second and third accounts this cycle (14 Dec to 13 Jan): $2.77 and $1.57 used of $5 each.
 
 ### Rozee.pk blocks automated requests
 
@@ -215,6 +244,22 @@ These choices explain how the current code differs from the original spec. The o
 - **Sending guard details.** `claim_send` serialises claims with a lock. The minimum gap can be raised in Settings but never below 45 seconds. The blocklist is checked again at send time. A test-mode send leaves the draft `ready` (so the real send can happen after go-live) and does not count toward the cap.
 - **Sending.** Test mode unless `SEND_MODE` is exactly `live`, so a typo or a missing value cannot send for real. A test email goes to your own address with the real recipient in the subject (`[Test for ...]`), and the draft stays ready. The CV is fetched after `claim_send`, so the attached file is the one the claim saw. A failed send saves a short reason with the SMTP code on the draft (never the server's text); a dropped connection says to check the Sent folder before retrying, because the email may have gone out. A send that never finished stays `sending` (it still counts for the cap and the one-per-address rule) and is shown on Ready to send. The one-per-address override is a second, separate click after the refusal. The From name comes from the `sender_name` setting.
 - **Settings limits.** Daily cap 0 to 50, gap 45 to 3600 seconds, source interval 5 to 1440 minutes, Apify cap 0 to 100 dollars. A template must keep `{greeting}`.
+
+### Project leads (M14, in progress)
+
+- **Leads are separate from jobs.** A source with `kind = "leads"` skips the job rules and job model step; `collector/pipeline/leads.py` screens, checks, scores and saves it. Tables `leads` and `lead_events` (migration 7) keep the leads and the outcome log; the dashboard and the collector reach them through database functions only.
+- **AI lead check.** Runs before the job model step (leads go stale within the hour), batches of 10 through the same provider chain. Code checks each answer: a budget whose digits are not in the post is dropped; an email or link must be in the post; summaries hold no address or link. A post with no model answer is neither saved nor marked seen, so the next run tries it again.
+- **Dropped after the check:** not a client, staff roles, not software work, scam signs, and posts that require a country or region that excludes Pakistan. A stated limit that still allows Pakistan costs 5 points.
+- **Score** (`config/leads.yaml`): work kind, budget in dollars, the route the poster asked for, public replies, age, and flags. Rough currency rates are for the score only.
+- **Cross-posts.** The same request in two places has one fingerprint; the later copy's link is added to the first lead, with no second model call.
+- **Answered.** "They answered" is kept apart from the status (a lead can be replied and answered), to measure the Upwork lane later.
+- **Alerts.** At most `lead_alerts_daily_max` (5) a day, counted per Karachi day; score at least `lead_alert_min_score` (70); posted within 6 hours; never a bid-only lead. Newest first among equal scores. One summary a day at `lead_summary_hour` (21:00 Karachi). Alert text: place, kind, budget, score, a short summary and the reply route; nothing about the owner.
+- **Apify accounts.** The client takes an account (1, 2 or 3): its own token, usage keys (`apify:`, `apify2:`, `apify3:`) and cap setting. A watcher (several sources sharing one reader) can carry its own hard monthly cap. Run starts on one account are 1.2 seconds apart.
+- **Reddit leads.** Three sources share one watcher on the second account with a $4 cap: the busiest hiring subreddits every 30 minutes, the quieter ones every 3 hours, and Reddit-wide search for six client phrases every 2 hours (`config/reddit_leads.yaml`). They start switched off. The old Reddit jobs source stays as it was (off).
+- **jobs.wordpress.net.** Official RSS feed every 30 minutes; each new listing's page is read once for its apply route, job type and budget. A "Full Time" listing is a staff role.
+- **Backups for alerts.** The dashboard's Chrome notifications cover new leads too. True web push and a Gmail backup are built only if ntfy fails in use.
+- **Not in M14:** pruning old leads (M20); Airtable and Bubble forums (optional, not built).
+- **Seen on a real listing:** a post planted a line telling AI tools to change one word in the reply. M15's drafts must ignore instructions inside posts, and show the owner any word a post asks applicants to include.
 
 ### Dashboard
 

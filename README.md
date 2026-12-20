@@ -45,6 +45,8 @@ Run these from the repo root, unless a line says otherwise.
 | Dashboard checks | `npm run lint`, `npx next typegen && npx tsc --noEmit` and `npm run build` in `dashboard/` |
 | Dashboard with made-up data | `DASHBOARD_FIXTURES=1 npm run dev` in `dashboard/` |
 | Try one source live, saving nothing | `.venv/Scripts/python -m collector.try_source hn` |
+| Try lead sources live with the AI lead check, saving nothing (prints leads in your terminal only) | `.venv/Scripts/python scripts/try_leads.py wordpress_jobs` |
+| Send one test phone alert (ntfy) | `.venv/Scripts/python scripts/ntfy_test.py` |
 | Full run, saving nothing | `.venv/Scripts/python -m collector.main --dry-run` |
 | Success rate per source | `.venv/Scripts/python scripts/source_report.py --days 3` |
 | Preview draft recovery for jobs from the last 48 hours | `.venv/Scripts/python scripts/backfill_drafts.py --dry-run` |
@@ -54,7 +56,7 @@ Run these from the repo root, unless a line says otherwise.
 | Load templates and blocklist | `.venv/Scripts/python scripts/seed_private.py` (templates only once approved) |
 | Upload the CVs | `.venv/Scripts/python scripts/upload_cvs.py` |
 
-`try_source` and `--only` also run the paid sources (`x`, `reddit`, `linkedin_apify`), which costs money. Ask the owner first.
+`try_source`, `try_leads` and `--only` also run the paid sources (`x`, `reddit`, `linkedin_apify`, `reddit_hiring`, `reddit_hiring_slow`, `reddit_phrases`), which costs money. Ask the owner first. `try_leads --apify-account 3` puts a test on the third Apify account.
 
 Once draft recovery is released, `backfill_drafts.py --apply` queues the eligible drafts for review.
 

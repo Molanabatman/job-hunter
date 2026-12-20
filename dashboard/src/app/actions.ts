@@ -5,6 +5,7 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { logout } from "@/lib/auth";
 import {
   addBlock,
+  leadAction,
   removeBlock,
   setJobStatus,
   setSetting,
@@ -13,6 +14,7 @@ import {
   updateDraft,
   updateTemplate,
   type JobStatus,
+  type LeadAction,
   type Settings,
 } from "@/lib/data";
 import { retryDraft, sendDraft, type SendResult } from "@/lib/send";
@@ -22,6 +24,13 @@ export async function setStatusAction(form: FormData): Promise<void> {
   const id = String(form.get("id") ?? "");
   const status = String(form.get("status") ?? "") as JobStatus;
   await setJobStatus(id, status);
+  refresh();
+}
+
+/** A lead card's button: replied, skipped, won, lost, answered (they wrote back) or reopen.
+ * The data layer checks the session and the values. */
+export async function leadActionAction(form: FormData): Promise<void> {
+  await leadAction(String(form.get("id") ?? ""), String(form.get("action") ?? "") as LeadAction);
   refresh();
 }
 

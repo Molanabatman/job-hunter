@@ -22,7 +22,8 @@ def _iso(value: Any) -> Any:
 
 
 class Store(Protocol):
-    def ensure_sources(self, defaults: dict[str, int], disabled: set[str] = frozenset()) -> None: ...
+    def ensure_sources(self, defaults: dict[str, int], disabled: set[str] = frozenset(),
+                       kinds: dict[str, str] | None = None) -> None: ...
     def load_sources(self) -> dict[str, dict[str, Any]]: ...
     def update_source(self, source_id: str, values: dict[str, Any]) -> None: ...
     def filter_unseen(self, keys: list[str]) -> set[str]: ...
@@ -46,6 +47,13 @@ class Store(Protocol):
     def templates(self) -> dict[str, dict[str, Any]]: ...
     def emailed_addresses(self, emails: list[str]) -> set[str]: ...
     def insert_drafts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
+    # Project leads (migration 7)
+    def insert_leads(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
+    def add_lead_copies(self, rows: list[dict[str, str]]) -> int: ...
+    def mark_lead_alerted(self, lead_id: str) -> bool: ...
+    def count_lead_events(self, event: str, since: datetime) -> int: ...
+    def count_leads(self, status: str) -> int: ...
+    def top_new_leads(self, since: datetime, limit: int) -> list[dict[str, Any]]: ...
 
 
 # Columns the model step needs to classify a saved job again.
@@ -59,9 +67,12 @@ class SupabaseStore:
     def __init__(self, db: Supabase) -> None:
         self.db = db
 
-    def ensure_sources(self, defaults: dict[str, int], disabled: set[str] = frozenset()) -> None:
+    def ensure_sources(self, defaults: dict[str, int], disabled: set[str] = frozenset(),
+                       kinds: dict[str, str] | None = None) -> None:
         """Create missing sources rows. Existing rows (and their switches) are left alone."""
-        rows = [{"id": sid, "interval_minutes": minutes, "enabled": sid not in disabled}
+        kinds = kinds or {}
+        rows = [{"id": sid, "interval_minutes": minutes, "enabled": sid not in disabled,
+                 "kind": kinds.get(sid, "jobs")}
                 for sid, minutes in defaults.items()]
         self.db.insert("sources", rows, on_conflict="id", duplicates="ignore")
 
@@ -195,6 +206,39 @@ class SupabaseStore:
     def insert_drafts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return (self.db.rpc("create_review_drafts", {"p_rows": rows}) or []) if rows else []
 
+    # ---- project leads ----
+
+    def insert_leads(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Save leads and log each as found (create_leads). Returns id, source, source_id of the new ones."""
+        inserted: list[dict[str, Any]] = []
+        for chunk in _chunks(rows, 100):
+            inserted += self.db.rpc("create_leads", {"p_rows": chunk}) or []
+        return inserted
+
+    def add_lead_copies(self, rows: list[dict[str, str]]) -> int:
+        return int(self.db.rpc("add_lead_copies", {"p_rows": rows}) or 0) if rows else 0
+
+    def mark_lead_alerted(self, lead_id: str) -> bool:
+        return self.db.rpc("mark_lead_alerted", {"p_lead_id": lead_id}) is True
+
+    def count_lead_events(self, event: str, since: datetime) -> int:
+        rows = self.db.select("lead_events", {
+            "select": "id", "event": f"eq.{event}", "at": f"gte.{since.isoformat()}", "limit": "1000",
+        })
+        return len(rows)
+
+    def count_leads(self, status: str) -> int:
+        return len(self.db.select("leads", {"select": "id", "status": f"eq.{status}", "limit": "5000"}))
+
+    def top_new_leads(self, since: datetime, limit: int) -> list[dict[str, Any]]:
+        return self.db.select("leads", {
+            "select": "title,place,source,score",
+            "status": "eq.new",
+            "first_seen_at": f"gte.{since.isoformat()}",
+            "order": "score.desc,posted_at.desc",
+            "limit": str(limit),
+        })
+
 
 class MemoryStore:
     """In-memory stand-in with the same behaviour, for tests and dry runs."""
@@ -210,12 +254,18 @@ class MemoryStore:
         self.usage_rows: dict[tuple[str, str], float] = {}
         self.drafts: list[dict[str, Any]] = []
         self._templates: dict[str, dict[str, Any]] = {}
+        self.leads: list[dict[str, Any]] = []
+        self.lead_events: list[dict[str, Any]] = []
+        self.clock = lambda: datetime.now(timezone.utc)   # tests set a fixed time
 
-    def ensure_sources(self, defaults: dict[str, int], disabled: set[str] = frozenset()) -> None:
+    def ensure_sources(self, defaults: dict[str, int], disabled: set[str] = frozenset(),
+                       kinds: dict[str, str] | None = None) -> None:
+        kinds = kinds or {}
         for sid, minutes in defaults.items():
             self.sources.setdefault(sid, {
                 "id": sid, "enabled": sid not in disabled, "interval_minutes": minutes, "last_run_at": None,
                 "last_ok_at": None, "last_count": None, "fail_streak": 0, "last_error": None,
+                "kind": kinds.get(sid, "jobs"),
             })
 
     def load_sources(self) -> dict[str, dict[str, Any]]:
@@ -326,3 +376,54 @@ class MemoryStore:
                 eligible[job_id]["kind"] = "email"
                 made.append({"id": draft["id"], "job_id": job_id})
         return made
+
+    # ---- project leads ----
+
+    def _event(self, lead: dict[str, Any], event: str) -> None:
+        self.lead_events.append({"lead_id": lead["id"], "source": lead["source"], "event": event,
+                                 "score": lead.get("score"), "route": lead.get("route"),
+                                 "at": self.clock()})
+
+    def insert_leads(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        existing = {(lead["source"], lead["source_id"]) for lead in self.leads}
+        inserted: list[dict[str, Any]] = []
+        for row in rows:
+            key = (row["source"], row["source_id"])
+            if key in existing:
+                continue
+            lead = {"id": f"lead-{len(self.leads) + 1}", "status": "new", "other_urls": [],
+                    "alerted_at": None, "first_seen_at": self.clock(), **row}
+            self.leads.append(lead)
+            existing.add(key)
+            self._event(lead, "found")
+            inserted.append({"id": lead["id"], "source": row["source"], "source_id": row["source_id"]})
+        return inserted
+
+    def add_lead_copies(self, rows: list[dict[str, str]]) -> int:
+        changed = set()
+        for row in rows:
+            kept = next((lead for lead in self.leads if lead["fingerprint"] == row["fingerprint"]), None)
+            if kept and row["url"] != kept["url"] and row["url"] not in kept["other_urls"]:
+                kept["other_urls"].append(row["url"])
+                changed.add(kept["id"])
+        return len(changed)
+
+    def mark_lead_alerted(self, lead_id: str) -> bool:
+        for lead in self.leads:
+            if lead["id"] == lead_id and lead.get("alerted_at") is None:
+                lead["alerted_at"] = self.clock()
+                self._event(lead, "alerted")
+                return True
+        return False
+
+    def count_lead_events(self, event: str, since: datetime) -> int:
+        return sum(1 for e in self.lead_events if e["event"] == event and e["at"] >= since)
+
+    def count_leads(self, status: str) -> int:
+        return sum(1 for lead in self.leads if lead.get("status") == status)
+
+    def top_new_leads(self, since: datetime, limit: int) -> list[dict[str, Any]]:
+        rows = [lead for lead in self.leads if lead.get("status") == "new" and lead["first_seen_at"] >= since]
+        rows.sort(key=lambda lead: str(lead.get("posted_at")), reverse=True)   # newer first among equals
+        rows.sort(key=lambda lead: -lead["score"])
+        return [{k: lead.get(k) for k in ("title", "place", "source", "score")} for lead in rows[:limit]]

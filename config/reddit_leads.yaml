@@ -1,0 +1,67 @@
+# Reddit as a source of project leads (SCOPE.md sections 3 and 4; collector/sources/reddit_leads.py).
+# Public: nothing personal here.
+#
+# Read only, through Apify's free Reddit readers (only Apify's compute is billed, about $0.0006 a run
+# in the research of 19 Dec 2026). Nothing logs in to Reddit and nothing is posted.
+# Three sources share one watcher and one hard monthly cap:
+#   reddit_hiring       the busiest hiring subreddits, every 30 minutes
+#   reddit_hiring_slow  the quieter ones, every 3 hours
+#   reddit_phrases      Reddit-wide search for six client phrases, every 2 hours
+
+account: 2                 # the second Apify account pays for Reddit (SCOPE.md section 3)
+watcher: reddit_leads      # spend is recorded as apify2:reddit_leads
+monthly_cap_usd: 4.0       # hard cap: the three sources stop for the month when it is reached
+
+feed_actor: red_crawler/reddit-content-fetcher
+search_actor: red_crawler/reddit-search
+max_charge_usd: 0.02       # the most one run may cost; Apify stops the run there
+memory_mb: 512
+run_timeout_seconds: 90
+
+# Several subreddits are read in one run with Reddit's "a+b+c" form (one run instead of one per
+# subreddit). Set to false if the reader stops accepting it: then each subreddit gets its own run.
+combine_subreddits: true
+
+fast:                      # newest posts, read every 30 minutes
+  limit: 60
+  subreddits: [FreelanceIndia, developers_hire, devjobs, hiringpakistan, VideoEditingJobs]
+
+slow:                      # newest posts, read every 3 hours
+  limit: 80
+  subreddits: [VideoEditor_forhire, DevsForHire, AppDevelopers, wordpressjobs, framer,
+               DeveloperJobs, ForHireFreelance, slavelabour]
+
+phrases:                   # Reddit search, newest first, posts from the last day
+  limit: 100
+  time_filter: day
+  queries:
+    - '"looking for a developer"'
+    - '"AI video creator" OR "AI video editor" OR "AI video creators" OR "AI video artist" OR "AI filmmaker"'
+    - '"shopify developer" OR "wordpress developer" OR "webflow developer"'
+    - '"paid project" (developer OR website OR app OR automation OR AI)'
+    - '"looking to hire" (developer OR website OR app OR automation)'
+    - '"hire a developer"'
+
+# How each subreddit expects replies (research notes, 19 Dec 2026). route_default is used when the
+# post does not say; route_forced always applies; require_any keeps only posts with one of the words
+# (normal video editing jobs are not development work).
+places:
+  FreelanceIndia: {route_default: direct_message}      # "DM-for-hire comments" count as spam
+  developers_hire: {route_default: direct_message}
+  devjobs: {route_default: direct_message}
+  hiringpakistan: {route_default: direct_message}
+  DevsForHire: {route_default: direct_message}         # first contact stays on Reddit
+  VideoEditingJobs:                                    # editors answer in comments only
+    route_forced: reply_on_post
+    require_any: [ai, a.i., higgsfield, kling, runway, veo, sora, seedance, wan, comfyui, midjourney,
+                  stable diffusion, heygen, synthesia, pika, luma, hailuo, generative]
+  VideoEditor_forhire:
+    route_default: direct_message
+    require_any: [ai, a.i., higgsfield, kling, runway, veo, sora, seedance, wan, comfyui, midjourney,
+                  stable diffusion, heygen, synthesia, pika, luma, hailuo, generative]
+  AppDevelopers: {route_default: reply_on_post}         # "comments are ok"
+  slavelabour: {route_forced: reply_on_post}            # a public "$bid" comment comes before any DM
+  ForHireFreelance: {route_default: direct_message}
+  wordpressjobs: {route_default: direct_message}
+  framer: {route_default: direct_message}
+  DeveloperJobs: {route_default: direct_message}

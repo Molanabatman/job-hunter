@@ -216,9 +216,37 @@ async function SettingsContent() {
           <Row>
             <SettingField
               settingKey="apify_monthly_cap_usd"
-              label="Monthly cap"
-              hint="The most the paid Apify sources may spend in a month, from 0 to 100 US dollars. They stop when it is reached."
+              label="Monthly cap, live account"
+              hint="The most the paid sources on the live Apify account may spend in a month, from 0 to 100 US dollars. They stop when it is reached. The free credit is $5."
               value={settings.apify_monthly_cap_usd}
+              kind="number"
+              min={0}
+              max={100}
+              step={0.01}
+              inputMode="decimal"
+              suffix="US dollars"
+            />
+          </Row>
+          <Row>
+            <SettingField
+              settingKey="apify2_monthly_cap_usd"
+              label="Monthly cap, second account"
+              hint="Pays for the Reddit lead watcher, which also has its own fixed cap of $4. The free credit is $5."
+              value={settings.apify2_monthly_cap_usd}
+              kind="number"
+              min={0}
+              max={100}
+              step={0.01}
+              inputMode="decimal"
+              suffix="US dollars"
+            />
+          </Row>
+          <Row>
+            <SettingField
+              settingKey="apify3_monthly_cap_usd"
+              label="Monthly cap, third account"
+              hint="Pays for tests and later watchers. The free credit is $5."
+              value={settings.apify3_monthly_cap_usd}
               kind="number"
               min={0}
               max={100}
@@ -241,7 +269,57 @@ async function SettingsContent() {
         </Card>
       </Section>
 
-      <Section title="Alerts">
+      <Section title="Phone alerts for project leads">
+        <p className="mb-2 text-sm text-muted">
+          Sent through ntfy to your phone. A lead is alerted once, only if it was posted in the last 6 hours, and never when the only way in is a paid bid.
+        </p>
+        <Card>
+          <Row>
+            <SettingField
+              settingKey="lead_alert_min_score"
+              label="Lowest score for an alert"
+              hint="Leads score from 0 to 100. Only leads at or above this score alert your phone."
+              value={settings.lead_alert_min_score}
+              kind="number"
+              min={0}
+              max={100}
+              step={1}
+              inputMode="numeric"
+              suffix="points"
+            />
+          </Row>
+          <Row>
+            <SettingField
+              settingKey="lead_alerts_daily_max"
+              label="Alerts a day"
+              hint="The most phone alerts in one day, from 0 to 20. The day resets at midnight, Pakistan time. 0 turns alerts off."
+              value={settings.lead_alerts_daily_max}
+              kind="number"
+              min={0}
+              max={20}
+              step={1}
+              inputMode="numeric"
+              suffix="alerts a day"
+            />
+          </Row>
+          <Row>
+            <SettingField
+              settingKey="lead_summary_hour"
+              label="Daily summary hour"
+              hint="One summary of the day's leads goes to your phone at this hour, Pakistan time (0 to 23)."
+              value={settings.lead_summary_hour}
+              kind="number"
+              min={0}
+              max={23}
+              step={1}
+              inputMode="numeric"
+              suffix=":00"
+            />
+          </Row>
+        </Card>
+      </Section>
+
+      <Section title="Alerts in this browser">
         <div className="rounded-lg border border-line bg-card p-3">
           <AlertSwitches />
         </div>

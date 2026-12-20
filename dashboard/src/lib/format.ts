@@ -45,6 +45,14 @@ export const SOURCE_LABELS: Record<string, string> = {
   himalayas: "Himalayas",
   arbeitnow: "Arbeitnow",
   jobicy: "Jobicy",
+  glassdoor: "Glassdoor",
+  linkedin_apify: "LinkedIn (Apify)",
+  reddit: "Reddit jobs",
+  x: "X",
+  wordpress_jobs: "jobs.wordpress.net",
+  reddit_hiring: "Reddit hiring",
+  reddit_hiring_slow: "Reddit hiring (quiet)",
+  reddit_phrases: "Reddit search",
 };
 
 export function sourceLabel(id: string): string {

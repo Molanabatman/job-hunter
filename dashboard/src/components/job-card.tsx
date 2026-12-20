@@ -33,7 +33,7 @@ const BUTTON_PRIMARY = `${BUTTON} bg-accent text-accent-ink hover:opacity-90`;
 const BUTTON_SECONDARY = `${BUTTON} border border-line bg-card text-ink hover:bg-line/60`;
 
 /** Only web links become links: scraped data must never produce a javascript: or data: href. */
-function webUrl(value: string | null): string | null {
+export function webUrl(value: string | null): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);

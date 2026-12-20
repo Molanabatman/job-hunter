@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -32,9 +33,11 @@ SEED_FILE = Path(__file__).resolve().parent.parent / "config" / "ats_seed.yaml"
 MODEL_BUDGET_SECONDS = 150.0   # all model calls in one run, so the 8-minute job always finishes
 
 
-def build_pipeline(store: Store, sources: dict, *, use_model: bool = True) -> Pipeline:
+def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alerts: bool = True) -> Pipeline:
     """Rules, the AI model step and board auto-grow. Without use_model (or without
-    keys) every job is saved with a keyword track and the "unclassified" tag."""
+    keys) every job is saved with a keyword track and the "unclassified" tag.
+    Lead sources get the AI lead check on the same model chain, and phone alerts
+    unless alerts is False (dry runs and fixtures never alert)."""
     from collector.pipeline.classify import Classifier, reclassify
     from collector.pipeline.llm import LLMConfig, ModelChain
     from collector.pipeline.rules import Rules
@@ -50,6 +53,17 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True) -> Pi
                            budget_seconds=MODEL_BUDGET_SECONDS)
     classifier = Classifier(chain, rules, cfg)
     pipeline.classify = classifier
+
+    # Project leads (SCOPE.md section 5): the AI lead check shares the chain and its time budget.
+    from collector.pipeline.leads import LeadAlerts, LeadChecker, LeadConfig, LeadPipeline
+
+    lead_cfg = LeadConfig.load()
+    lead_alerts = None
+    if alerts:
+        from collector.alerts import Ntfy
+
+        lead_alerts = LeadAlerts(store, Ntfy.from_env(), os.environ.get("DASHBOARD_URL", "").strip() or None)
+    pipeline.leads = LeadPipeline(store, LeadChecker(chain, lead_cfg), lead_cfg, lead_alerts)
     free_text = {sid for sid, src in sources.items() if getattr(src, "free_text", False)}
 
     # Drafts (SPEC.md section 7). Templates are empty until the owner approves and seeds them.
@@ -153,7 +167,8 @@ def main(argv: list[str] | None = None) -> int:
     log.info("collector start: trigger=%s mode=%s", args.trigger,
              "fixtures" if args.fixtures else "dry-run" if args.dry_run else "live")
     try:
-        pipeline = build_pipeline(store, sources, use_model=not args.fixtures)
+        pipeline = build_pipeline(store, sources, use_model=not args.fixtures,
+                                  alerts=not (args.fixtures or args.dry_run))
         run_collector(store, sources, args.trigger, only=only, pipeline=pipeline)
     except Exception as exc:
         log.error("run failed: %s", describe_error(exc))

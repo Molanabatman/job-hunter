@@ -9,6 +9,7 @@ import {
   sortSources,
   sourceState,
   triggerLabel,
+  type ApifyAccount,
   type ProviderUsage,
   type RunSummary,
   type SourceState,
@@ -85,25 +86,52 @@ function Tile({ label, className = "", children }: { label: string; className?: 
   );
 }
 
+function ApifyRow({ account }: { account: ApifyAccount }) {
+  const { label, spent, cap } = account;
+  const pct = cap > 0 ? Math.min(100, Math.round((spent / cap) * 100)) : 100;
+  const tone: Tone = spent >= cap ? "bad" : spent >= cap * 0.8 ? "warn" : "good";
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate">{label}</span>
+        <span className={`tabular-nums ${TEXT[tone]}`}>
+          <span className="font-semibold">{dollars(spent)}</span> <span className="text-xs text-muted">of {dollars(cap)}</span>
+        </span>
+      </div>
+      <div
+        className="mt-1 h-1.5 overflow-hidden rounded-full bg-line"
+        role="progressbar"
+        aria-label={`Apify spend, ${label}, against its monthly cap`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+      >
+        <div className={`h-full rounded-full ${BAR[tone]}`} style={{ width: `${pct}%` }} />
+      </div>
+      {spent >= cap ? <p className="mt-0.5 text-xs text-bad">Cap reached: its paid sources are paused.</p> : null}
+    </li>
+  );
+}
+
+export type LeadTile = { found: number; alertsToday: number | null; minScore: number; dailyMax: number };
+
 export function SummaryTiles({
   runs,
   providers,
   apify,
-  apifyCap,
+  leads,
   now,
 }: {
   runs: RunSummary;
   providers: ProviderUsage[];
-  apify: number;
-  apifyCap: number;
+  apify: ApifyAccount[];
+  leads: LeadTile;
   now: number;
 }) {
   const { last, hour } = runs;
-  const pct = apifyCap > 0 ? Math.min(100, Math.round((apify / apifyCap) * 100)) : 100;
-  const apifyTone: Tone = apify >= apifyCap ? "bad" : apify >= apifyCap * 0.8 ? "warn" : "good";
 
   return (
-    <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
       <Tile label="Last run">
         <p className={`mt-1 text-xl font-semibold ${TEXT[runs.lastTone]}`}>
           {last ? ago(last.started_at, now) : "None in 3 h"}
@@ -136,21 +164,21 @@ export function SummaryTiles({
       </Tile>
 
       <Tile label="Apify spend this month" className="col-span-2 lg:col-span-1">
-        <p className={`mt-1 text-xl font-semibold ${TEXT[apifyTone]}`}>
-          {dollars(apify)} <span className="text-sm font-normal text-muted">of {dollars(apifyCap)}</span>
+        <ul className="mt-1.5 space-y-2 text-sm">
+          {apify.map((a) => (
+            <ApifyRow key={a.label} account={a} />
+          ))}
+        </ul>
+      </Tile>
+
+      <Tile label="Project leads" className="col-span-2 lg:col-span-1">
+        <p className="mt-1 text-xl font-semibold">
+          {leads.found} <span className="text-sm font-normal text-muted">found in 3 h</span>
         </p>
-        <div
-          className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"
-          role="progressbar"
-          aria-label="Apify spend against the monthly cap"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-        >
-          <div className={`h-full rounded-full ${BAR[apifyTone]}`} style={{ width: `${pct}%` }} />
-        </div>
-        <p className="mt-1 text-xs text-muted">
-          {apify >= apifyCap ? "Cap reached: paid sources are paused." : `${pct}% of the cap`}
+        <p className="mt-0.5 text-xs text-muted">
+          {leads.alertsToday === null
+            ? "Phone alerts: not set up yet"
+            : `${leads.alertsToday} of ${leads.dailyMax} phone alerts today · score ${leads.minScore}+`}
         </p>
       </Tile>
     </div>
@@ -207,7 +235,10 @@ export function SourcesSection({ sources, now }: { sources: SourceRow[]; now: nu
               className={`${CARD} border-l-4 ${EDGE[tone]} p-3 ${state === "off" ? "opacity-60" : ""}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{sourceLabel(s.id)}</span>
+                <span className="font-medium">
+                  {sourceLabel(s.id)}
+                  {s.kind === "leads" ? <span className="ml-1.5 text-xs font-normal text-muted">project leads</span> : null}
+                </span>
                 <Pill tone={tone}>{STATE_LABEL[state]}</Pill>
               </div>
               <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
@@ -215,7 +246,7 @@ export function SourcesSection({ sources, now }: { sources: SourceRow[]; now: nu
                 <dd>every {intervalLabel(s.interval_minutes)}</dd>
                 <dt className="text-muted">Last good run</dt>
                 <dd>{lastGood(s, now)}</dd>
-                <dt className="text-muted">Jobs found</dt>
+                <dt className="text-muted">{s.kind === "leads" ? "Posts read" : "Jobs found"}</dt>
                 <dd>{s.last_count ?? "-"}</dd>
                 <dt className="text-muted">Failures</dt>
                 <dd className={s.fail_streak > 0 ? TEXT[tone] : ""}>
@@ -238,7 +269,7 @@ export function SourcesSection({ sources, now }: { sources: SourceRow[]; now: nu
               <th className="px-3 py-2 font-medium">Enabled</th>
               <th className="px-3 py-2 font-medium">Interval</th>
               <th className="px-3 py-2 font-medium">Last good run</th>
-              <th className="px-3 py-2 text-right font-medium">Jobs found</th>
+              <th className="px-3 py-2 text-right font-medium">Found</th>
               <th className="px-3 py-2 text-right font-medium">Failures</th>
               <th className="px-3 py-2 font-medium">Last error</th>
             </tr>
@@ -252,6 +283,7 @@ export function SourcesSection({ sources, now }: { sources: SourceRow[]; now: nu
                 <tr key={s.id} className={`${tint} ${state === "off" ? "opacity-60" : ""}`}>
                   <td className={`border-l-4 ${EDGE[tone]} px-3 py-2`}>
                     <div className="font-medium">{sourceLabel(s.id)}</div>
+                    {s.kind === "leads" ? <div className="text-xs text-muted">project leads</div> : null}
                     <div className="mt-0.5">
                       <Pill tone={tone}>{STATE_LABEL[state]}</Pill>
                     </div>

@@ -10,6 +10,10 @@
 5. Per source: write the survivors, record everything as seen, update its row.
 6. Record per-source counts in the runs table.
 
+Lead sources (Source.kind == "leads", SCOPE.md section 5) share steps 1, 2, 5 and 6, but are
+screened, checked and saved by collector/pipeline/leads.py instead of the job rules and model.
+Their AI check runs before the job model step, because leads go stale within the hour.
+
 Logs hold counts and source names only (see collector/log.py).
 """
 
@@ -53,6 +57,7 @@ class SourceStats:
     written: int = 0
     unclassified: int = 0
     drafted: int = 0
+    alerted: int = 0           # lead sources: phone alerts sent
     deferred: int = 0          # details ran out of time or were throttled: retried next run
     requests: int = 0
     seconds: float = 0.0
@@ -106,6 +111,7 @@ class Pipeline:
     after_write: Callable[[list[RawJob]], None] | None = None  # e.g. board auto-grow
     after_run: Callable[[], None] | None = None           # e.g. classify jobs saved unclassified
     trace: Trace | None = None
+    leads: Any = None   # collector.pipeline.leads.LeadPipeline for lead sources; a model-less one if None
 
 
 def _as_time(value: Any) -> datetime | None:
@@ -388,8 +394,14 @@ def run_collector(
 ) -> dict[str, Any]:
     now = now or datetime.now(timezone.utc)
     pipeline = pipeline or Pipeline()
+    lead_sids = {sid for sid, s in sources.items() if getattr(s, "kind", "jobs") == "leads"}
+    leads = pipeline.leads
+    if leads is None and lead_sids:
+        from collector.pipeline.leads import LeadPipeline
+        leads = LeadPipeline(store)   # no model: lead posts wait for a run that has one
     store.ensure_sources({sid: s.default_interval_minutes for sid, s in sources.items()},
-                         {sid for sid, s in sources.items() if not s.default_enabled})
+                         {sid for sid, s in sources.items() if not s.default_enabled},
+                         {sid: "leads" for sid in lead_sids})
     rows = store.load_sources()
     if only:
         due = [sid for sid in sources if sid in only and not _cooling_down(rows.get(sid, {}), now)]
@@ -405,6 +417,7 @@ def run_collector(
 
     all_stats: dict[str, SourceStats] = {sid: SourceStats() for sid in due}
     works: dict[str, SourceWork] = {}   # screened sources, in the order they finished
+    lead_works: dict[str, Any] = {}     # screened lead sources (collector.pipeline.leads.LeadWork)
     claimed: set[str] = set()
 
     def record_failure(sid: str, exc: Exception) -> None:
@@ -444,29 +457,56 @@ def run_collector(
                 try:
                     raw, seconds = future.result()
                     stats.seconds = round(seconds, 1)
-                    works[sid] = screen_source(store, sid, sources[sid], rows.get(sid, {}), raw,
-                                               contexts[sid], now, pipeline, stats, claimed)
+                    if sid in lead_sids:
+                        lead_works[sid] = leads.screen(sid, sources[sid], rows.get(sid, {}), raw,
+                                                       contexts[sid], now, stats)
+                    else:
+                        works[sid] = screen_source(store, sid, sources[sid], rows.get(sid, {}), raw,
+                                                   contexts[sid], now, pipeline, stats, claimed)
                 except Exception as exc:  # one source never stops the run
                     record_failure(sid, exc)
     finally:
         if owns_client:
             http.close()
 
+    def mark_ok(sid: str) -> None:
+        stats = all_stats[sid]
+        if sources[sid].back_off_when_throttled and contexts[sid].throttle:
+            record_failure(sid, contexts[sid].throttle)
+            return
+        store.update_source(sid, {
+            "last_run_at": now, "last_ok_at": now, "last_count": stats.fetched,
+            "fail_streak": 0, "last_error": None,
+            **({"last_nonempty_at": now} if stats.fetched else {}),
+            **({"cooldown_until": None} if rows.get(sid, {}).get("cooldown_until") else {}),
+        })
+
+    if lead_works:
+        try:
+            leads.check(lead_works)   # before the job model step: leads go stale within the hour
+        except Exception as exc:      # posts without an answer are tried again next run
+            log.error("lead check failed: %s", describe_error(exc))
     decisions = _classify_all(pipeline, works)
+    for sid, lead_work in lead_works.items():
+        try:
+            leads.write(sid, lead_work, now, all_stats[sid])
+            mark_ok(sid)
+        except Exception as exc:
+            record_failure(sid, exc)
     for sid, work in works.items():
         stats = all_stats[sid]
         try:
             write_source(store, sid, work, decisions[sid], now, pipeline, stats)
-            if sources[sid].back_off_when_throttled and contexts[sid].throttle:
-                record_failure(sid, contexts[sid].throttle)
-                continue
-            store.update_source(sid, {
-                "last_run_at": now, "last_ok_at": now, "last_count": stats.fetched,
-                "fail_streak": 0, "last_error": None,
-                **({"cooldown_until": None} if rows.get(sid, {}).get("cooldown_until") else {}),
-            })
+            mark_ok(sid)
         except Exception as exc:
             record_failure(sid, exc)
+    if lead_works:
+        try:
+            for sid, count in leads.after_writes(now).items():
+                if sid in all_stats:
+                    all_stats[sid].alerted += count
+        except Exception as exc:  # an alert problem never fails the run
+            log.error("lead alerts failed: %s", describe_error(exc))
     for sid in due:
         all_stats[sid].requests = contexts[sid].requests if sid in contexts else 0
         _log_source(sid, all_stats[sid])
@@ -481,13 +521,17 @@ def run_collector(
     totals = {
         "sources": len(due),
         "failed": sum(1 for s in all_stats.values() if s.error),
-        "written": sum(s.written for s in all_stats.values()),
+        "written": sum(s.written for sid, s in all_stats.items() if sid not in lead_sids),   # jobs
         "drafted": sum(s.drafted for s in all_stats.values()),
-        "unclassified": sum(s.unclassified for s in all_stats.values()),
+        "unclassified": sum(s.unclassified for sid, s in all_stats.items() if sid not in lead_sids),
+        "leads": sum(all_stats[sid].written for sid in due if sid in lead_sids),
+        "leads_unchecked": sum(all_stats[sid].unclassified for sid in due if sid in lead_sids),
+        "alerted": sum(s.alerted for s in all_stats.values()),
     }
     store.finish_run(run_id, {"sources": summary, "totals": totals})
-    log.info("run done: sources=%d failed=%d written=%d unclassified=%d",
-             totals["sources"], totals["failed"], totals["written"], totals["unclassified"])
+    log.info("run done: sources=%d failed=%d written=%d unclassified=%d leads=%d leads_unchecked=%d alerted=%d",
+             totals["sources"], totals["failed"], totals["written"], totals["unclassified"],
+             totals["leads"], totals["leads_unchecked"], totals["alerted"])
     return {"sources": summary, "totals": totals}
 
 
@@ -498,7 +542,8 @@ def _log_source(sid: str, s: SourceStats) -> None:
     rejected = " ".join(f"{k}={v}" for k, v in sorted(s.rejected.items()))
     log.info(
         "source=%s fetched=%d new=%d fresh=%d matched=%d duplicates=%d written=%d drafted=%d "
-        "unclassified=%d deferred=%d requests=%d seconds=%.1f%s%s",
-        sid, s.fetched, s.new, s.fresh, s.matched, s.duplicates, s.written, s.drafted, s.unclassified,
-        s.deferred, s.requests, s.seconds, " baseline" if s.baseline else "", f" rejected[{rejected}]" if rejected else "",
+        "alerted=%d unclassified=%d deferred=%d requests=%d seconds=%.1f%s%s",
+        sid, s.fetched, s.new, s.fresh, s.matched, s.duplicates, s.written, s.drafted, s.alerted,
+        s.unclassified, s.deferred, s.requests, s.seconds, " baseline" if s.baseline else "",
+        f" rejected[{rejected}]" if rejected else "",
     )

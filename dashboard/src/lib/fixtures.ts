@@ -1,5 +1,5 @@
 import "server-only";
-import type { Draft, Job, RunRow, SourceRow, UsageRow } from "./data";
+import type { Draft, Job, Lead, RunRow, SourceRow, UsageRow } from "./data";
 
 // Made-up data for building pages without the database: `DASHBOARD_FIXTURES=1 npm run dev`.
 // Never used in production builds (see FIXTURES in data.ts). All names and
@@ -85,6 +85,9 @@ export const FIXTURE_SOURCES: SourceRow[] = [
   { id: "linkedin", enabled: true, interval_minutes: 5, last_run_at: ago(2), last_ok_at: ago(185), last_count: 31, fail_streak: 37, last_error: "HTTPStatusError (HTTP 429)" },
   { id: "remotive", enabled: false, interval_minutes: 360, last_run_at: ago(900), last_ok_at: ago(900), last_count: 12, fail_streak: 0, last_error: null },
   { id: "wwr", enabled: true, interval_minutes: 30, last_run_at: ago(20), last_ok_at: ago(20), last_count: 516, fail_streak: 0, last_error: null },
+  { id: "wordpress_jobs", kind: "leads", enabled: true, interval_minutes: 30, last_run_at: ago(9), last_ok_at: ago(9), last_nonempty_at: ago(9), last_count: 9, fail_streak: 0, last_error: null },
+  { id: "reddit_hiring", kind: "leads", enabled: true, interval_minutes: 30, last_run_at: ago(14), last_ok_at: ago(14), last_nonempty_at: ago(60 * 30), last_count: 0, fail_streak: 0, last_error: null },
+  { id: "reddit_phrases", kind: "leads", enabled: false, interval_minutes: 120, last_run_at: null, last_ok_at: null, last_nonempty_at: null, last_count: null, fail_streak: 0, last_error: null },
 ];
 
 export const FIXTURE_RUNS: RunRow[] = Array.from({ length: 30 }, (_, i) => ({
@@ -92,7 +95,7 @@ export const FIXTURE_RUNS: RunRow[] = Array.from({ length: 30 }, (_, i) => ({
   started_at: ago(2 + i * 5),
   finished_at: ago(1 + i * 5),
   trigger: i % 3 === 2 ? "backup" : "clock",
-  stats: { totals: { sources: 3 + (i % 4), failed: i % 7 === 0 ? 1 : 0, written: i % 5, unclassified: 0 } },
+  stats: { totals: { sources: 3 + (i % 4), failed: i % 7 === 0 ? 1 : 0, written: i % 5, unclassified: 0, leads: i % 3 === 0 ? 1 : 0, alerted: 0 } },
 }));
 
 const today = new Date().toISOString().slice(0, 10);
@@ -100,6 +103,67 @@ export const FIXTURE_USAGE: UsageRow[] = [
   { day: today, key: "llm:gemini", amount: 143 },
   { day: today, key: "llm:openrouter", amount: 4 },
   { day: today, key: "apify:usd", amount: 1.25 },
+  { day: today, key: "apify2:reddit_leads", amount: 0.84 },
+  { day: today, key: "apify3:tests", amount: 0.01 },
+];
+
+// Made-up project leads: invented posts, example.com links, no real people or businesses.
+function lead(n: number, l: Partial<Lead>): Lead {
+  return {
+    id: `00000000-0000-4000-9000-${String(n).padStart(12, "0")}`,
+    source: "reddit_hiring",
+    url: `https://forum.example.com/t/${n}`,
+    place: "r/example_hiring",
+    title: "Need a booking website for a small studio",
+    body: "We run a small studio and want online booking with payments.\n\nBudget around $600. DM me with past work.",
+    posted_at: ago(n * 23),
+    first_seen_at: ago(n * 23 - 3),
+    replies: n % 4,
+    other_urls: [],
+    work_kind: "website",
+    summary: "A booking website with online payments for a small studio.",
+    budget_text: "$600",
+    budget_usd: 600,
+    budget_type: "fixed",
+    deadline_text: null,
+    location_limit: null,
+    flags: [],
+    route: "direct_message",
+    route_detail: null,
+    score: 70,
+    alerted_at: null,
+    status: "new",
+    status_at: null,
+    answered_at: null,
+    ...l,
+  };
+}
+
+export const FIXTURE_LEADS: Lead[] = [
+  lead(1, { score: 92, alerted_at: ago(20), source: "wordpress_jobs", place: "jobs.wordpress.net",
+    title: "WooCommerce checkout fix and speed-up", work_kind: "website", budget_text: "$800 - $1,200 USD", budget_usd: 1200,
+    summary: "Fix a failing mobile checkout and speed up a WooCommerce shop.", route: "email_or_form",
+    route_detail: "shop-jobs@example.com", replies: null, deadline_text: "Within two weeks",
+    body: "Company: Example Shop\nJob type: Project\nBudget: $800 - $1,200 USD\n\nOur checkout fails on mobile. We need it fixed and the shop made faster." }),
+  lead(2, { score: 81, title: "[Hiring] n8n workflow to sync orders to a sheet", work_kind: "automation", place: "r/example_automation",
+    summary: "An n8n flow that copies new shop orders into a spreadsheet and sends a daily email.", budget_text: "$40/hr", budget_usd: 40,
+    budget_type: "hourly", route: "reply_on_post", other_urls: ["https://other.example.com/p/2"] }),
+  lead(3, { score: 74, title: "Looking for someone to build an AI receptionist", work_kind: "ai_automation", source: "reddit_phrases",
+    place: "r/example_smallbusiness", summary: "A voice agent that answers calls and books appointments for a clinic.",
+    budget_text: null, budget_usd: null, budget_type: null, location_limit: "EST overlap", flags: ["location_limit"] }),
+  lead(4, { score: 52, title: "need app dev", work_kind: "mobile_app", summary: "A mobile app; few details given.", budget_text: null,
+    budget_usd: null, budget_type: null, flags: ["vague"], replies: 14 }),
+  lead(5, { score: 38, title: "Website for my agency (bids only)", route: "bid_only", work_kind: "website",
+    summary: "A five-page site for a small agency.", budget_text: "₹15k", budget_usd: 172 }),
+  lead(6, { status: "replied", status_at: ago(90), score: 77, title: "Shopify theme tweaks", work_kind: "website",
+    summary: "Small changes to a Shopify theme's product page.", route: "direct_message" }),
+  lead(7, { status: "replied", status_at: ago(300), answered_at: ago(200), score: 85, title: "Make.com scenario for lead intake",
+    work_kind: "automation", summary: "Route form leads from a website into a CRM with Make.", route: "email_or_form",
+    route_detail: "https://forms.example.com/apply" }),
+  lead(8, { status: "won", status_at: ago(2000), answered_at: ago(2500), score: 88, title: "Internal dashboard for a small team",
+    work_kind: "fullstack", summary: "A small web dashboard over an existing database." }),
+  lead(9, { status: "skipped", status_at: ago(400), score: 45, title: "Logo and website", work_kind: "website",
+    summary: "A logo and a one-page site.", flags: ["copy_paste"] }),
 ];
 
 export const FIXTURE_DRAFTS: Draft[] = [14, 15, 16].map((n, i) => ({

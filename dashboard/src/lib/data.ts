@@ -229,6 +229,8 @@ export async function sourceIds(): Promise<string[]> {
 export type SourceRow = {
   cooldown_until?: string | null;
   id: string;
+  kind?: "jobs" | "leads";              // migration 7; missing before it is applied
+  last_nonempty_at?: string | null;     // last run that read at least one post
   enabled: boolean;
   interval_minutes: number;
   last_run_at: string | null;
@@ -243,7 +245,7 @@ export type RunRow = {
   started_at: string;
   finished_at: string | null;
   trigger: "clock" | "backup" | "manual" | null;
-  stats: { totals?: { sources?: number; failed?: number; written?: number; unclassified?: number } } | null;
+  stats: { totals?: { sources?: number; failed?: number; written?: number; unclassified?: number; leads?: number; alerted?: number } } | null;
 };
 
 export type UsageRow = { day: string; key: string; amount: number };
@@ -261,6 +263,7 @@ export type Health = {
   usage: UsageRow[];         // the last 2 days (AI requests per provider) and this month (Apify)
   clock: ClockStatus;
   banners: string[];
+  leadAlertsToday: number | null;   // phone alerts sent since midnight in Karachi; null before migration 7
 };
 
 export async function health(at?: Date): Promise<Health> {
@@ -269,18 +272,22 @@ export async function health(at?: Date): Promise<Health> {
   if (FIXTURES) {
     const f = await fixtures();
     const clock: ClockStatus = { has_token: true, has_repo: true, cron_runs: [], github_answers: [] };
-    return { sources: f.FIXTURE_SOURCES, runs: f.FIXTURE_RUNS, usage: f.FIXTURE_USAGE, clock, banners: healthBanners(f.FIXTURE_SOURCES, f.FIXTURE_RUNS, now) };
+    return {
+      sources: f.FIXTURE_SOURCES, runs: f.FIXTURE_RUNS, usage: f.FIXTURE_USAGE, clock,
+      banners: healthBanners(f.FIXTURE_SOURCES, f.FIXTURE_RUNS, now), leadAlertsToday: 2,
+    };
   }
   const since3h = new Date(now.getTime() - 3 * 3600_000).toISOString();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
   const twoDaysAgo = new Date(now.getTime() - 2 * 86400_000).toISOString().slice(0, 10);
-  const [sources, runs, usage, clock] = await Promise.all([
+  const [sources, runs, usage, clock, leadAlertsToday] = await Promise.all([
     db.select<SourceRow>("sources", { select: "*", order: "id.asc" }),
     db.select<RunRow>("runs", { select: "id,started_at,finished_at,trigger,stats", started_at: `gte.${since3h}`, order: "started_at.desc", limit: "100" }),
     db.select<UsageRow>("usage", { select: "day,key,amount", day: `gte.${monthStart < twoDaysAgo ? monthStart : twoDaysAgo}`, order: "day.desc,key.asc" }),
     db.rpc<ClockStatus>("clock_status").catch(() => null),   // missing until migration 4 is applied
+    db.count("lead_events", { event: "eq.alerted", at: `gte.${karachiDayStart(now).toISOString()}` }).catch(() => null),
   ]);
-  return { sources, runs, usage, clock, banners: healthBanners(sources, runs, now) };
+  return { sources, runs, usage, clock, banners: healthBanners(sources, runs, now), leadAlertsToday };
 }
 
 /** The Health banners (SPEC.md section 6). */
@@ -290,6 +297,9 @@ export function healthBanners(sources: SourceRow[], runs: RunRow[], now: Date): 
   for (const s of sources) {
     if (s.enabled && s.fail_streak > 0 && ago(s.last_ok_at) > 2 * 3600_000) {
       banners.push(`${s.id} has been failing for more than 2 hours.`);
+    } else if (s.enabled && s.kind === "leads" && ago(s.last_ok_at) <= 2 * 3600_000 && ago(s.last_nonempty_at ?? null) > 24 * 3600_000) {
+      // runs without error but reads no posts at all: the feed or reader may have changed
+      banners.push(`${s.id} has found nothing for a day.`);
     }
   }
   const last = runs[0];
@@ -305,19 +315,20 @@ export function healthBanners(sources: SourceRow[], runs: RunRow[], now: Date): 
 
 // ---- Alerts ----
 
-export type PollCounts = { remote: number; pakistan: number; drafts: number; now: string };
+export type PollCounts = { remote: number; pakistan: number; drafts: number; leads: number; now: string };
 
 /** New items since a time: what the alert poller shows (SPEC.md section 6, Alerts). */
 export async function pollCounts(since: Date): Promise<PollCounts> {
   await requireSession();
-  if (FIXTURES) return { remote: 0, pakistan: 0, drafts: 0, now: new Date().toISOString() };
+  if (FIXTURES) return { remote: 0, pakistan: 0, drafts: 0, leads: 0, now: new Date().toISOString() };
   const iso = since.toISOString();
-  const [remote, pakistan, drafts] = await Promise.all([
+  const [remote, pakistan, drafts, leads] = await Promise.all([
     db.count("jobs", { first_seen_at: `gt.${iso}`, status: "eq.new", is_remote: "eq.true" }),
     db.count("jobs", { first_seen_at: `gt.${iso}`, status: "eq.new", is_remote: "eq.false", tags: "cs.{pakistan}" }),
     db.count("drafts", { created_at: `gt.${iso}`, state: "eq.ready" }),
+    db.count("leads", { first_seen_at: `gt.${iso}`, status: "eq.new" }).catch(() => 0),   // 0 before migration 7
   ]);
-  return { remote, pakistan, drafts, now: new Date().toISOString() };
+  return { remote, pakistan, drafts, leads, now: new Date().toISOString() };
 }
 
 // ---- Drafts (Ready to send, M8) ----
@@ -464,6 +475,124 @@ function karachiDayStart(now: Date): Date {
   return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - 5 * 3600_000);
 }
 
+// ---- Project leads (M14, SCOPE.md section 5) ----
+
+export const LEAD_STATUSES = ["new", "replied", "won", "lost", "skipped"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
+/** The buttons on a lead card. "answered" marks that the poster wrote back (kept apart
+ * from the status); "reopen" puts the lead back to new. */
+export const LEAD_ACTIONS = ["replied", "skipped", "won", "lost", "answered", "reopen"] as const;
+export type LeadAction = (typeof LEAD_ACTIONS)[number];
+
+export const LEAD_ROUTES = ["reply_on_post", "direct_message", "email_or_form", "free_bid", "outside_contact", "bid_only"] as const;
+export type LeadRoute = (typeof LEAD_ROUTES)[number];
+
+/** How the owner can answer (SCOPE.md section 5, route labels). */
+export const ROUTE_LABELS: Record<LeadRoute, string> = {
+  reply_on_post: "Reply on the post",
+  direct_message: "Direct message",
+  email_or_form: "Email or form the poster gave",
+  free_bid: "Free bid",
+  outside_contact: "Outside contact",
+  bid_only: "Bid only",
+};
+
+export const WORK_KIND_LABELS: Record<string, string> = {
+  website: "Website", frontend: "Frontend", backend: "Backend", fullstack: "Full stack",
+  mobile_app: "Mobile app", crm_erp: "CRM / ERP", automation: "Automation",
+  ai_automation: "AI automation", genai_app: "Generative AI app", ai_video: "AI video",
+  seo: "SEO", other: "Other software",
+};
+
+export type Lead = {
+  id: string;
+  source: string;
+  url: string;
+  place: string;
+  title: string;
+  body: string;
+  posted_at: string;
+  first_seen_at: string;
+  replies: number | null;
+  other_urls: string[];
+  work_kind: string;
+  summary: string | null;
+  budget_text: string | null;
+  budget_usd: number | null;
+  budget_type: "fixed" | "hourly" | "monthly" | null;
+  deadline_text: string | null;
+  location_limit: string | null;
+  flags: string[];
+  route: LeadRoute;
+  route_detail: string | null;
+  score: number;
+  alerted_at: string | null;
+  status: LeadStatus;
+  status_at: string | null;
+  answered_at: string | null;
+};
+
+const LEAD_COLUMNS =
+  "id,source,url,place,title,body,posted_at,first_seen_at,replies,other_urls,work_kind,summary," +
+  "budget_text,budget_usd,budget_type,deadline_text,location_limit,flags,route,route_detail,score," +
+  "alerted_at,status,status_at,answered_at";
+
+function compareLeads(status: LeadStatus) {
+  return (a: Lead, b: Lead) =>
+    status === "new"
+      ? b.score - a.score || b.posted_at.localeCompare(a.posted_at)
+      : (b.status_at ?? "").localeCompare(a.status_at ?? "");
+}
+
+/** One status at a time. New: best score first, then newest. Others: most recently changed first. */
+export async function listLeads(status: LeadStatus, limit = 100): Promise<Lead[]> {
+  await requireSession();
+  if (!LEAD_STATUSES.includes(status)) throw new Error("unknown status");
+  if (FIXTURES) {
+    const { FIXTURE_LEADS } = await fixtures();
+    return FIXTURE_LEADS.filter((l) => l.status === status).sort(compareLeads(status)).slice(0, limit);
+  }
+  return db.select<Lead>("leads", {
+    select: LEAD_COLUMNS,
+    status: `eq.${status}`,
+    order: status === "new" ? "score.desc,posted_at.desc" : "status_at.desc.nullslast,first_seen_at.desc",
+    limit: String(limit),
+  });
+}
+
+export async function leadCounts(): Promise<Record<LeadStatus, number>> {
+  await requireSession();
+  if (FIXTURES) {
+    const { FIXTURE_LEADS } = await fixtures();
+    return Object.fromEntries(LEAD_STATUSES.map((s) => [s, FIXTURE_LEADS.filter((l) => l.status === s).length])) as Record<LeadStatus, number>;
+  }
+  const counts = await Promise.all(LEAD_STATUSES.map((s) => db.count("leads", { status: `eq.${s}` })));
+  return Object.fromEntries(LEAD_STATUSES.map((s, i) => [s, counts[i]])) as Record<LeadStatus, number>;
+}
+
+/** A lead card's button. The database function writes the outcome log in the same step. */
+export async function leadAction(id: string, action: LeadAction): Promise<void> {
+  await requireSession();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("bad lead id");
+  if (!LEAD_ACTIONS.includes(action)) throw new Error("unknown action");
+  if (FIXTURES) {
+    const { FIXTURE_LEADS } = await fixtures();
+    const lead = FIXTURE_LEADS.find((l) => l.id === id);
+    if (!lead) return;
+    const at = new Date().toISOString();
+    if (action === "answered") {
+      const status: LeadStatus = lead.status === "new" ? "replied" : lead.status;
+      Object.assign(lead, { answered_at: lead.answered_at ?? at, status, status_at: status !== lead.status ? at : lead.status_at });
+    }
+    else if (action === "reopen") Object.assign(lead, { status: "new", status_at: at });
+    else Object.assign(lead, { status: action, status_at: at });
+    return;
+  }
+  const result = await db.rpc<{ ok: boolean; reason?: string }>("lead_action", { p_lead_id: id, p_action: action });
+  if (!result?.ok) throw new Error(result?.reason === "not_found" ? "That lead no longer exists." : "Could not change the lead.");
+}
+
 // ---- Settings ----
 
 export type Settings = {
@@ -471,9 +600,14 @@ export type Settings = {
   min_gap_seconds: number;
   sending_paused: boolean;
   apify_monthly_cap_usd: number;
+  apify2_monthly_cap_usd: number;
+  apify3_monthly_cap_usd: number;
   linkedin_apify_fallback: boolean;
   signature: string;
   sender_name: string;
+  lead_alert_min_score: number;
+  lead_alerts_daily_max: number;
+  lead_summary_hour: number;
 };
 
 export type BlockKind = "company" | "domain" | "email";
@@ -489,9 +623,14 @@ const SETTING_DEFAULTS: Settings = {
   min_gap_seconds: 45,
   sending_paused: false,
   apify_monthly_cap_usd: 5,
+  apify2_monthly_cap_usd: 5,
+  apify3_monthly_cap_usd: 5,
   linkedin_apify_fallback: false,
   signature: "",
   sender_name: "",
+  lead_alert_min_score: 70,
+  lead_alerts_daily_max: 5,
+  lead_summary_hour: 21,
 };
 
 /** Turn one stored value into its typed form, or throw with a reason the Settings page can show. */
@@ -508,10 +647,27 @@ function checkSetting<K extends keyof Settings>(key: K, raw: unknown): Settings[
       if (!Number.isInteger(n) || n < MIN_GAP_FLOOR || n > 3600) throw new Error(`The gap must be a whole number of seconds from ${MIN_GAP_FLOOR} to 3600.`);
       return n as Settings[K];
     }
-    case "apify_monthly_cap_usd": {
+    case "apify_monthly_cap_usd":
+    case "apify2_monthly_cap_usd":
+    case "apify3_monthly_cap_usd": {
       const n = num(raw);
       if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error("The Apify cap must be from 0 to 100 dollars.");
       return (Math.round(n * 100) / 100) as Settings[K];
+    }
+    case "lead_alert_min_score": {
+      const n = num(raw);
+      if (!Number.isInteger(n) || n < 0 || n > 100) throw new Error("The alert score must be a whole number from 0 to 100.");
+      return n as Settings[K];
+    }
+    case "lead_alerts_daily_max": {
+      const n = num(raw);
+      if (!Number.isInteger(n) || n < 0 || n > 20) throw new Error("Alerts a day must be a whole number from 0 to 20.");
+      return n as Settings[K];
+    }
+    case "lead_summary_hour": {
+      const n = num(raw);
+      if (!Number.isInteger(n) || n < 0 || n > 23) throw new Error("The summary hour must be a whole number from 0 to 23.");
+      return n as Settings[K];
     }
     case "sending_paused":
     case "linkedin_apify_fallback":

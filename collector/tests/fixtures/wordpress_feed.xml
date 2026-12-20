@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	>
+<!-- Made-up listings in the shape of https://jobs.wordpress.net/feed/ (checked 20 Dec 2026). -->
+<channel>
+	<title>Jobs &#8211; WordPress Jobs</title>
+	<link>https://jobs.wordpress.net</link>
+	<description>WordPress related Job Postings</description>
+<site xmlns="com-wordpress:feed-additions:1">100000001</site>	<item>
+		<title>WooCommerce checkout fix &#038; speed-up</title>
+		<link>https://jobs.wordpress.net/job/woocommerce-checkout-fix-speed-up/</link>
+		<dc:creator><![CDATA[jobposter]]></dc:creator>
+		<pubDate>Sun, 20 Dec 2026 08:15:00 +0000</pubDate>
+		<guid isPermaLink="false">https://jobs.wordpress.net/?post_type=job&#038;p=4101</guid>
+		<description><![CDATA[Our shop checkout fails on mobile...]]></description>
+		<content:encoded><![CDATA[<p>Our <strong>WooCommerce</strong> checkout fails on mobile.</p><p>We need it fixed and the shop made faster.</p>]]></content:encoded>
+<post-id xmlns="com-wordpress:feed-additions:1">4101</post-id>
+	</item>
+	<item>
+		<title>Membership site build</title>
+		<link>https://jobs.wordpress.net/job/membership-site-build/</link>
+		<pubDate>Sat, 19 Dec 2026 14:00:00 +0000</pubDate>
+		<guid isPermaLink="false">https://jobs.wordpress.net/?post_type=job&#038;p=4099</guid>
+		<description><![CDATA[A small club needs a membership site.]]></description>
+	</item>
+	<item>
+		<title>Elsewhere listing</title>
+		<link>https://other.example.com/job/elsewhere/</link>
+		<pubDate>Sat, 19 Dec 2026 10:00:00 +0000</pubDate>
+		<guid isPermaLink="false">https://jobs.wordpress.net/?post_type=job&#038;p=4098</guid>
+	</item>
+	<item>
+		<title></title>
+		<link>https://jobs.wordpress.net/job/no-title/</link>
+		<pubDate>Sat, 19 Dec 2026 09:00:00 +0000</pubDate>
+		<guid isPermaLink="false">https://jobs.wordpress.net/?post_type=job&#038;p=4097</guid>
+	</item>
+	<item>
+		<title>No id at all</title>
+		<link>https://jobs.wordpress.net/job/no-id/</link>
+		<pubDate>Sat, 19 Dec 2026 08:00:00 +0000</pubDate>
+		<guid isPermaLink="false">https://jobs.wordpress.net/job/no-id/</guid>
+	</item>
+</channel>
+</rss>

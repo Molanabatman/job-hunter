@@ -271,3 +271,101 @@ test("only the service role can create review drafts", async () => {
   await db.exec("set role service_role");
   assert.deepEqual((await db.query("select * from create_review_drafts('[]')")).rows, []);
 });
+
+// ---- Project leads (migration 7) ----
+
+async function loadLeads() {
+  for (const f of ["20261216000005_job_feed.sql", "20261217000006_cooldown_evidence.sql", "20261220000007_leads.sql"]) {
+    await db.exec(readFileSync(join(MIGRATIONS, f), "utf8"));
+  }
+  await db.exec(`insert into sources (id, interval_minutes, kind) values ('forum_a', 15, 'leads'), ('forum_b', 15, 'leads');`);
+}
+
+function leadRow(source, sourceId, extra = {}) {
+  return {
+    source, source_id: sourceId, fingerprint: "fp1", url: `https://forum.example.com/${source}/${sourceId}`,
+    place: "Example forum", title: "Need a booking site", body: "Made-up request text.",
+    posted_at: new Date().toISOString(), replies: 2, work_kind: "website", summary: "A booking website",
+    budget_text: "$500", budget_usd: 500, budget_type: "fixed", deadline_text: null, location_limit: null,
+    flags: [], route: "email_or_form", route_detail: "hello@example.com", score: 81, classified_by: "test",
+    ...extra,
+  };
+}
+
+const events = async () =>
+  (await db.query("select source, event, score, route from lead_events order by id")).rows;
+
+test("create_leads saves new leads once and logs each as found", async () => {
+  await loadLeads();
+  await db.exec("set role service_role");
+  const rows = [leadRow("forum_a", "1"), leadRow("forum_a", "2", { fingerprint: "fp2", score: 40, route: "reply_on_post" })];
+  const first = (await db.query("select * from create_leads($1::jsonb)", [JSON.stringify(rows)])).rows;
+  assert.deepEqual(first.map((r) => r.source_id).sort(), ["1", "2"]);
+  const again = (await db.query("select * from create_leads($1::jsonb)", [JSON.stringify(rows)])).rows;
+  assert.deepEqual(again, []);
+  assert.deepEqual(await events(), [
+    { source: "forum_a", event: "found", score: 81, route: "email_or_form" },
+    { source: "forum_a", event: "found", score: 40, route: "reply_on_post" },
+  ]);
+  const lead = (await db.query("select status, flags, other_urls, alerted_at from leads where source_id = '1'")).rows[0];
+  assert.deepEqual(lead, { status: "new", flags: [], other_urls: [], alerted_at: null });
+});
+
+test("a cross-post adds its link to the earliest lead, once", async () => {
+  await loadLeads();
+  await db.exec("set role service_role");
+  await db.query("select * from create_leads($1::jsonb)", [JSON.stringify([leadRow("forum_a", "1")])]);
+  const copy = [{ fingerprint: "fp1", url: "https://forum.example.com/forum_b/9" }];
+  assert.equal((await db.query("select add_lead_copies($1::jsonb) as n", [JSON.stringify(copy)])).rows[0].n, 1);
+  assert.equal((await db.query("select add_lead_copies($1::jsonb) as n", [JSON.stringify(copy)])).rows[0].n, 0);
+  const own = [{ fingerprint: "fp1", url: "https://forum.example.com/forum_a/1" }];
+  assert.equal((await db.query("select add_lead_copies($1::jsonb) as n", [JSON.stringify(own)])).rows[0].n, 0);
+  const urls = (await db.query("select other_urls from leads")).rows[0].other_urls;
+  assert.deepEqual(urls, ["https://forum.example.com/forum_b/9"]);
+});
+
+test("an alert is recorded once per lead", async () => {
+  await loadLeads();
+  await db.exec("set role service_role");
+  const [{ id }] = (await db.query("select * from create_leads($1::jsonb)", [JSON.stringify([leadRow("forum_a", "1")])])).rows;
+  assert.equal((await db.query("select mark_lead_alerted($1) as r", [id])).rows[0].r, true);
+  assert.equal((await db.query("select mark_lead_alerted($1) as r", [id])).rows[0].r, false);
+  assert.deepEqual((await events()).map((e) => e.event), ["found", "alerted"]);
+});
+
+test("the owner's lead buttons change the status and log each change", async () => {
+  await loadLeads();
+  await db.exec("set role service_role");
+  const [{ id }] = (await db.query("select * from create_leads($1::jsonb)", [JSON.stringify([leadRow("forum_a", "1")])])).rows;
+  const act = async (action) => (await db.query("select lead_action($1, $2) as r", [id, action])).rows[0].r;
+  assert.deepEqual(await act("answered"), { ok: true, status: "replied", changed: true });
+  assert.deepEqual(await act("replied"), { ok: true, status: "replied", changed: false });
+  assert.deepEqual(await act("won"), { ok: true, status: "won", changed: true });
+  assert.deepEqual(await act("reopen"), { ok: true, status: "new", changed: true });
+  assert.deepEqual(await act("delete"), { ok: false, reason: "unknown_action" });
+  assert.deepEqual((await db.query("select lead_action(gen_random_uuid(), 'won') as r")).rows[0].r, { ok: false, reason: "not_found" });
+  const lead = (await db.query("select status, answered_at is not null as answered from leads")).rows[0];
+  assert.deepEqual(lead, { status: "new", answered: true });
+  assert.deepEqual((await events()).map((e) => e.event), ["found", "answered", "won", "reopened"]);
+});
+
+test("the public API roles cannot touch leads", async () => {
+  await loadLeads();
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select * from leads"), { code: "42501" });
+    await assert.rejects(db.query("select * from lead_events"), { code: "42501" });
+    await assert.rejects(db.query("select * from create_leads('[]')"), { code: "42501" });
+    await assert.rejects(db.query("select add_lead_copies('[]')"), { code: "42501" });
+    await assert.rejects(db.query("select mark_lead_alerted(gen_random_uuid())"), { code: "42501" });
+    await assert.rejects(db.query("select lead_action(gen_random_uuid(), 'won')"), { code: "42501" });
+    await db.exec("reset role");
+  }
+  const settings = (await db.query(
+    "select key, value from settings where key like 'lead_%' order by key")).rows;
+  assert.deepEqual(settings, [
+    { key: "lead_alert_min_score", value: 70 },
+    { key: "lead_alerts_daily_max", value: 5 },
+    { key: "lead_summary_hour", value: 21 },
+  ]);
+});

@@ -48,4 +48,8 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          APIFY_TOKEN2: ${{ secrets.APIFY_TOKEN2 }}   # Reddit leads (SCOPE.md section 3)
+          APIFY_TOKEN3: ${{ secrets.APIFY_TOKEN3 }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}       # phone alerts; the topic name is a secret
+          DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }} # the link in phone alerts
         run: python -m collector.main --trigger "$TRIGGER" 2>&1 | python -m collector.log_guard
