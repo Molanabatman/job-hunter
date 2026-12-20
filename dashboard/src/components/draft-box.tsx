@@ -68,6 +68,11 @@ export function DraftBox({ draft, title }: { draft: LeadDraft; title: string }) 
           </li>
         ))}
       </ul>
+      {draft.no_link ? (
+        <p className="text-xs text-muted">
+          No project link: this site bans links and contact details before you are hired. Share the link after.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={copy} className={`${BUTTON} bg-accent text-accent-ink hover:opacity-90`}>
           Copy message<span className="sr-only">: {title}</span>

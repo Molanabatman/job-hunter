@@ -1,0 +1,29 @@
+# Freelancer.com as a source of project leads (SCOPE.md section 4; collector/sources/freelancer.py).
+# Public: nothing personal here.
+#
+# Freelancer.com's official API answers without login (checked 20 Dec 2026: 200 requests a minute,
+# 1,000 an hour). One call for the 100 newest active projects covers about 3 hours of new posts
+# in every category, so one call every 5 minutes sees everything. The free plan has 6 bids a
+# month, so only the few projects that pass this hard filter go on to the AI lead check.
+
+limit: 100                  # projects per call (the API's maximum)
+max_age_minutes: 30         # fresh projects have 2 to 29 bids; the 24-hour median is 51
+max_bids: 20                # "few bids"
+min_budget_usd: 250         # fixed price: the top of the budget, in US dollars at the API's rate
+min_hourly_usd: 20          # hourly: the top of the rate, in US dollars
+currencies: [USD, EUR, GBP, AUD, CAD, NZD, SGD, CHF]     # hard currencies only
+languages: [en]
+
+# A project must list at least two skills in these categories (the API's own names), or one
+# when that is at least half its skills. The API files some design and marketing skills under
+# software; those do not count (checked on 100 live projects, 20 Dec 2026).
+categories:
+  - Websites, IT & Software
+  - Mobile Phones & Computing
+  - Artificial Intelligence
+ignore_skills: [Adobe Illustrator, Adobe Photoshop, Adobe Creative Cloud, Adobe Premiere Pro, Digital Marketing,
+                Twitter, YouTube, Snapchat, Facebook Marketing, Social Media Management, Link Building,
+                Cinematography, Google Analytics, Google Tag Management, A/B Testing, Freelancer API]
+
+# Projects a new free account cannot bid on, or that are not open projects.
+skip_upgrades: [nonpublic, pf_only, qualified]

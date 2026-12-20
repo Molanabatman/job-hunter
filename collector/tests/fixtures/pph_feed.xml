@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example jobs feed</title>
+    <link>https://www.peopleperhour.com/</link>
+    <description>Made-up test feed</description>
+    <item>
+      <title>
+        Build a small Flask API &amp; admin page
+      </title>
+      <description>
+        We need a small Flask API with a simple admin page.
+Python and SQLite. Tests are a plus.
+      </description>
+      <link>
+        https://www.peopleperhour.com/freelance-jobs/technology-programming/flask-api-admin-page-9000001
+      </link>
+      <pubDate>
+        Sun, 20 Dec 2026 13:01:38 +0000
+      </pubDate>
+      <guid>
+        9000001
+      </guid>
+    </item>
+    <item>
+      <title>Fix a React form that loses state</title>
+      <description>The signup form resets when the user goes back. Need a quick fix.</description>
+      <link>https://www.peopleperhour.com/freelance-jobs/technology-programming/react-form-state-fix-9000002</link>
+      <pubDate>Sun, 20 Dec 2026 12:10:00 +0000</pubDate>
+      <guid>9000002</guid>
+    </item>
+    <item>
+      <title>Elsewhere job</title>
+      <description>This link points to another site and must be skipped.</description>
+      <link>https://www.example.com/freelance-jobs/elsewhere-9000003</link>
+      <pubDate>Sun, 20 Dec 2026 11:00:00 +0000</pubDate>
+      <guid>9000003</guid>
+    </item>
+    <item>
+      <title>Odd guid job</title>
+      <description>The id is only in the link here.</description>
+      <link>https://www.peopleperhour.com/freelance-jobs/technology-programming/odd-guid-job-9000004</link>
+      <pubDate>Sun, 20 Dec 2026 10:00:00 +0000</pubDate>
+      <guid>pph-job-abc</guid>
+    </item>
+  </channel>
+</rss>

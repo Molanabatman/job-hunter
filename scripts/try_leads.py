@@ -7,8 +7,9 @@ For the owner's checks (SCOPE.md section 6, M14 and M15). It prints post titles,
 reply routes, business briefs and draft messages to your own terminal, so never run it in a
 workflow (run logs are public). Drafts use private/projects.yaml (approved or not: nothing is
 saved or sent here); --drafts sets how many of the best leads get one (default 4).
-The Reddit sources cost Apify credit: about $0.0006 a run. --apify-account picks which of the
-three Apify accounts pays for this test (SCOPE.md section 3: tests go on account 3).
+The Reddit sources cost Apify credit (about $0.0006 a run), as do facebook_groups (about $0.03)
+and linkedin_posts (at most $0.03). --apify-account picks which of the three Apify accounts pays
+for this test (SCOPE.md section 3: tests go on account 3).
 No phone alert is sent and nothing is written to the database.
 """
 
@@ -53,16 +54,17 @@ def main(argv: list[str] | None = None) -> int:
         print("not a lead source:", ", ".join(sorted(unknown)))
         return 2
     if args.apify_account:
+        import collector.sources.facebook_groups as facebook_groups
+        import collector.sources.linkedin_posts as linkedin_posts
         import collector.sources.reddit_leads as reddit_leads
 
-        original = reddit_leads.load_config
+        for module in (reddit_leads, facebook_groups, linkedin_posts):
+            def on_account(path=None, _original=module.load_config):
+                config = _original(path)
+                config["account"] = args.apify_account
+                return config
 
-        def on_account(path=None):
-            config = original(path)
-            config["account"] = args.apify_account
-            return config
-
-        reddit_leads.load_config = on_account
+            module.load_config = on_account
 
     store = MemoryStore(settings={"lead_draft_min_score": args.draft_min_score})
     pipeline = build_pipeline(store, sources, use_model=not args.no_model, alerts=False)

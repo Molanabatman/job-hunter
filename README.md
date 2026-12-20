@@ -50,6 +50,7 @@ Run these from the repo root, unless a line says otherwise.
 | Check your projects file (`private/projects.yaml`, format in `config/projects.example.yaml`) | `.venv/Scripts/python scripts/load_projects.py --check` |
 | Load your projects file into the database (only once it says `approved: true`) | `.venv/Scripts/python scripts/load_projects.py` |
 | Write the gig kit (Fiverr gigs, Upwork profile, LinkedIn Service Page) into `private/gig_kit.md` | `.venv/Scripts/python scripts/gig_kit.py` |
+| The LinkedIn phrase test: show the plan and cost (add `--go` to run it, about $0.19 on the third Apify account) | `.venv/Scripts/python scripts/linkedin_phrases.py` |
 | Full run, saving nothing | `.venv/Scripts/python -m collector.main --dry-run` |
 | Success rate per source | `.venv/Scripts/python scripts/source_report.py --days 3` |
 | Preview draft recovery for jobs from the last 48 hours | `.venv/Scripts/python scripts/backfill_drafts.py --dry-run` |
@@ -59,7 +60,7 @@ Run these from the repo root, unless a line says otherwise.
 | Load templates and blocklist | `.venv/Scripts/python scripts/seed_private.py` (templates only once approved) |
 | Upload the CVs | `.venv/Scripts/python scripts/upload_cvs.py` |
 
-`try_source`, `try_leads` and `--only` also run the paid sources (`x`, `reddit`, `linkedin_apify`, `reddit_hiring`, `reddit_hiring_slow`, `reddit_phrases`), which costs money. Ask the owner first. `try_leads --apify-account 3` puts a test on the third Apify account.
+`try_source`, `try_leads` and `--only` also run the paid sources (`x`, `reddit`, `linkedin_apify`, `reddit_hiring`, `reddit_hiring_slow`, `reddit_phrases`, `facebook_groups`, `linkedin_posts`), which costs money. Ask the owner first. `try_leads --apify-account 3` puts a test on the third Apify account.
 
 Once draft recovery is released, `backfill_drafts.py --apply` queues the eligible drafts for review.
 

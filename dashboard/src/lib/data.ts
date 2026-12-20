@@ -528,6 +528,8 @@ export type LeadDraft = {
   first_line_source: string;
   parts: DraftPart[];
   project_id: string | null;
+  /** True on marketplaces whose rules ban links before a contract: the draft leaves the project link out. */
+  no_link?: boolean;
   words: number;
   model: string;
   made_at: string;

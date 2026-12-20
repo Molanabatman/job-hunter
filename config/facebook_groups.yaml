@@ -1,0 +1,34 @@
+# Facebook groups as a source of project leads (SCOPE.md sections 3 and 4; collector/sources/facebook_groups.py).
+# Public: only public group names and links here, nothing personal.
+#
+# Read only, through an Apify actor that runs on Apify's servers. It uses no Facebook account and
+# needs no login (public groups only). Nothing is posted. Author names and comments are never read.
+#
+# Expected cost (Apify Free-plan prices, read 20 Dec 2026): $0.00069 a post returned, $0.0005 a group
+# read, $0.0005 a post "checked" (read and skipped, up to 3 a group a run with only_new_posts).
+# About 30 new posts a run across the three groups: about $0.02 in posts + $0.0015 group reads
+# + up to $0.0045 checked posts = about $0.03 a run. 4 runs a day = about $3 a month, inside the
+# $3 hard cap (the cap stops the source for the month if Facebook is busier).
+
+account: 3                  # the third Apify account pays for Facebook (SCOPE.md section 3)
+watcher: facebook_groups    # spend is recorded as apify3:facebook_groups
+monthly_cap_usd: 3.0        # hard cap: the source stops for the month when it is reached
+
+actor: monkey.d.scraping/facebook-groups-scraper
+max_charge_usd: 0.06        # the most one run may cost; Apify stops the run there
+memory_mb: 512
+run_timeout_seconds: 150
+
+max_posts_per_group: 30     # newest posts read in each group per run
+only_new_posts: true        # skip posts an earlier run already returned (keep on in every run)
+newer_than: "1 day"         # and nothing older than this
+
+route_default: reply_on_post   # answer in the comments of the post
+
+groups:
+  - url: https://www.facebook.com/groups/freelancersfrompak/
+    place: "Facebook: Pakistan Freelancers"
+  - url: https://www.facebook.com/groups/926737556348507/
+    place: "Facebook: n8n Automation & AI Experts Network"
+  - url: https://www.facebook.com/groups/1518732269130112/
+    place: "Facebook: I need Website Designer/Developer"

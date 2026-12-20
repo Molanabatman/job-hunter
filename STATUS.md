@@ -4,7 +4,7 @@ Last updated 20 Dec 2026.
 
 ## Start here (handover)
 
-M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13, M14 and M15 are committed on the local branch `phase2`; the owner asked on 20 Dec to build on to M17 and take every check and approval at the end. Nothing is released until M14 to M17 (project hunting) are built: M13 to M17 go live together (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
+M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13 to M16 are committed on the local branch `phase2`; the owner asked on 20 Dec to build on to M17 and take every check and approval at the end. Nothing is released until M14 to M17 (project hunting) are built: M13 to M17 go live together (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
 
 | Part | State now |
 |---|---|
@@ -54,6 +54,11 @@ The owner asked on 20 Dec to keep building and to collect every check, approval 
 - **M15 PageSpeed key (free):** Google Cloud console, a project, "APIs & Services", enable "PageSpeed Insights API", "Credentials", "Create credentials", "API key", restrict it to that API. Put it in `.env` as `PAGESPEED_API_KEY`. Without it briefs have no speed scores (Google gives keyless calls no quota).
 - **M15 Fiverr:** open a seller account and post up to four gigs from `private/gig_kit.md`, by hand.
 - **M15 check:** `scripts/try_leads.py wordpress_jobs --drafts 10` prints 10 drafts for real posts; read them (specific, true, human). Read `private/gig_kit.md`: every claim true.
+- **M16 Facebook groups cost:** the reader of three public groups on the third Apify account: about $0.03 a run, 4 runs a day, about $3 a month, hard cap $3 a month. Approve it, then switch the source on (Health). Its first run is the live test.
+- **M16 LinkedIn phrase test cost:** `scripts/linkedin_phrases.py --go` searches 8 candidate phrases once each (12 newest posts of the last day) on the third account: at most about $0.19, each run capped at $0.03, the whole test at $0.25. Run `scripts/linkedin_phrases.py` first to see the plan; it spends nothing.
+- **M16 LinkedIn phrases:** after the test, put the phrases worth keeping under `phrases:` in `config/linkedin_posts.yaml`. The watcher then runs every 15 minutes on the live account: at most $0.03 a run, $0.15 a day (about 75 posts) and $4.50 a month. Approve that, then switch it on.
+- **M16 accounts (free):** open a Freelancer.com account and a PeoplePerHour account, to bid on the leads by hand. The collector needs neither.
+- **M16 check:** `scripts/try_leads.py freelancer,peopleperhour` lists real requests (Freelancer.com keeps only projects under 30 minutes old, so run it twice an hour apart if the first run finds none); the Facebook groups' first run and the LinkedIn phrase test list real requests; costs stay inside the free credit.
 - **Housekeeping:** copy the changed `.env` and the new `private/projects.yaml` to the private repo. At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY`; migration 8 and `scripts/load_projects.py`.
 
 ### Decisions waiting for the owner
@@ -103,7 +108,7 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 | M13 Finish pending work | Done; committed on local `phase2`; released with M14 to M17. | |
 | M14 Project hunting core | Built on `phase2`, except the forum readers (problem note). Live Reddit test waits for the cost approval. | Pending (asked at the end) |
 | M15 First-message drafts and the gig kit | Built on `phase2`. Real drafts and the gig kit wait for the owner's projects file. | Pending (asked at the end) |
-| M16 More lead sources | Not started. | |
+| M16 More lead sources | Built on `phase2`. Freelancer.com and PeoplePerHour read live; Facebook groups and LinkedIn posts wait for the cost approvals. | Pending (asked at the end) |
 | M17 The Upwork lane | Not started. | |
 | M18 to M21 | Not started. See `SCOPE.md`. | |
 
@@ -158,7 +163,7 @@ These choices explain how the current code differs from the original spec. The o
 
 - **Scope:** section 3 lists the live collector's account at $10 a month (LinkedIn post watcher about $5, Upwork watcher $3 to $4) and asks for confirmation before the Upwork watcher is built.
 - **What we found (20 Dec, account API):** free plan, $5 of monthly usage credit, a $10 usage limit, no payment method; cycle 12 Dec to 11 Jan. Only $5 is free.
-- **Plan:** `SCOPE.md` section 3 already covers this: the Upwork watcher runs less often and shares the third account. The code keeps account 1's cap at $5, so nothing is billed. Exact caps are set when M16 and M17 are built. Second and third accounts this cycle (14 Dec to 13 Jan): $2.77 and $1.57 used of $5 each.
+- **Plan:** `SCOPE.md` section 3 already covers this: the Upwork watcher runs less often and shares the third account. The code keeps account 1's cap at $5, so nothing is billed. M16 caps: LinkedIn posts $4.50 a month on the live account; Facebook groups $3 on the third account. M17's Upwork cap is set when it is built. Second and third accounts this cycle (14 Dec to 13 Jan): $2.77 and $1.57 used of $5 each.
 
 ### Rozee.pk blocks automated requests
 
@@ -274,6 +279,16 @@ These choices explain how the current code differs from the original spec. The o
 - **The draft** (`collector/pipeline/lead_drafts.py`): two first lines, one project with its link (added by code, not the model), a plan of 2 or 3 steps or one question, and a price only where the place expects one. Code checks: whole numbers only from the post, brief or project; tools (React, n8n, Shopify...) only where the post, brief or chosen project names them; prices and days inside the project's ranges; no greeting, stock opener ("You need", "I can help"...), claims of years, ratings or guarantees, links or addresses; 35 to 110 words. A refused draft does not park the provider.
 - **The gig kit** (`scripts/gig_kit.py`): up to four gigs for the kinds most common in the leads (from the database when it can be read; before the release, the kinds the projects file covers most), each with title, tags, description, three packages inside the projects' ranges and 3 to 5 questions; the Upwork Catalog title; the Upwork profile and LinkedIn Service Page. Same claim checks, plus no links or domains (Fiverr forbids them in gig text). Written only inside `private/`.
 - **Dashboard.** The lead card shows the post's reply instruction, the brief (each line links its page) and the draft with a first-line choice, source tags and "Copy message". Settings has the draft score.
+
+### More lead sources (M16)
+
+- **Freelancer.com** (`collector/sources/freelancer.py`, `config/freelancer.yaml`). The official public projects API, no key: one request every 5 minutes for the newest 100 active projects (the API allows 1,000 an hour; 100 projects cover about 3 hours). The hard filter runs before the AI check: open and public, under 30 minutes old, English, software skills (two skills that are not design or marketing, or one where the project lists two at most), a major currency, at least $250 fixed or $20 an hour, at most 20 bids. The API returns no client identity; none is read. Its terms ask that saved data is refreshed or removed within 24 hours and stored encrypted: Supabase encrypts at rest, and pruning old leads comes in M20.
+- **PeoplePerHour** (`collector/sources/pph_leads.py`). The public jobs RSS feed (50 newest) every 15 minutes; each new job's page is read once for its budget and proposal count (`robots.txt` allows both).
+- **No links on marketplaces.** Freelancer.com's terms and PeoplePerHour's house rules ban links and contact details before a contract, so drafts for their leads leave the project link out (`NO_LINK_SOURCES` in `lead_drafts.py`) and the card says why. Both expect a price in the first message (`quote_expected`), and their route is "Free bid".
+- **Facebook groups** (`collector/sources/facebook_groups.py`). Apify reader `monkey.d.scraping/facebook-groups-scraper` on the third account, three public groups, 4 times a day, newest 30 posts per group within a day, only posts it has not returned before. Author names, ids, comments, images and sale listings are never read. $3 a month hard cap. Off until the owner approves the cost.
+- **LinkedIn posts** (`collector/sources/linkedin_posts.py`). Apify's `harvestapi/linkedin-post-search` on the live account, logged out. The chosen phrases go into as few searches as LinkedIn allows (6 phrases joined with OR, 500 characters), newest first, posts since the last good run minus 10 minutes (search shows posts late), at most a day back, 10 posts a run. No reactions, comments or profile reads. The lead link is built from the post id (`linkedin.com/feed/update/urn:li:activity:<id>/`), so the poster's profile handle is not kept. Caps: $0.03 a run, $0.15 a day, $4.50 a month; the actor refuses a run cap under $0.01. With no phrases set it does nothing. Off until the phrase test and the owner's approval.
+- **The phrase test** (`scripts/linkedin_phrases.py`). Each candidate phrase alone, 12 newest posts of the last day, on the third account, through the AI lead check; prints posts, leads and leads at 60+ per phrase, best first. Without `--go` it only shows the plan and the cost.
+- **Dashboard.** Source names for the four new sources on cards and Health.
 
 ### Dashboard
 

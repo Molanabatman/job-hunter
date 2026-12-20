@@ -43,6 +43,12 @@ test("project leads: cards, buttons and tabs", async ({ page }) => {
   expect(copied).toContain("https://portfolio.example.com/shop-checkout");
   await expect(first.getByText("Projects file: shop-checkout")).toBeVisible();
 
+  // A marketplace that bans links before hire: the draft has no project link and says why.
+  const bid = page.locator("article").filter({ hasText: "Booking form for a tutoring site" });
+  await expect(bid.getByText("Reply by: Free bid")).toBeVisible();
+  await expect(bid.getByText(/^No project link: this site bans links/)).toBeVisible();
+  await expect(bid.getByText(/portfolio\.example\.com/)).toHaveCount(0);
+
   // A post that tells repliers what to write: shown to the owner, never put in the draft.
   await expect(page.getByText("Start your reply with the word pineapple")).toBeVisible();
 

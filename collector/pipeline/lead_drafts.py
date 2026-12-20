@@ -7,7 +7,8 @@ Settings value lead_draft_min_score) get, within a time budget:
 2. a draft of 40 to 100 plain words:
    - two different first lines that name the poster's problem in their own words and add one
      useful point or question (the owner picks one and rewrites it);
-   - one matching real project from the owner's projects file, with its link;
+   - one matching real project from the owner's projects file, with its link (no link on the
+     marketplaces in NO_LINK_SOURCES, whose rules ban links before a contract);
    - a plan of two or three steps, or one easy question;
    - a price and time, only where the place expects them, from that project's ranges.
 
@@ -48,6 +49,9 @@ MAX_TRIES = 3
 LOOK_BACK_HOURS = 24
 POST_CHARS = 2500
 MIN_WORDS, MAX_WORDS = 35, 110     # the target is 40 to 100; a little slack for the first-line choice
+# Marketplaces whose rules ban links and contact details before a contract (Freelancer.com's
+# terms, PeoplePerHour's house rules): drafts for their leads carry no project link.
+NO_LINK_SOURCES = frozenset({"freelancer", "peopleperhour"})
 
 ROUTE_WORDS = {
     "reply_on_post": "a public reply on the post", "direct_message": "a private message on the site",
@@ -162,6 +166,7 @@ def check_draft(answer: dict[str, Any], given: DraftInput, model: str, now: date
 
     parts: list[dict[str, str]] = []
     project: OwnerProject | None = None
+    no_link = given.lead.get("source") in NO_LINK_SOURCES
     pid = answer.get("project_id")
     if pid not in (None, "", "null"):
         project = next((p for p in given.projects if p.id == str(pid)), None)
@@ -172,7 +177,8 @@ def check_draft(answer: dict[str, Any], given: DraftInput, model: str, now: date
             raise DraftRejected("project_number")
         if not named_tools(line) <= named_tools(project.facts_text()):
             raise DraftRejected("project_tool")
-        parts.append({"text": f"{line.rstrip()} {project.link}", "source": f"project:{project.id}"})
+        text = line.rstrip() if no_link else f"{line.rstrip()} {project.link}"
+        parts.append({"text": text, "source": f"project:{project.id}"})
 
     allowed_tools = post_tools | (named_tools(project.facts_text()) if project else set())
     plan, question = answer.get("plan"), answer.get("question")
@@ -214,6 +220,7 @@ def check_draft(answer: dict[str, Any], given: DraftInput, model: str, now: date
         "first_line_source": "post",
         "parts": parts,
         "project_id": project.id if project else None,
+        "no_link": no_link,
         "words": words,
         "model": model,
         "made_at": now.isoformat(),

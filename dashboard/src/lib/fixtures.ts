@@ -225,6 +225,25 @@ export const FIXTURE_LEADS: Lead[] = [
     work_kind: "fullstack", summary: "A small web dashboard over an existing database." }),
   lead(9, { status: "skipped", status_at: ago(400), score: 45, title: "Logo and website", work_kind: "website",
     summary: "A logo and a one-page site.", flags: ["copy_paste"] }),
+  lead(10, { score: 66, title: "Booking form for a tutoring site", work_kind: "website", source: "freelancer",
+    place: "Freelancer.com", route: "free_bid", summary: "Add a lesson booking form with card payments to a tutoring site.",
+    budget_text: "$250 - $750 USD, fixed price", budget_usd: 750, budget_type: "fixed", replies: 6,
+    draft: {
+      first_lines: [
+        "Lesson booking with payment up front cuts no-shows, so the form should take the card before it confirms a slot.",
+        "Should students pick a tutor first, or just a time slot?",
+      ],
+      first_line_source: "post",
+      parts: [
+        { text: "I built a booking website for a small studio with a class timetable and card payments.", source: "project:studio-booking" },
+        { text: "Which payment provider does the site use today?", source: "post" },
+      ],
+      project_id: "studio-booking",
+      no_link: true,
+      words: 45,
+      model: "gemini:free",
+      made_at: ago(30),
+    } }),
 ];
 
 export const FIXTURE_DRAFTS: Draft[] = [14, 15, 16].map((n, i) => ({

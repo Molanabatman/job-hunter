@@ -53,6 +53,10 @@ export const SOURCE_LABELS: Record<string, string> = {
   reddit_hiring: "Reddit hiring",
   reddit_hiring_slow: "Reddit hiring (quiet)",
   reddit_phrases: "Reddit search",
+  freelancer: "Freelancer.com",
+  peopleperhour: "PeoplePerHour",
+  linkedin_posts: "LinkedIn posts",
+  facebook_groups: "Facebook groups",
 };
 
 export function sourceLabel(id: string): string {

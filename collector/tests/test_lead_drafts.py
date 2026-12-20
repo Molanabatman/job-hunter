@@ -84,6 +84,15 @@ def test_a_good_draft_is_saved_with_source_tags():
     assert 35 <= draft["words"] <= 110 and draft["made_at"] == NOW.isoformat()
 
 
+@pytest.mark.parametrize("source", ["freelancer", "peopleperhour"])
+def test_marketplace_drafts_carry_no_link(source):
+    draft = check(source=source)
+    assert draft["no_link"] is True
+    assert "portfolio.example.com" not in draft_message(draft)
+    assert draft["parts"][0]["text"].endswith("Stripe card payments.")
+    assert check()["no_link"] is False
+
+
 def test_the_message_uses_the_first_line_the_owner_picks():
     draft = check()
     second = draft_message(draft, 1)

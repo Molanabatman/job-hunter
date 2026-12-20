@@ -1,0 +1,48 @@
+# LinkedIn posts as a source of project leads (SCOPE.md sections 3 and 4; collector/sources/linkedin_posts.py).
+# Public: nothing personal here.
+#
+# Read only, through Apify's LinkedIn post search (no cookies, no LinkedIn account; it runs on
+# Apify's servers). Nothing is posted, liked or commented.
+#
+# Price (Apify API, 20 Dec 2026): $0.002 a post returned, $0.00005 a run start, and $0.001 for
+# a search that finds nothing (a run limited to posts since the last check that found nothing
+# was charged only the start in the research test). All phrases go in one search per run, joined
+# with OR (LinkedIn allows 5 OR in one search, so up to 6 phrases a search).
+#
+# Expected: one run every 15 minutes, at most 10 posts a run and $0.15 a day (75 posts), inside
+# a hard cap of $4.50 a month on the live account's $5 of free credit.
+
+account: 1                 # the live collector's account pays (SCOPE.md section 3)
+watcher: linkedin_posts    # spend is recorded as apify:linkedin_posts
+monthly_cap_usd: 4.5       # hard cap: the source stops for the month when it is reached
+daily_cap_usd: 0.15        # about 75 posts a day; the source waits for the next day after that
+
+actor: harvestapi/linkedin-post-search
+max_charge_usd: 0.03       # the most one run may cost
+memory_mb: 1024            # the actor charges one start per GB
+run_timeout_seconds: 90
+max_posts: 10              # per search, per run
+lag_minutes: 10            # LinkedIn shows posts in search 15 to 25 minutes late: read further back
+
+# The phrases in use. Empty until the owner picks them after the phrase test (M16): the source
+# does nothing while this list is empty.
+phrases: []
+
+# The phrase test (scripts/linkedin_phrases.py): each candidate is searched once on its own,
+# newest 12 posts of the last 24 hours, on the third account. About 8 x 12 x $0.002 = $0.19.
+test:
+  account: 3
+  max_posts: 12
+  posted_limit: 24h
+  candidates:
+    - looking for a web developer
+    - looking for a freelance developer
+    - need someone to build
+    - looking for someone to build
+    - can anyone recommend a developer
+    - looking for an agency to build
+    - need a web developer
+    - looking for an app developer
+
+place: LinkedIn
+route_default: reply_on_post   # a public comment is free; a private message needs a connection
