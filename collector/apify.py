@@ -56,6 +56,7 @@ MIN_RUN_BUDGET_USD = 0.005     # do not start a run with less than this left
 MAX_CONCURRENT_RUNS = 4
 MAX_WAIT_SECONDS = 60          # Apify's ceiling for waitForFinish
 START_GAP_SECONDS = 1.2        # between run starts on one account (some actors allow about 1 a second)
+SETTLE_SECONDS = 3.0           # a finished run's cost settles about 2 s after it ends (measured 20 Dec)
 
 ACCOUNTS: dict[int, tuple[str, str, str]] = {   # account -> (token env, usage key prefix, cap setting)
     1: ("APIFY_TOKEN", "apify:", "apify_monthly_cap_usd"),
@@ -89,6 +90,41 @@ class RunResult:
     items: list[dict[str, Any]]
     cost_usd: float
     status: str
+
+
+def event_prices(run: dict[str, Any]) -> tuple[dict[str, float], str | None]:
+    """A pay-per-event actor's prices from its run ({event: dollars}, the primary event). A tiered
+    price counts at its highest tier (the Free plan's), so the cost is never read too low."""
+    events = (((run.get("pricingInfo") or {}).get("pricingPerEvent") or {}).get("actorChargeEvents")) or {}
+    prices: dict[str, float] = {}
+    primary = None
+    for name, event in events.items() if isinstance(events, dict) else ():
+        if not isinstance(event, dict):
+            continue
+        found = [event.get("eventPriceUsd")]
+        tiers = event.get("eventTieredPricingUsd")
+        if isinstance(tiers, dict):
+            found += [t.get("tieredEventPriceUsd") for t in tiers.values() if isinstance(t, dict)]
+        known = [float(p) for p in found if isinstance(p, (int, float)) and math.isfinite(p) and p >= 0]
+        if known:
+            prices[str(name)] = max(known)
+            if event.get("isPrimaryEvent") is True:
+                primary = str(name)
+    return prices, primary
+
+
+def event_cost(run: dict[str, Any], n_items: int) -> float | None:
+    """The cost the run's charged events add up to, and at least one primary event per item
+    returned plus the start (Apify fills in a run's charges a few seconds after it ends)."""
+    prices, primary = event_prices(run)
+    if not prices:
+        return None
+    counts = run.get("chargedEventCounts") or {}
+    total = sum(prices.get(str(k), 0.0) * float(v) for k, v in counts.items()
+                if isinstance(v, (int, float)) and not isinstance(v, bool)) if isinstance(counts, dict) else 0.0
+    if primary is not None:
+        total = max(total, n_items * prices[primary] + prices.get("apify-actor-start", 0.0))
+    return total
 
 
 def month_days(today: date) -> list[date]:
@@ -249,7 +285,7 @@ class Apify:
                                     params={"clean": "true", "format": "json", "limit": max_items})
                 items = [i for i in got if isinstance(i, dict)] if isinstance(got, list) else []
         finally:
-            cost = self._final_cost(run_id, run, charge)
+            cost = self._final_cost(run_id, run, charge, len(items))
             self._record(cost)
         status = str(run["status"])
         log.info("apify: source=%s account=%d status=%s items=%d cost_usd=%.4f",
@@ -258,13 +294,18 @@ class Apify:
             raise RunFailed(status)
         return RunResult(items, cost, status)
 
-    def _final_cost(self, run_id: str, run: dict[str, Any], charge: float) -> float:
-        """The run's cost: the larger of the two readings; the charge cap if none can be read
-        or the run did not finish (so the budget never counts too little)."""
-        readings = [run.get("usageTotalUsd")]
+    def _final_cost(self, run_id: str, run: dict[str, Any], charge: float, n_items: int = 0) -> float:
+        """The run's cost: the largest of its readings (usage, and its charged events at their
+        prices, at least one primary event per item returned); the charge cap if none can be read
+        or the run did not finish. Apify fills in a run's charges a few seconds after it ends,
+        so a single early reading would count too little."""
+        readings = [run.get("usageTotalUsd"), event_cost(run, n_items)]
         if run.get("status") in TERMINAL:
+            if self.ctx.remaining() > SETTLE_SECONDS + 20:
+                time.sleep(SETTLE_SECONDS)
             try:
-                readings.append(self._request("GET", f"/actor-runs/{run_id}", timeout=15)["data"].get("usageTotalUsd"))
+                again = self._request("GET", f"/actor-runs/{run_id}", timeout=15)["data"]
+                readings += [again.get("usageTotalUsd"), event_cost(again, n_items)]
             except Exception as exc:
                 log.warning("apify: run cost not readable: %s", describe_error(exc))
         known = [float(r) for r in readings if isinstance(r, (int, float)) and math.isfinite(r)]

@@ -10,8 +10,10 @@
 #
 # Account: the live account has $5 of free credit, not $10 (STATUS.md problem note), so this
 # watcher shares the third account, runs less often and has a $2 monthly cap:
-# every 30 minutes = 48 starts a day = about $0.58 a month, plus about 50 posts a day = about
-# $1.40 a month. scripts/upwork_estimate.py measures each search's daily volume first.
+# every 30 minutes = 48 starts a day = about $0.58 a month, plus the posts at $0.0009 each.
+# scripts/upwork_estimate.py measures a search's daily volume. Measured 20 Dec (28 days):
+# without job_score about 198 posts a day ($5.90 a month); with job_score >= 65 about 46 a day
+# (quietest day 23, busiest 80), about $1.25 of posts + $0.58 of starts = $1.83 a month.
 
 account: 3
 watcher: upwork            # spend is recorded as apify3:upwork
@@ -25,14 +27,18 @@ memory_mb: 1024            # one start event per GB: keep at 1 GB
 run_timeout_seconds: 120
 limit: 30                  # posts per search per run; more wait for the next run (nothing is skipped)
 
-# One actor run per search per collector run. Filters go to the actor as they are (its input
-# schema): exact category names, "payment verified", and clients who have hired before.
+# One actor run per search per collector run (each run is a start fee). Filters go to the actor
+# as they are (its input schema): exact category names, "payment verified", clients who have
+# hired before, and the actor's own job score (0-100, mostly the client's reputation and past
+# spend, some for the budget). A budget floor ("price") would drop every hourly job, and the
+# subcategory filter takes one value only, so job_score is the cut that keeps the cost in the cap.
 searches:
   - name: software
     filters:
       category_name: "Web, Mobile & Software Dev"
       buyer_payment_verified: true
       hires: ">=1"
+      job_score: ">=65"
       none_words: ["data entry", "virtual assistant", "lead generation", "cold calling"]
 
 # Only these fields are asked for. Client location, city, company size, industry and the

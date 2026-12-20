@@ -223,7 +223,7 @@ def run_charge(config: dict[str, Any], today_spent: float) -> float:
 class LinkedInPosts(Source):
     id = "linkedin_posts"
     kind = "leads"
-    default_interval_minutes = 15
+    default_interval_minutes = 30     # an empty search costs $0.001: fewer, fuller runs
     gives_post_time = True
     free_text = True
     default_enabled = False            # paid: switched on after the phrase test and the owner's approval

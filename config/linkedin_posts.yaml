@@ -5,12 +5,14 @@
 # Apify's servers). Nothing is posted, liked or commented.
 #
 # Price (Apify API, 20 Dec 2026): $0.002 a post returned, $0.00005 a run start, and $0.001 for
-# a search that finds nothing (a run limited to posts since the last check that found nothing
-# was charged only the start in the research test). All phrases go in one search per run, joined
-# with OR (LinkedIn allows 5 OR in one search, so up to 6 phrases a search).
+# each search that finds nothing (charged in the phrase test on 20 Dec). All phrases go in one
+# search per run, joined with OR (LinkedIn allows 5 OR in one search, so up to 6 phrases a
+# search); a seventh phrase would add a second search and a second empty-search charge.
 #
-# Expected: one run every 15 minutes, at most 10 posts a run and $0.15 a day (75 posts), inside
-# a hard cap of $4.50 a month on the live account's $5 of free credit.
+# Phrase test, 20 Dec: the 8 candidates found 39 posts in a day, 3 leads, 1 at 60 or more.
+# Expected: one run every 30 minutes (empty searches cost; posts are rarely urgent on LinkedIn):
+# about 39 posts ($0.08) and 20 empty searches ($0.02) a day, about $3 a month, inside caps of
+# $0.15 a day and $4.50 a month on the live account's $5 of free credit.
 
 account: 1                 # the live collector's account pays (SCOPE.md section 3)
 watcher: linkedin_posts    # spend is recorded as apify:linkedin_posts
@@ -24,9 +26,16 @@ run_timeout_seconds: 90
 max_posts: 10              # per search, per run
 lag_minutes: 10            # LinkedIn shows posts in search 15 to 25 minutes late: read further back
 
-# The phrases in use. Empty until the owner picks them after the phrase test (M16): the source
-# does nothing while this list is empty.
-phrases: []
+# The phrases in use (the source does nothing while this list is empty). From the phrase test:
+# the five that found posts, and "looking for a freelance developer" (none that day, but the
+# most project-like). Six fit one search. The owner may change them.
+phrases:
+  - looking for a web developer
+  - looking for someone to build
+  - need someone to build
+  - looking for an app developer
+  - need a web developer
+  - looking for a freelance developer
 
 # The phrase test (scripts/linkedin_phrases.py): each candidate is searched once on its own,
 # newest 12 posts of the last 24 hours, on the third account. About 8 x 12 x $0.002 = $0.19.

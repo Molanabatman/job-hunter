@@ -18,16 +18,18 @@ max_charge_usd: 0.02       # the most one run may cost; Apify stops the run ther
 memory_mb: 512
 run_timeout_seconds: 90
 
-# Several subreddits are read in one run with Reddit's "a+b+c" form (one run instead of one per
-# subreddit). Set to false if the reader stops accepting it: then each subreddit gets its own run.
-combine_subreddits: true
+# Several subreddits could be read in one run with Reddit's "a+b+c" form, but on 20 Dec 2026 the
+# reader refused it (HTTP 400: a subreddit name must be letters, digits and "_"). So each
+# subreddit gets its own run (about $0.0001 to $0.0002 of compute each, measured 20 Dec): about
+# 240 fast and 64 slow runs a day, about $1.40 a month with the phrase searches.
+combine_subreddits: false
 
-fast:                      # newest posts, read every 30 minutes
-  limit: 60
+fast:                      # newest posts per subreddit, read every 30 minutes
+  limit: 25
   subreddits: [FreelanceIndia, developers_hire, devjobs, hiringpakistan, VideoEditingJobs]
 
-slow:                      # newest posts, read every 3 hours
-  limit: 80
+slow:                      # newest posts per subreddit, read every 3 hours
+  limit: 30
   subreddits: [VideoEditor_forhire, DevsForHire, AppDevelopers, wordpressjobs, framer,
                DeveloperJobs, ForHireFreelance, slavelabour]
 

@@ -47,7 +47,7 @@ def test_the_shipped_config():
     assert (c["account"], c["watcher"], c["monthly_cap_usd"], c["daily_cap_usd"]) == (1, "linkedin_posts", 4.5, 0.15)
     assert c["actor"] == "harvestapi/linkedin-post-search"
     assert c["max_charge_usd"] == 0.03 and c["max_posts"] == 10 and c["lag_minutes"] == 10
-    assert c["phrases"] == []        # set by the owner after the phrase test
+    assert len(c["phrases"]) == 6 and len(build_queries(c["phrases"])) == 1   # one search a run
     assert c["test"]["account"] == 3 and c["test"]["posted_limit"] == "24h"
     assert 6 <= len(c["test"]["candidates"]) <= 8
     assert c["place"] == "LinkedIn" and c["route_default"] == "reply_on_post"
@@ -189,8 +189,10 @@ def phrases(monkeypatch):
     monkeypatch.setattr(lp, "load_config", with_phrases)
 
 
-def test_no_phrases_no_run(caplog):
+def test_no_phrases_no_run(caplog, monkeypatch):
     caplog.set_level(logging.INFO)
+    original = lp.load_config
+    monkeypatch.setattr(lp, "load_config", lambda path=None: {**original(path), "phrases": []})
     fake = FakeApify([item()])
     assert LinkedInPosts().fetch(ctx_for(fake, MemoryStore())) == []
     assert fake.started == [] and "no phrases set" in caplog.text
@@ -249,7 +251,7 @@ def test_post_text_never_reaches_the_log(phrases, caplog):
 
 def test_source_attributes_and_registry():
     s = all_sources()["linkedin_posts"]
-    assert s.kind == "leads" and s.default_enabled is False and s.default_interval_minutes == 15
+    assert s.kind == "leads" and s.default_enabled is False and s.default_interval_minutes == 30
     assert s.free_text is True and s.gives_post_time is True
 
 

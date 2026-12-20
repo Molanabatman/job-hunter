@@ -172,18 +172,20 @@ def small_config(monkeypatch):
     return config
 
 
-def test_the_hiring_feed_is_one_run_on_account_two(small_config):
+def test_the_hiring_feed_is_one_run_per_subreddit_on_account_two(small_config):
+    # The reader refuses "a+b" names since 20 Dec 2026, so the shipped config reads each one alone.
+    assert small_config["combine_subreddits"] is False
     store = MemoryStore()
-    fake = FakeApify({"devjobs+VideoEditingJobs": [row(), row(id="def456", subreddit="VideoEditingJobs")]})
+    fake = FakeApify({"devjobs": [row()], "VideoEditingJobs": [row(id="def456", subreddit="VideoEditingJobs")]})
     jobs = RedditHiring().fetch(ctx_for(fake, store))
-    assert len(fake.started) == 1
-    started = fake.started[0]
-    assert started["path"] == "/v2/acts/red_crawler~reddit-content-fetcher/runs"
-    assert started["input"] == {"endpoint": "subreddit_posts", "subreddit": "devjobs+VideoEditingJobs",
-                                "sort": "new", "limit": small_config["fast"]["limit"]}
-    assert float(started["params"]["maxTotalChargeUsd"]) <= 0.02
+    assert len(fake.started) == 2
+    assert all(s["path"] == "/v2/acts/red_crawler~reddit-content-fetcher/runs" for s in fake.started)
+    assert sorted(s["input"]["subreddit"] for s in fake.started) == ["VideoEditingJobs", "devjobs"]
+    assert all(s["input"] == {"endpoint": "subreddit_posts", "subreddit": s["input"]["subreddit"], "sort": "new",
+                              "limit": small_config["fast"]["limit"]} for s in fake.started)
+    assert all(float(s["params"]["maxTotalChargeUsd"]) <= 0.02 for s in fake.started)
     assert sorted(j.source_id for j in jobs) == ["abc123", "def456"]
-    assert month_spend(store, NOW.date(), "apify2:", "apify2:reddit_leads") == pytest.approx(0.0006)
+    assert month_spend(store, NOW.date(), "apify2:", "apify2:reddit_leads") == pytest.approx(0.0012)
     assert month_spend(store, NOW.date()) == 0                                  # nothing on account 1
 
 

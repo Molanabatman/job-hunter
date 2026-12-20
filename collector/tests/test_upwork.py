@@ -48,7 +48,7 @@ def test_the_shipped_config():
     assert c["client_id"] != c["test_client_id"]
     assert [s["name"] for s in c["searches"]] == ["software"]
     f = c["searches"][0]["filters"]
-    assert f["buyer_payment_verified"] is True and f["hires"] == ">=1"
+    assert f["buyer_payment_verified"] is True and f["hires"] == ">=1" and f["job_score"] == ">=65"
     for private in ("client_location", "buyer_city", "ai_named_entities", "company_size", "industry"):
         assert private not in c["fields"]
     assert c["lane"]["search_daily_max"] * 31 <= 1000          # inside Tavily's free month
@@ -309,7 +309,7 @@ def test_read_report(capsys, monkeypatch, tmp_path):
     script = _script("upwork_read")
     out_dir = tmp_path
     for name, value in (("LEADS", out_dir / "leads.jsonl"), ("PASSES", out_dir / "passes.jsonl"),
-                        ("USAGE", out_dir / "usage.json")):
+                        ("USAGE", out_dir / "usage.json"), ("DRAFTS", out_dir / "drafts.jsonl")):
         monkeypatch.setattr(script, name, value)
     assert script.main(["--report"]) == 1
     day1, day2 = "2026-12-21T10:00:00+00:00", "2026-12-23T10:00:00+00:00"
@@ -328,6 +328,11 @@ def test_read_report(capsys, monkeypatch, tmp_path):
          "route": "bid_only"},
     ]
     (out_dir / "leads.jsonl").write_text("\n".join(json.dumps(lead) for lead in leads), encoding="utf-8")
+    # A draft made later (--redraft) is merged into its lead by the post's link.
+    later = {"subject": "Shop checkout", "first_lines": ["A"], "parts": []}
+    (out_dir / "drafts.jsonl").write_text(json.dumps({"url": "https://www.upwork.com/jobs/~2", "draft": later}),
+                                          encoding="utf-8")
+    assert [lead.get("draft") for lead in script.read_leads()][1] == later
     assert script.main(["--report"]) == 0
     out = capsys.readouterr().out
     assert "2 passes over 2.0 days: 100 posts, 2 leads, spend $0.1000." in out
@@ -335,3 +340,22 @@ def test_read_report(capsys, monkeypatch, tmp_path):
     assert "Lane results: bid_only 1, named_business 1" in out
     assert "Named business (1)" in out and "contact: hello@studio.example.com" in out
     assert "subject: Online booking" in out and "opens: I saw your post about online booking." in out
+    assert "Drafts (2; outside contact first)" in out and "subject: Shop checkout" in out
+
+
+def test_redraft_needs_saved_leads_and_a_model(capsys, monkeypatch, tmp_path):
+    from collector.main import build_pipeline
+
+    script = _script("upwork_read")
+    monkeypatch.setattr(script, "LEADS", tmp_path / "leads.jsonl")
+    monkeypatch.setattr(script, "DRAFTS", tmp_path / "drafts.jsonl")
+    monkeypatch.setattr(script, "USAGE", tmp_path / "usage.json")
+    monkeypatch.setattr(script, "load_dotenv", lambda: None)
+    assert script.main(["--redraft", "3"]) == 0
+    assert "No saved lead needs a draft." in capsys.readouterr().out
+    (tmp_path / "leads.jsonl").write_text(json.dumps({"url": "https://www.upwork.com/jobs/~3", "title": "T", "score": 70}),
+                                          encoding="utf-8")
+    monkeypatch.setattr(script, "build_pipeline",
+                        lambda store, sources, **k: build_pipeline(store, sources, use_model=False, alerts=False))
+    assert script.main(["--redraft", "3"]) == 2
+    assert "drafts need one" in capsys.readouterr().out

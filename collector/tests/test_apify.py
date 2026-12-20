@@ -250,3 +250,44 @@ def test_run_starts_on_one_account_are_spaced(monkeypatch):
     run_once(apify)
     run_once(Apify(ctx_for(FakeApify(), store), "x", token="test-token"))
     assert time_module.monotonic() - started >= 0.2
+
+
+# ---- pay-per-event costs read early (Apify fills in a run's charges seconds after it ends) ----
+
+PRICING = {"pricingModel": "PAY_PER_EVENT", "pricingPerEvent": {"actorChargeEvents": {
+    "post": {"eventPriceUsd": 0.002, "isPrimaryEvent": True},
+    "no-result": {"eventPriceUsd": 0.001},
+    "apify-actor-start": {"eventPriceUsd": 0.00005, "isOneTimeEvent": True},
+    "apify-default-dataset-item": {"eventTieredPricingUsd": {"FREE": {"tieredEventPriceUsd": 0.0009},
+                                                             "GOLD": {"tieredEventPriceUsd": 0.00045}}},
+}}}
+
+
+def test_event_cost_from_charged_events_and_items():
+    from collector.apify import event_cost, event_prices
+
+    prices, primary = event_prices({"pricingInfo": PRICING})
+    assert primary == "post" and prices["apify-default-dataset-item"] == 0.0009      # the highest tier
+    run = {"pricingInfo": PRICING, "chargedEventCounts": {"post": 12, "apify-actor-start": 1}}
+    assert event_cost(run, 12) == pytest.approx(0.02405)
+    empty = {"pricingInfo": PRICING, "chargedEventCounts": {"no-result": 1, "apify-actor-start": 1}}
+    assert event_cost(empty, 0) == pytest.approx(0.00105)
+    lagging = {"pricingInfo": PRICING, "chargedEventCounts": {"apify-actor-start": 1}}   # posts not counted yet
+    assert event_cost(lagging, 12) == pytest.approx(0.02405)
+    assert event_cost({"usageTotalUsd": 0.1}, 3) is None
+
+
+def test_an_early_low_usage_reading_is_not_recorded(monkeypatch):
+    store = MemoryStore()
+    fake = FakeApify(cost=0.0001, items=12)
+    original = fake._run
+
+    def with_pricing(status):
+        run = original(status)
+        run.update(pricingInfo=PRICING, chargedEventCounts={"apify-actor-start": 1})
+        return run
+
+    fake._run = with_pricing
+    result = run_once(Apify(ctx_for(fake, store), "x", token="test-token"))
+    assert result.cost_usd == pytest.approx(12 * 0.002 + 0.00005)
+    assert month_spend(store, NOW.date()) == pytest.approx(0.02405)
