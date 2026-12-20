@@ -62,13 +62,21 @@ class Store(Protocol):
                            tries: int | None, now: datetime) -> None:
         """Saves a brief and a draft when given. tries is the draft tries so far (saved plus one),
         or None when no draft was tried."""
+    def leads_for_lane(self, sources: list[str], since: datetime, limit: int) -> list[dict[str, Any]]: ...
+    def business_contacted(self, contact_key: str) -> bool: ...
+    def save_lane_result(self, lead_id: str, *, result: str, route: str, route_detail: str | None,
+                         business_url: str | None, contact_key: str | None, brief: dict[str, Any] | None) -> bool: ...
 
 
 # What the brief and draft step reads of a lead.
 LEAD_RESEARCH_COLUMNS = (
-    "id,source,title,body,place,summary,work_kind,budget_text,deadline_text,route,score,"
+    "id,source,title,body,place,summary,work_kind,budget_text,deadline_text,route,route_detail,score,"
     "business_name,business_url,quote_expected,brief,draft_tries"
 )
+
+# What the Upwork lane reads of a lead (M17).
+LANE_COLUMNS = "id,source,title,body,summary,score,business_name,business_url,other_urls,brief"
+CONTACTED = ("replied", "won", "lost")
 
 # Columns the model step needs to classify a saved job again.
 RECLASSIFY_COLUMNS = (
@@ -285,6 +293,31 @@ class SupabaseStore:
         if values:
             self.db.update("leads", {"id": f"eq.{lead_id}"}, values)
 
+    def leads_for_lane(self, sources: list[str], since: datetime, limit: int) -> list[dict[str, Any]]:
+        return self.db.select("leads", {
+            "select": LANE_COLUMNS,
+            "source": f"in.({','.join(sources)})",
+            "status": "eq.new",
+            "lane_at": "is.null",
+            "first_seen_at": f"gte.{since.isoformat()}",
+            "order": "score.desc,posted_at.desc",
+            "limit": str(limit),
+        })
+
+    def business_contacted(self, contact_key: str) -> bool:
+        rows = self.db.select("leads", {
+            "select": "id", "contact_key": f"eq.{contact_key}",
+            "or": f"(status.in.({','.join(CONTACTED)}),answered_at.not.is.null)", "limit": "1",
+        })
+        return bool(rows)
+
+    def save_lane_result(self, lead_id: str, *, result: str, route: str, route_detail: str | None,
+                         business_url: str | None, contact_key: str | None, brief: dict[str, Any] | None) -> bool:
+        return self.db.rpc("save_lane_result", {
+            "p_lead_id": lead_id, "p_result": result, "p_route": route, "p_route_detail": route_detail,
+            "p_business_url": business_url, "p_contact_key": contact_key, "p_brief": brief,
+        }) is True
+
 
 class MemoryStore:
     """In-memory stand-in with the same behaviour, for tests and dry runs."""
@@ -494,6 +527,38 @@ class MemoryStore:
 
     def save_business_brief(self, host: str, brief: dict[str, Any]) -> None:
         self.briefs.setdefault(host, brief)
+
+    def leads_for_lane(self, sources: list[str], since: datetime, limit: int) -> list[dict[str, Any]]:
+        rows = [lead for lead in self.leads
+                if lead["source"] in sources and lead.get("status") == "new" and lead.get("lane_at") is None
+                and lead["first_seen_at"] >= since]
+        rows.sort(key=lambda lead: str(lead.get("posted_at")), reverse=True)
+        rows.sort(key=lambda lead: -lead["score"])
+        return [{k: lead.get(k, [] if k == "other_urls" else None) for k in LANE_COLUMNS.split(",")}
+                for lead in rows[:limit]]
+
+    def business_contacted(self, contact_key: str) -> bool:
+        return any(lead.get("contact_key") == contact_key
+                   and (lead.get("status") in CONTACTED or lead.get("answered_at") is not None)
+                   for lead in self.leads)
+
+    def save_lane_result(self, lead_id: str, *, result: str, route: str, route_detail: str | None,
+                         business_url: str | None, contact_key: str | None, brief: dict[str, Any] | None) -> bool:
+        if route not in ("outside_contact", "bid_only") or (route == "outside_contact") != (
+                result in ("named_business", "same_request")):
+            return False
+        for lead in self.leads:
+            if lead["id"] == lead_id and lead.get("lane_at") is None:
+                lead.update(lane_result=result, lane_at=self.clock(), route=route, contact_key=contact_key)
+                if route == "outside_contact":
+                    lead["route_detail"] = route_detail
+                if business_url:
+                    lead["business_url"] = business_url
+                if brief is not None:
+                    lead.update(brief=brief, brief_at=self.clock())
+                self._event(lead, "routed")
+                return True
+        return False
 
     def save_lead_research(self, lead_id: str, *, brief: dict[str, Any] | None, draft: dict[str, Any] | None,
                            tries: int | None, now: datetime) -> None:

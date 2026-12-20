@@ -8,7 +8,8 @@ reply routes, business briefs and draft messages to your own terminal, so never 
 workflow (run logs are public). Drafts use private/projects.yaml (approved or not: nothing is
 saved or sent here); --drafts sets how many of the best leads get one (default 4).
 The Reddit sources cost Apify credit (about $0.0006 a run), as do facebook_groups (about $0.03)
-and linkedin_posts (at most $0.03). --apify-account picks which of the three Apify accounts pays
+linkedin_posts (at most $0.03) and upwork (at most $0.03, on the test feed so the live one does
+not move). --apify-account picks which of the three Apify accounts pays
 for this test (SCOPE.md section 3: tests go on account 3).
 No phone alert is sent and nothing is written to the database.
 """
@@ -65,6 +66,17 @@ def main(argv: list[str] | None = None) -> int:
                 return config
 
             module.load_config = on_account
+    if "upwork" in wanted:                    # a test never moves the live collector's Upwork feed position
+        import collector.sources.upwork as upwork
+
+        def on_test_feed(path=None, _original=upwork.load_config):
+            config = _original(path)
+            config.update(client_id=config["test_client_id"], watcher="upwork_test")
+            if args.apify_account:
+                config["account"] = args.apify_account
+            return config
+
+        upwork.load_config = on_test_feed
 
     store = MemoryStore(settings={"lead_draft_min_score": args.draft_min_score})
     pipeline = build_pipeline(store, sources, use_model=not args.no_model, alerts=False)

@@ -276,7 +276,7 @@ test("only the service role can create review drafts", async () => {
 
 async function loadLeads() {
   for (const f of ["20261216000005_job_feed.sql", "20261217000006_cooldown_evidence.sql", "20261220000007_leads.sql",
-                   "20261220000008_lead_drafts.sql"]) {
+                   "20261220000008_lead_drafts.sql", "20261221000009_upwork_lane.sql"]) {
     await db.exec(readFileSync(join(MIGRATIONS, f), "utf8"));
   }
   await db.exec(`insert into sources (id, interval_minutes, kind) values ('forum_a', 15, 'leads'), ('forum_b', 15, 'leads');`);
@@ -423,6 +423,79 @@ test("the public API roles cannot touch projects or briefs", async () => {
     await assert.rejects(db.query("select * from owner_projects"), { code: "42501" });
     await assert.rejects(db.query("select * from business_briefs"), { code: "42501" });
     await assert.rejects(db.query("select replace_owner_projects('[]')"), { code: "42501" });
+    await db.exec("reset role");
+  }
+});
+
+// ---- M17: the Upwork lane (migration 9) ----
+
+async function upworkLead(sourceId, extra = {}) {
+  const row = leadRow("forum_a", sourceId, { fingerprint: `fp-${sourceId}`, route: "bid_only", route_detail: null, ...extra });
+  const [{ id }] = (await db.query("select * from create_leads($1::jsonb)", [JSON.stringify([row])])).rows;
+  return id;
+}
+const lane = async (id, result, route, detail = null, key = null, brief = null) =>
+  (await db.query("select save_lane_result($1, $2, $3, $4, $5, $6, $7::jsonb) as r",
+    [id, result, route, detail, "https://shop.example.com", key, brief === null ? null : JSON.stringify(brief)])).rows[0].r;
+const act = async (id, action) => (await db.query("select lead_action($1, $2) as r", [id, action])).rows[0].r;
+
+test("the lane result is saved once, with its route, and logged as routed", async () => {
+  await loadLeads();
+  await db.exec("set role service_role");
+  const id = await upworkLead("1");
+  assert.equal(await lane(id, "named_business", "outside_contact", "info@shop.example.com", "shop.example.com", { host: "shop.example.com" }), true);
+  assert.equal(await lane(id, "bid_only", "bid_only"), false);                // once only
+  const lead = (await db.query(
+    "select route, route_detail, lane_result, contact_key, business_url, brief->>'host' as host, lane_at is not null as done from leads")).rows[0];
+  assert.deepEqual(lead, { route: "outside_contact", route_detail: "info@shop.example.com", lane_result: "named_business",
+    contact_key: "shop.example.com", business_url: "https://shop.example.com", host: "shop.example.com", done: true });
+  assert.deepEqual((await events()).map((e) => [e.event, e.route]), [["found", "bid_only"], ["routed", "outside_contact"]]);
+});
+
+test("a lane result must match its route", async () => {
+  await loadLeads();
+  await db.exec("set role service_role");
+  const id = await upworkLead("1");
+  assert.equal(await lane(id, "bid_only", "outside_contact", "info@shop.example.com"), false);
+  assert.equal(await lane(id, "named_business", "bid_only"), false);
+  assert.equal(await lane(id, "named_business", "reply_on_post"), false);
+  assert.equal(await lane(id, "guessed", "outside_contact"), false);
+  assert.equal(await lane(id, "business_contacted", "bid_only", null, "shop.example.com"), true);
+  assert.deepEqual((await db.query("select route, route_detail from leads")).rows[0], { route: "bid_only", route_detail: null });
+});
+
+test("outside contacts: at most 5 replied a day, and one per business", async () => {
+  await loadLeads();
+  await db.exec("set role service_role");
+  const ids = [];
+  for (let i = 1; i <= 7; i += 1) {
+    const id = await upworkLead(String(i));
+    await lane(id, "named_business", "outside_contact", `info@shop${i}.example.com`, `shop${i}.example.com`);
+    ids.push(id);
+  }
+  for (const id of ids.slice(0, 5)) assert.equal((await act(id, "replied")).ok, true);
+  assert.equal((await db.query("select outside_contacts_today() as n")).rows[0].n, 5);
+  assert.deepEqual(await act(ids[5], "replied"), { ok: false, reason: "outside_contact_daily_limit" });
+  // Contacts from an earlier Karachi day do not count.
+  await db.exec("update lead_events set at = now() - interval '2 days' where event = 'replied'");
+  assert.equal((await act(ids[5], "replied")).ok, true);
+  // A second lead from a business already contacted is refused, even on a new day.
+  const again = await upworkLead("8");
+  await lane(again, "named_business", "outside_contact", "info@shop1.example.com", "shop1.example.com");
+  assert.deepEqual(await act(again, "replied"), { ok: false, reason: "business_already_contacted" });
+  // Skip, won and lost are never limited; other routes are never limited.
+  assert.equal((await act(again, "skipped")).ok, true);
+  const other = (await db.query("select * from create_leads($1::jsonb)", [JSON.stringify([leadRow("forum_b", "9", { fingerprint: "fp9" })])])).rows[0].id;
+  await db.exec("update lead_events set at = now() where event = 'replied'");
+  assert.equal((await act(other, "replied")).ok, true);
+});
+
+test("the public API roles cannot call the lane functions", async () => {
+  await loadLeads();
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select save_lane_result(gen_random_uuid(), 'bid_only', 'bid_only', null, null, null, null)"), { code: "42501" });
+    await assert.rejects(db.query("select outside_contacts_today()"), { code: "42501" });
     await db.exec("reset role");
   }
 });

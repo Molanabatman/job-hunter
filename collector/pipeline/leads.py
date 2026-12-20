@@ -515,8 +515,11 @@ def assess(cand: LeadCandidate, now: datetime, config: LeadConfig) -> tuple[str 
     age_minutes = (now - posted).total_seconds() / 60
     flags = [name for name, on in (("vague", v.vague), ("copy_paste", v.copy_paste),
                                    ("location_limit", bool(v.location_limit))) if on]
-    score = score_lead(v, route=route, budget_usd=budget_usd, replies=replies,
-                       age_minutes=age_minutes, config=config)
+    # A lane source (Upwork) saves its leads as "bid only" and looks for an open route after;
+    # its leads are scored as if one is found ("score_route"), so the score ranks them by the post.
+    score_route = job.extra.get("score_route")
+    score = score_lead(v, route=score_route if score_route in ROUTES else route, budget_usd=budget_usd,
+                       replies=replies, age_minutes=age_minutes, config=config)
     row = {
         "source": job.source,
         "source_id": job.source_id,
@@ -580,13 +583,14 @@ class LeadPipeline:
     """Screens, checks, scores and saves the posts of lead sources, then sends alerts."""
 
     def __init__(self, store: Any, checker: LeadChecker | None = None, config: LeadConfig | None = None,
-                 alerts: "LeadAlerts | None" = None, research: Any = None) -> None:
+                 alerts: "LeadAlerts | None" = None, research: Any = None, lane: Any = None) -> None:
         self.store = store
         self.config = config or LeadConfig.load()
         self.rules = LeadRules(self.config)
         self.checker = checker
         self.alerts = alerts
         self.research = research                       # lead_drafts.LeadResearch, or None (M15)
+        self.lane = lane                               # upwork_lane.UpworkLane, or None (M17)
         self.claimed: set[str] = set()                 # lead fingerprints taken in this run
         self.new_leads: list[dict[str, Any]] = []      # saved in this run: rows with their ids
 
@@ -713,13 +717,25 @@ class LeadPipeline:
     # 4. alerts, after every source of the run is written
 
     def after_writes(self, now: datetime) -> dict[str, int]:
-        """Briefs and drafts for the best new leads, then phone alerts and the daily summary.
-        Returns alerts sent per source."""
+        """The Upwork lane's routes, briefs and drafts for the best new leads, then phone alerts and
+        the daily summary. Returns alerts sent per source."""
         if self.checker is not None:
             s = self.checker.stats
             if s.batches or s.unchecked:
                 log.info("lead check: batches=%d checked=%d unchecked=%d bad_answers=%d",
                          s.batches, s.checked, s.unchecked, s.bad_answers)
+        if self.lane is not None:
+            try:
+                routed = self.lane.run(now)
+            except Exception as exc:  # the lane is extra: a failure leaves its leads "bid only"
+                log.warning("upwork lane failed: %s", describe_error(exc))
+                routed = {}
+            for lead in self.new_leads:
+                found = routed.get(lead["id"])
+                if found:
+                    lead["route"] = found["route"]
+                    if found["route"] == "outside_contact":
+                        lead["route_detail"] = found["route_detail"]
         if self.research is not None:
             try:
                 drafted = self.research.run(now)

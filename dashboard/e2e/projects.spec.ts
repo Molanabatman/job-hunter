@@ -55,7 +55,35 @@ test("project leads: cards, buttons and tabs", async ({ page }) => {
   // A cross-post shows where else it was posted; a vague post is flagged.
   await expect(page.getByText("Also posted at:")).toBeVisible();
   await expect(page.getByText("Vague", { exact: true })).toBeVisible();
-  await expect(page.getByText("Reply by: Bid only")).toBeVisible();
+
+  // The Upwork lane: an outside contact shows where its route came from and the day's
+  // count; the draft has a subject and opens with the truthful "I saw your post" line.
+  const upwork = page.locator("article").filter({ hasText: "Online booking for our yoga studio" });
+  await expect(upwork.getByText(/^Outside contact: the public contact route.*lotus\.example\.com\.$/)).toBeVisible();
+  await expect(upwork.getByText("info@lotus.example.com", { exact: true })).toBeVisible();
+  await expect(upwork.getByText(/Read your own notes on this lane.*Today: 0 of 5\./)).toBeVisible();
+  await expect(upwork.getByText("3 applicants", { exact: false })).toBeVisible();
+  await cardButton(page, "Copy subject", "Online booking for our yoga studio").click();
+  await expect(upwork.getByText("Subject copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Online booking for your studio");
+  await cardButton(page, "Copy message", "Online booking for our yoga studio").click();
+  const outsideCopy = await page.evaluate(() => navigator.clipboard.readText());
+  expect(outsideCopy.startsWith("I saw your post about online booking for your studio. Double bookings")).toBe(true);
+
+  // One message per business: a second lead from a business already contacted is refused.
+  await cardButton(page, "Replied", "Bakery order form with delivery slots").click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(/You already contacted this business once/);
+  await expect(page.getByRole("heading", { name: "Bakery order form with delivery slots" })).toBeVisible();
+
+  // Bid only: kept out of New, fewest applicants first.
+  await expect(page.getByRole("heading", { name: "Fix a slow WooCommerce checkout" })).toHaveCount(0);
+  await page.getByRole("link", { name: /^Bid only/ }).click();
+  await expect(page).toHaveURL(/status=bid_only/);
+  const firstBid = page.locator("article").first();
+  await expect(firstBid.getByRole("heading", { level: 2 })).toHaveText("Fix a slow WooCommerce checkout");
+  await expect(firstBid.getByText("Reply by: Bid only · no open route found")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Website for my agency (bids only)" })).toBeVisible();
+  await page.getByRole("link", { name: /^New/ }).click();
 
   // Skip a lead: it leaves New and shows under Skipped, then goes back.
   const title = "[Hiring] n8n workflow to sync orders to a sheet";

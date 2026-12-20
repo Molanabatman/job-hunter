@@ -138,6 +138,7 @@ function lead(n: number, l: Partial<Lead>): Lead {
     business_name: null,
     business_url: null,
     reply_instruction: null,
+    lane_result: null,
     brief: null,
     draft: null,
     ...l,
@@ -215,7 +216,7 @@ export const FIXTURE_LEADS: Lead[] = [
   lead(4, { score: 52, title: "need app dev", work_kind: "mobile_app", summary: "A mobile app; few details given.", budget_text: null,
     budget_usd: null, budget_type: null, flags: ["vague"], replies: 14 }),
   lead(5, { score: 38, title: "Website for my agency (bids only)", route: "bid_only", work_kind: "website",
-    summary: "A five-page site for a small agency.", budget_text: "₹15k", budget_usd: 172 }),
+    summary: "A five-page site for a small agency.", budget_text: "₹15k", budget_usd: 172, replies: 6 }),
   lead(6, { status: "replied", status_at: ago(90), score: 77, title: "Shopify theme tweaks", work_kind: "website",
     summary: "Small changes to a Shopify theme's product page.", route: "direct_message" }),
   lead(7, { status: "replied", status_at: ago(300), answered_at: ago(200), score: 85, title: "Make.com scenario for lead intake",
@@ -244,6 +245,41 @@ export const FIXTURE_LEADS: Lead[] = [
       model: "gemini:free",
       made_at: ago(30),
     } }),
+  // The Upwork lane: a named business with a public contact route, a bid-only lead, and a
+  // business already contacted (all made up).
+  lead(11, { score: 78, title: "Online booking for our yoga studio", source: "upwork", place: "Upwork", work_kind: "website",
+    url: "https://www.upwork.com/jobs/~021000000000000000011", summary: "Online booking with card payments for a yoga studio.",
+    budget_text: "$800, fixed price", budget_usd: 800, budget_type: "fixed", replies: 3, route: "outside_contact",
+    route_detail: "info@lotus.example.com", business_name: "Lotus Example Studio", business_url: "https://lotus.example.com/",
+    lane_result: "named_business",
+    draft: {
+      seen_line: "I saw your post about online booking for your studio.",
+      subject: "Online booking for your studio",
+      first_lines: [
+        "Double bookings usually come from two calendars, so one schedule for every room fixes most of it.",
+        "Do members book single classes, or buy packs first?",
+      ],
+      first_line_source: "post",
+      parts: [
+        { text: "I built a booking website for a small studio with a class timetable and card payments. https://portfolio.example.com/studio-booking", source: "project:studio-booking" },
+        { text: "Which payment provider do you use today?", source: "post" },
+      ],
+      project_id: "studio-booking",
+      no_link: false,
+      words: 62,
+      model: "gemini:free",
+      made_at: ago(25),
+    } }),
+  lead(12, { score: 64, title: "Fix a slow WooCommerce checkout", source: "upwork", place: "Upwork", work_kind: "website",
+    url: "https://www.upwork.com/jobs/~021000000000000000012", summary: "Speed up a slow WooCommerce checkout.",
+    budget_text: "$300, fixed price", budget_usd: 300, replies: 2, route: "bid_only", lane_result: "bid_only" }),
+  lead(13, { score: 71, title: "Bakery order form with delivery slots", source: "upwork", place: "Upwork", work_kind: "website",
+    url: "https://www.upwork.com/jobs/~021000000000000000013", summary: "An order form with delivery slots for a bakery.",
+    replies: 1, route: "outside_contact", route_detail: "https://bakery.example.net/contact",
+    business_name: "Example Bakery", business_url: "https://bakery.example.net/", lane_result: "named_business" }),
+  lead(14, { status: "replied", status_at: ago(2000), score: 69, title: "Bakery website refresh", source: "upwork", place: "Upwork",
+    route: "outside_contact", route_detail: "https://bakery.example.net/contact", business_url: "https://bakery.example.net/",
+    lane_result: "named_business" }),
 ];
 
 export const FIXTURE_DRAFTS: Draft[] = [14, 15, 16].map((n, i) => ({

@@ -53,4 +53,5 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}       # phone alerts; the topic name is a secret
           DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }} # the link in phone alerts
           PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }} # business briefs: free Google PageSpeed scores
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}       # the Upwork lane's web search (free plan)
         run: python -m collector.main --trigger "$TRIGGER" 2>&1 | python -m collector.log_guard

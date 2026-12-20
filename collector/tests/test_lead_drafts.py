@@ -261,7 +261,8 @@ def test_the_model_never_sees_the_owners_prices_as_claims_or_other_leads():
     c = ModelChain(config, store, now=NOW, client=httpx.Client(transport=httpx.MockTransport(capture)), env=ENV)
     write_draft(c, given({"body": "y" * 5000}), NOW)
     sent = seen[0]
-    assert set(sent) == {"post", "reply_by", "quote_expected", "brief", "projects"}
+    assert set(sent) == {"post", "reply_by", "quote_expected", "outside_contact", "brief", "projects"}
+    assert sent["outside_contact"] is False
     assert len(sent["post"]["text"]) == 2500
     assert sent["projects"][0]["id"] == "studio-booking" and sent["projects"][0]["price_usd"] == [500, 1200]
 
@@ -460,3 +461,40 @@ def test_the_verdict_and_the_saved_row_carry_the_new_fields():
     assert row["reply_instruction"] == "Mention your favourite pose"
     job.extra["quote_expected"] = "yes"                     # only a real True counts
     assert assess(cand, NOW, CONFIG)[1]["quote_expected"] is False
+
+
+# ---- M17: outside-contact drafts (the Upwork lane) ----
+
+OUTSIDE = {**GOOD, "seen_line": "I saw your post about online booking for your studio.",
+           "subject": "Online booking for your studio"}
+
+
+def test_an_outside_contact_draft_says_it_saw_the_post_and_has_a_subject():
+    draft = check(OUTSIDE, route="outside_contact", route_detail="info@studio.example.com")
+    assert draft["seen_line"] == OUTSIDE["seen_line"] and draft["subject"] == OUTSIDE["subject"]
+    assert draft["no_link"] is False
+    message = draft_message(draft, 1)
+    assert message.startswith(OUTSIDE["seen_line"] + " " + GOOD["first_lines"][1])
+    assert "https://portfolio.example.com/studio-booking" in message
+    assert "subject" not in check()           # other routes have no subject or seen line
+
+
+@pytest.mark.parametrize("changes, reason", [
+    ({"seen_line": None}, "seen_line_missing"),
+    ({"seen_line": "Booking is the hard part of a studio site."}, "seen_line_unclear"),
+    ({"seen_line": "I saw your post about booking for 40 rooms."}, "seen_line_number"),
+    ({"seen_line": "I saw your post about a React booking app."}, "seen_line_tool"),
+    ({"subject": None}, "subject_missing"),
+    ({"subject": "Re: your booking page"}, "subject_fake_reply"),
+    ({"subject": "Booking for 12 studios"}, "subject_number"),
+    ({"subject": "Your booking page, built in a way that will make every member of the studio happy"}, "subject_long"),
+])
+def test_outside_contact_checks(changes, reason):
+    with pytest.raises(DraftRejected) as caught:
+        check({**OUTSIDE, **changes}, route="outside_contact")
+    assert str(caught.value) == reason
+
+
+def test_a_bid_only_draft_carries_no_link():
+    draft = check(route="bid_only")
+    assert draft["no_link"] is True and "portfolio.example.com" not in draft_message(draft)

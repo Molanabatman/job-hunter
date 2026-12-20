@@ -68,7 +68,18 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alert
 
     research = LeadResearch(store, chain, pagespeed_key=os.environ.get("PAGESPEED_API_KEY", "").strip() or None) \
         if chain is not None else None
-    pipeline.leads = LeadPipeline(store, LeadChecker(chain, lead_cfg), lead_cfg, lead_alerts, research)
+    # M17: the Upwork lane looks for an open route for each new Upwork lead (SCOPE.md section 4).
+    lane = None
+    if "upwork" in sources:
+        from collector.pipeline.upwork_lane import UpworkLane
+        from collector.sources.upwork import load_config as load_upwork
+        from collector.web_search import WebSearch
+
+        lane_cfg = load_upwork()["lane"]
+        lane = UpworkLane(store, chain, WebSearch.from_env(store, daily_max=lane_cfg["search_daily_max"]), lane_cfg,
+                          not_business_hosts=lead_cfg.not_business_hosts,
+                          pagespeed_key=os.environ.get("PAGESPEED_API_KEY", "").strip() or None)
+    pipeline.leads = LeadPipeline(store, LeadChecker(chain, lead_cfg), lead_cfg, lead_alerts, research, lane)
     free_text = {sid for sid, src in sources.items() if getattr(src, "free_text", False)}
 
     # Drafts (SPEC.md section 7). Templates are empty until the owner approves and seeds them.

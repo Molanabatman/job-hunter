@@ -4,7 +4,7 @@ Last updated 20 Dec 2026.
 
 ## Start here (handover)
 
-M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13 to M16 are committed on the local branch `phase2`; the owner asked on 20 Dec to build on to M17 and take every check and approval at the end. Nothing is released until M14 to M17 (project hunting) are built: M13 to M17 go live together (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
+M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13 to M17 are committed on the local branch `phase2`; the owner asked on 20 Dec to build through M17 and take every check and approval at the end.** **Project hunting (M14 to M17) is built. M13 to M17 go live together once the owner approves the release (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
 
 | Part | State now |
 |---|---|
@@ -34,7 +34,7 @@ Release steps, in order: apply migration 6; switch Remotive, Working Nomads and 
 ### Next steps, in order
 
 1. ~~Commit the M13 work on the local branch `phase2`.~~ Done 20 Dec. Push nothing (`CLAUDE.md`, "Release hold").
-2. Build M14 (project hunting core), M15 (first-message drafts and the gig kit), M16 (more lead sources) and M17 (the Upwork lane), one at a time, each with its laptop check.
+2. ~~Build M14 (project hunting core), M15 (first-message drafts and the gig kit), M16 (more lead sources) and M17 (the Upwork lane).~~ Built 20 Dec; their laptop checks wait for the owner (below).
 3. With the owner's approval, release M13 to M17 together: the M13 steps above, plus the new migrations, source switches and secrets.
 4. M18, the home LinkedIn worker, and the remaining milestones as `SCOPE.md` lists them.
 5. Last: correct the six CVs listed in private `CONTEXT.md` section 6, run `scripts/upload_cvs.py`, and go live only when the owner says "go live".
@@ -59,11 +59,18 @@ The owner asked on 20 Dec to keep building and to collect every check, approval 
 - **M16 LinkedIn phrases:** after the test, put the phrases worth keeping under `phrases:` in `config/linkedin_posts.yaml`. The watcher then runs every 15 minutes on the live account: at most $0.03 a run, $0.15 a day (about 75 posts) and $4.50 a month. Approve that, then switch it on.
 - **M16 accounts (free):** open a Freelancer.com account and a PeoplePerHour account, to bid on the leads by hand. The collector needs neither.
 - **M16 check:** `scripts/try_leads.py freelancer,peopleperhour` lists real requests (Freelancer.com keeps only projects under 30 minutes old, so run it twice an hour apart if the first run finds none); the Facebook groups' first run and the LinkedIn phrase test list real requests; costs stay inside the free credit.
-- **Housekeeping:** copy the changed `.env` and the new `private/projects.yaml` to the private repo. At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY`; migration 8 and `scripts/load_projects.py`.
+- **M17 search key (free):** sign up at tavily.com (free plan: 1,000 searches a month, no card), copy the API key, put it in `.env` as `TAVILY_API_KEY`. Read the problem note "The free web search's use policy" first. Without the key the lane still runs, on the sites and cross-posts the posts themselves give.
+- **M17 Upwork estimate cost:** `scripts/upwork_estimate.py --go` measures the one search once on the third account: about $0.0013, capped at $0.01. It says how many posts a day the search gives; about 50 or fewer fit the $2 cap.
+- **M17 two-day read cost:** `scripts/upwork_read.py --go --hours 48` reads new posts every 30 minutes for two days on the third account (the laptop must stay on and awake): about $0.13 at 50 posts a day, stopped at $0.30. It saves only to `private/upwork_read/`. Then `scripts/upwork_read.py --report`.
+- **M17 watcher cost:** every 30 minutes on the third account: about $0.58 a month of run starts plus about $1.40 of posts, hard cap $2 a month. Approve it, then switch `upwork` on (Health).
+- **M17 check:** from the read's report: the cost fits the cap; of 20 posts marked "named business", at least 15 show the right business and a working public contact route (open each one); 5 drafts read well. If fewer than 20 are named, check all of them.
+- **Apify third account, this cycle (to 13 Jan):** about $3.40 is left. The tests above take about $0.33. Facebook groups ($3) and the Upwork watcher ($2) together need the full $5, so in this first cycle whichever runs out first stops; from 14 Jan both fit. The account's own total is checked before every run, so nothing is billed.
+- **Housekeeping:** copy the changed `.env` and the new `private/projects.yaml` to the private repo. At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY`, `TAVILY_API_KEY`; migrations 8 and 9 and `scripts/load_projects.py`.
 
 ### Decisions waiting for the owner
 
 - After M16's phrase test: which LinkedIn post phrases to keep.
+- M17: use Tavily for the lane's web search, or run the lane without web search (problem note "The free web search's use policy").
 - After a month of the Upwork lane: keep it, change it or switch it off.
 - **M12** (reading the inbox for replies and bounces): build it or not?
 - When to go live.
@@ -87,6 +94,8 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 - A real email send to an employer.
 - X after its fix (`since_time` is now sent as text, matching the scraper's schema).
 - The dashboard on a real phone, and a Chrome notification for a real job. Both were checked in an automated browser or with made-up data only.
+- The Upwork actor's output: its fields were taken from its README and input schema (read through the Apify API, no run). The estimate and the two-day read are its first runs.
+- Tavily: no call made yet (no key). Its request and error codes follow its API reference.
 
 ## Milestones
 
@@ -109,7 +118,7 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 | M14 Project hunting core | Built on `phase2`, except the forum readers (problem note). Live Reddit test waits for the cost approval. | Pending (asked at the end) |
 | M15 First-message drafts and the gig kit | Built on `phase2`. Real drafts and the gig kit wait for the owner's projects file. | Pending (asked at the end) |
 | M16 More lead sources | Built on `phase2`. Freelancer.com and PeoplePerHour read live; Facebook groups and LinkedIn posts wait for the cost approvals. | Pending (asked at the end) |
-| M17 The Upwork lane | Not started. | |
+| M17 The Upwork lane | Built on `phase2`. The watcher's first run (the estimate) and the two-day read wait for the cost approvals and the search key. | Pending (asked at the end) |
 | M18 to M21 | Not started. See `SCOPE.md`. | |
 
 ## Live sources, 15 to 18 Dec
@@ -163,7 +172,17 @@ These choices explain how the current code differs from the original spec. The o
 
 - **Scope:** section 3 lists the live collector's account at $10 a month (LinkedIn post watcher about $5, Upwork watcher $3 to $4) and asks for confirmation before the Upwork watcher is built.
 - **What we found (20 Dec, account API):** free plan, $5 of monthly usage credit, a $10 usage limit, no payment method; cycle 12 Dec to 11 Jan. Only $5 is free.
-- **Plan:** `SCOPE.md` section 3 already covers this: the Upwork watcher runs less often and shares the third account. The code keeps account 1's cap at $5, so nothing is billed. M16 caps: LinkedIn posts $4.50 a month on the live account; Facebook groups $3 on the third account. M17's Upwork cap is set when it is built. Second and third accounts this cycle (14 Dec to 13 Jan): $2.77 and $1.57 used of $5 each.
+- **Plan:** `SCOPE.md` section 3 already covers this: the Upwork watcher runs less often and shares the third account. The code keeps account 1's cap at $5, so nothing is billed. M16 caps: LinkedIn posts $4.50 a month on the live account; Facebook groups $3 on the third account. M17: the Upwork watcher runs every 30 minutes (not 20) on the third account, with a $2 monthly cap. Second and third accounts this cycle (14 Dec to 13 Jan): $2.77 and $1.57 used of $5 each.
+
+### The free web search's use policy
+
+- **Scope:** the Upwork lane finds a named business's own site and looks for the same request posted openly elsewhere, "with one free web search" (`SCOPE.md` section 4). M17 allows a free search key if the build needs one.
+- **What we found (20 Dec):** the model key's Google Search tool is not free here: the free Gemini models answer 429 when the search tool is on (200 without it), and 2.5 Flash-Lite, the one model with free search, answers 404 "no longer available to new users". So the lane needs a search key. Tavily's free plan fits (1,000 searches a month, no card), but its acceptable use policy, section 2, bars using its results to "facilitate unsolicited marketing". The lane's messages answer a post in which the business asked for this work, one message, at most 5 a day, sent by hand; a strict reader could still call a message sent outside Upwork unsolicited.
+- **Tried:** the three free Gemini models with the search tool; Tavily's pricing, API reference and policy pages. No Tavily call made.
+- **Built:** the lane works with or without the key. Without it, it uses only a site the post links and copies of the request already held; with `TAVILY_API_KEY` set, it also searches (at most 30 a day).
+- **Options:**
+  1. Use Tavily. More named businesses get a route; the policy point above is the owner's call. **Recommended**, because each message answers the business's own request.
+  2. No web search. Fewer routes: about 1 post in 20 links its site, against about 1 in 6 that names its business.
 
 ### Rozee.pk blocks automated requests
 
@@ -289,6 +308,22 @@ These choices explain how the current code differs from the original spec. The o
 - **LinkedIn posts** (`collector/sources/linkedin_posts.py`). Apify's `harvestapi/linkedin-post-search` on the live account, logged out. The chosen phrases go into as few searches as LinkedIn allows (6 phrases joined with OR, 500 characters), newest first, posts since the last good run minus 10 minutes (search shows posts late), at most a day back, 10 posts a run. No reactions, comments or profile reads. The lead link is built from the post id (`linkedin.com/feed/update/urn:li:activity:<id>/`), so the poster's profile handle is not kept. Caps: $0.03 a run, $0.15 a day, $4.50 a month; the actor refuses a run cap under $0.01. With no phrases set it does nothing. Off until the phrase test and the owner's approval.
 - **The phrase test** (`scripts/linkedin_phrases.py`). Each candidate phrase alone, 12 newest posts of the last day, on the third account, through the AI lead check; prints posts, leads and leads at 60+ per phrase, best first. Without `--go` it only shows the plan and the cost.
 - **Dashboard.** Source names for the four new sources on cards and Health.
+
+### The Upwork lane (M17)
+
+- **Watcher** (`collector/sources/upwork.py`, `config/upwork.yaml`). Apify's `hyperbach/upwork-scraper-ai` (its own index of public Upwork posts, no Upwork login) on the third account, every 30 minutes, $0.03 a run, $2 a month. Its new-posts-only feed returns each post once; the collector and the tests use separate feed ids, so a test never moves the live feed. One search: Web, Mobile & Software Dev, payment verified, hired before, without data entry, assistant, lead generation and cold calling posts. Only the post, budget, skills, applicant count and the client facts printed on the post are asked for; the client's location, city, company size, industry and the actor's "named entities" are never asked for.
+- **Hard filter** before the AI check: payment verified, hired before, at least $150 fixed or $15 an hour at the top of the range, open to Pakistan, at most 6 hours old, at most 100 applicants. Every Upwork lead is saved as "bid only" and scored as if an outside contact will be found, so bid-only leads rank among themselves.
+- **The lane** (`collector/pipeline/upwork_lane.py`) runs after each save, before drafts and alerts, on up to 5 Upwork leads of the last 12 hours, within 60 seconds:
+  - score under 50: bid only, no lookup;
+  - named business: a site the post links or, at 60 and over, one search for the business the post names; a site found by search counts only if its home page shows that name, and directories, job sites, social networks and Upwork never count. The route is the public contact route the business brief finds (contact page, form or email on the site). A business already contacted gives "bid only";
+  - same request: a copy of the request already held on one of the open places in the config, or, at 60 and over, an exact-phrase search (12 words from the post) on those places, kept only if most of the phrase is in the result's text;
+  - otherwise bid only.
+  Each result is saved once and logged as a `routed` event; the log carries counts only.
+- **Limits in the database** (migration 9): "Replied" on an outside contact is refused after 5 in a Karachi day, and on a second lead of a business already contacted (same site). The card says where the route came from and today's count, and hides "Replied" at the limit.
+- **Web search** (`collector/web_search.py`): Tavily's basic search (1 credit), at most 30 a day; stops for the run on a key, plan or rate error; logs status codes only. See the problem note.
+- **Outside-contact drafts** add a subject (at most 9 words, never "Re:" or "Fwd:") and an opening line saying the owner saw the post (at most 20 words). The line does not name the site the post was on; the owner can add it. Bid-only drafts leave the project link out, as on other marketplaces.
+- **Dashboard.** A "Bid only" tab, fewest applicants first; New no longer lists bid-only leads. Upwork cards say "applicants".
+- **Owner's scripts.** `scripts/upwork_estimate.py` (the actor's estimate mode: posts a day and cost, one row) and `scripts/upwork_read.py` (the two-day read; results only in `private/upwork_read/`). `try_leads.py upwork` reads the test feed.
 
 ### Dashboard
 

@@ -1,0 +1,116 @@
+# The Upwork watcher (SCOPE.md section 4, "The Upwork lane"; collector/sources/upwork.py).
+# Public: nothing personal here.
+#
+# Read only, with no Upwork account: Apify's hyperbach/upwork-scraper-ai serves its own index
+# of public Upwork posts, about 3 minutes behind Upwork. Nothing is posted or bid.
+#
+# Price (Apify API, 20 Dec 2026): $0.0009 a post returned, $0.0004 a run start (one per GB of
+# memory). "notifications_only" returns each post once: only posts new since the last run of
+# the same search (the actor keeps the cursor per client_id and filter set).
+#
+# Account: the live account has $5 of free credit, not $10 (STATUS.md problem note), so this
+# watcher shares the third account, runs less often and has a $2 monthly cap:
+# every 30 minutes = 48 starts a day = about $0.58 a month, plus about 50 posts a day = about
+# $1.40 a month. scripts/upwork_estimate.py measures each search's daily volume first.
+
+account: 3
+watcher: upwork            # spend is recorded as apify3:upwork
+monthly_cap_usd: 2.0       # hard cap: the source stops for the month when it is reached
+
+actor: hyperbach/upwork-scraper-ai
+client_id: jobhunter-live  # the actor's cursor for the collector; tests use test_client_id
+test_client_id: jobhunter-test
+max_charge_usd: 0.03       # the most one run may cost
+memory_mb: 1024            # one start event per GB: keep at 1 GB
+run_timeout_seconds: 120
+limit: 30                  # posts per search per run; more wait for the next run (nothing is skipped)
+
+# One actor run per search per collector run. Filters go to the actor as they are (its input
+# schema): exact category names, "payment verified", and clients who have hired before.
+searches:
+  - name: software
+    filters:
+      category_name: "Web, Mobile & Software Dev"
+      buyer_payment_verified: true
+      hires: ">=1"
+      none_words: ["data entry", "virtual assistant", "lead generation", "cold calling"]
+
+# Only these fields are asked for. Client location, city, company size, industry and the
+# actor's AI "named entities" are never read: the lane uses only what the post itself says.
+fields:
+  - id
+  - title
+  - url
+  - description
+  - date_posted
+  - created_at
+  - price_type
+  - price
+  - price_min
+  - price_max
+  - skills
+  - category_name
+  - subcategory_name
+  - buyer_payment_verified
+  - hires
+  - total_spent
+  - client_total_applicants
+  - qual_countries
+
+# The hard filter in code, after the actor's own filters.
+filter:
+  max_age_hours: 6           # the index is minutes behind; older posts already have many bids
+  min_hires: 1               # the client has hired before
+  min_fixed_usd: 150         # a fixed budget below this is dropped (the sample's median was $150)
+  min_hourly_usd: 15         # an hourly range whose top is below this is dropped
+  max_applicants: 100
+
+place: Upwork
+
+# The lane: what the collector does after an Upwork lead is saved (collector/pipeline/upwork_lane.py).
+lane:
+  min_score: 50              # below this a lead stays "bid only" without any lookup
+  search_min_score: 60       # web searches only for leads at or above this score
+  max_leads_per_run: 5
+  budget_seconds: 60
+  # Free web search (Tavily's free plan: 1,000 searches a month). Two kinds: the site of a
+  # business the post names, and the same request posted openly elsewhere.
+  search_daily_max: 30       # about 900 a month
+  # A found page counts as "the same request posted openly" only on these sites.
+  open_places:
+    - reddit.com
+    - linkedin.com
+    - facebook.com
+    - x.com
+    - twitter.com
+    - freelancer.com
+    - peopleperhour.com
+    - guru.com
+    - community.n8n.io
+    - community.make.com
+    - indiehackers.com
+    - news.ycombinator.com
+    - jobs.wordpress.net
+  # Directory, review and job sites: never taken as a business's own site.
+  not_business_sites:
+    - yelp.com
+    - crunchbase.com
+    - bbb.org
+    - clutch.co
+    - glassdoor.com
+    - indeed.com
+    - zoominfo.com
+    - dnb.com
+    - bloomberg.com
+    - wikipedia.org
+    - yellowpages.com
+    - tripadvisor.com
+    - trustpilot.com
+    - google.com
+    - apple.com
+    - play.google.com
+    - youtube.com
+    - tiktok.com
+    - pinterest.com
+    - medium.com
+    - github.com

@@ -6,6 +6,7 @@ import { logout } from "@/lib/auth";
 import {
   addBlock,
   leadAction,
+  LeadRefused,
   removeBlock,
   setJobStatus,
   setSetting,
@@ -30,7 +31,13 @@ export async function setStatusAction(form: FormData): Promise<void> {
 /** A lead card's button: replied, skipped, won, lost, answered (they wrote back) or reopen.
  * The data layer checks the session and the values. */
 export async function leadActionAction(form: FormData): Promise<void> {
-  await leadAction(String(form.get("id") ?? ""), String(form.get("action") ?? "") as LeadAction);
+  try {
+    await leadAction(String(form.get("id") ?? ""), String(form.get("action") ?? "") as LeadAction);
+  } catch (error) {
+    // The Upwork lane's limits (5 outside contacts a day, one per business): say why on the page.
+    if (error instanceof LeadRefused) redirect(`/projects?notice=${error.notice}`);
+    throw error;
+  }
   refresh();
 }
 

@@ -455,11 +455,32 @@ def model_lines(chain: ModelChain | None, request: str, pages: list[Page]) -> li
 # ---- the whole brief ------------------------------------------------------------------------
 
 
+_NAME_FILLER = {"the", "and", "of", "inc", "llc", "ltd", "limited", "co", "corp", "company", "gmbh", "plc", "pty", "group"}
+
+
+def name_words(name: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9]+", name.lower()) if w not in _NAME_FILLER]
+
+
+def name_on_page(name: str, page: Page, key: str) -> bool:
+    """The business name a post gives is on this home page: every word of it in the title,
+    headings or text, or the whole name in the site's address ("Acme Studio" and acmestudio.com)."""
+    words = name_words(name)
+    if not words:
+        return False
+    if "".join(words) in key.replace("-", "").replace(".", ""):
+        return True
+    seen = set(re.findall(r"[a-z0-9]+", " ".join([page.title, page.description, *page.headings, page.text]).lower()))
+    return all(w in seen for w in words)
+
+
 def make_brief(client: httpx.Client, url: str, request: str, chain: ModelChain | None, *,
                budget_seconds: float = 45.0, resolve=socket.getaddrinfo,
-               pagespeed_key: str | None = None, now: datetime | None = None) -> dict[str, Any]:
+               pagespeed_key: str | None = None, now: datetime | None = None,
+               expect_name: str | None = None) -> dict[str, Any]:
     """Read the site once and return the brief (saved as JSON). Never raises for a site problem:
-    the brief then says what stopped it."""
+    the brief then says what stopped it. With expect_name (a site found by web search, not given
+    in the post), a home page that does not show that business name stops the brief: "other_business"."""
     now = now or datetime.now(timezone.utc)
     key = site_key(url)
     fetcher = Fetcher(client, time.monotonic() + budget_seconds, resolve)
@@ -472,6 +493,9 @@ def make_brief(client: httpx.Client, url: str, request: str, chain: ModelChain |
             return brief
         final, markup = fetcher.get(url, key)
         pages = [read_page(final, "home", markup)]
+        if expect_name is not None and not name_on_page(expect_name, pages[0], key):
+            brief["stopped"] = "other_business"
+            return brief
         for link, kind in pick_pages(pages[0], key):
             if not robots.can_fetch(ROBOTS_AGENT, link) or fetcher.remaining() < 3:
                 continue

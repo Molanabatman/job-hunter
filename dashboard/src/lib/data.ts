@@ -480,6 +480,14 @@ function karachiDayStart(now: Date): Date {
 export const LEAD_STATUSES = ["new", "replied", "won", "lost", "skipped"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
+/** The Projects page's tabs: the statuses, plus "bid_only" (new leads that can only be answered
+ * with a paid bid; kept out of New so it holds only leads the owner can answer for free). */
+export const LEAD_VIEWS = ["new", "bid_only", "replied", "won", "lost", "skipped"] as const;
+export type LeadView = (typeof LEAD_VIEWS)[number];
+
+/** The Upwork lane's limit (SCOPE.md section 4), also enforced by the database. */
+export const OUTSIDE_CONTACTS_DAILY = 5;
+
 /** The buttons on a lead card. "answered" marks that the poster wrote back (kept apart
  * from the status); "reopen" puts the lead back to new. */
 export const LEAD_ACTIONS = ["replied", "skipped", "won", "lost", "answered", "reopen"] as const;
@@ -516,7 +524,7 @@ export type Brief = {
   contact: { kind: "email" | "form" | "page" | "social"; value: string; url: string } | null;
   speed: { performance: number | null; seo: number | null; url: string } | null;
   pages: string[];
-  stopped: "robots" | "not_allowed" | "unreadable" | "unreachable" | null;
+  stopped: "robots" | "not_allowed" | "unreadable" | "unreachable" | "other_business" | null;
   read_at: string;
 };
 
@@ -530,6 +538,10 @@ export type LeadDraft = {
   project_id: string | null;
   /** True on marketplaces whose rules ban links before a contract: the draft leaves the project link out. */
   no_link?: boolean;
+  /** Outside contacts only (the Upwork lane): the truthful "I saw your post" line, put before
+   * the chosen first line, and an email subject. */
+  seen_line?: string | null;
+  subject?: string | null;
   words: number;
   model: string;
   made_at: string;
@@ -566,44 +578,87 @@ export type Lead = {
   reply_instruction: string | null;
   brief: Brief | null;
   draft: LeadDraft | null;
+  /** The Upwork lane's result: where the open route came from, or why there is none. */
+  lane_result: "named_business" | "same_request" | "bid_only" | "business_contacted" | null;
 };
 
 const LEAD_COLUMNS =
   "id,source,url,place,title,body,posted_at,first_seen_at,replies,other_urls,work_kind,summary," +
   "budget_text,budget_usd,budget_type,deadline_text,location_limit,flags,route,route_detail,score," +
-  "alerted_at,status,status_at,answered_at,business_name,business_url,reply_instruction,brief,draft";
+  "alerted_at,status,status_at,answered_at,business_name,business_url,reply_instruction,brief,draft,lane_result";
 
-function compareLeads(status: LeadStatus) {
+function compareLeads(view: LeadView) {
   return (a: Lead, b: Lead) =>
-    status === "new"
-      ? b.score - a.score || b.posted_at.localeCompare(a.posted_at)
-      : (b.status_at ?? "").localeCompare(a.status_at ?? "");
+    view === "bid_only"
+      ? (a.replies ?? 999) - (b.replies ?? 999) || b.score - a.score
+      : view === "new"
+        ? b.score - a.score || b.posted_at.localeCompare(a.posted_at)
+        : (b.status_at ?? "").localeCompare(a.status_at ?? "");
+}
+
+/** Which leads a tab shows. */
+function inView(lead: Lead, view: LeadView): boolean {
+  if (view === "bid_only") return lead.status === "new" && lead.route === "bid_only";
+  if (view === "new") return lead.status === "new" && lead.route !== "bid_only";
+  return lead.status === view;
+}
+
+function viewFilter(view: LeadView): Record<string, string> {
+  if (view === "bid_only") return { status: "eq.new", route: "eq.bid_only" };
+  if (view === "new") return { status: "eq.new", route: "neq.bid_only" };
+  return { status: `eq.${view}` };
 }
 
 /** One status at a time. New: best score first, then newest. Others: most recently changed first. */
-export async function listLeads(status: LeadStatus, limit = 100): Promise<Lead[]> {
+export async function listLeads(view: LeadView, limit = 100): Promise<Lead[]> {
   await requireSession();
-  if (!LEAD_STATUSES.includes(status)) throw new Error("unknown status");
+  if (!LEAD_VIEWS.includes(view)) throw new Error("unknown status");
   if (FIXTURES) {
     const { FIXTURE_LEADS } = await fixtures();
-    return FIXTURE_LEADS.filter((l) => l.status === status).sort(compareLeads(status)).slice(0, limit);
+    return FIXTURE_LEADS.filter((l) => inView(l, view)).sort(compareLeads(view)).slice(0, limit);
   }
-  return db.select<Lead>("leads", {
-    select: LEAD_COLUMNS,
-    status: `eq.${status}`,
-    order: status === "new" ? "score.desc,posted_at.desc" : "status_at.desc.nullslast,first_seen_at.desc",
-    limit: String(limit),
-  });
+  const order =
+    view === "bid_only" ? "replies.asc.nullslast,score.desc"
+    : view === "new" ? "score.desc,posted_at.desc"
+    : "status_at.desc.nullslast,first_seen_at.desc";
+  return db.select<Lead>("leads", { select: LEAD_COLUMNS, ...viewFilter(view), order, limit: String(limit) });
 }
 
-export async function leadCounts(): Promise<Record<LeadStatus, number>> {
+export async function leadCounts(): Promise<Record<LeadView, number>> {
   await requireSession();
   if (FIXTURES) {
     const { FIXTURE_LEADS } = await fixtures();
-    return Object.fromEntries(LEAD_STATUSES.map((s) => [s, FIXTURE_LEADS.filter((l) => l.status === s).length])) as Record<LeadStatus, number>;
+    return Object.fromEntries(LEAD_VIEWS.map((v) => [v, FIXTURE_LEADS.filter((l) => inView(l, v)).length])) as Record<LeadView, number>;
   }
-  const counts = await Promise.all(LEAD_STATUSES.map((s) => db.count("leads", { status: `eq.${s}` })));
-  return Object.fromEntries(LEAD_STATUSES.map((s, i) => [s, counts[i]])) as Record<LeadStatus, number>;
+  const counts = await Promise.all(LEAD_VIEWS.map((v) => db.count("leads", viewFilter(v))));
+  return Object.fromEntries(LEAD_VIEWS.map((v, i) => [v, counts[i]])) as Record<LeadView, number>;
+}
+
+/** Outside contacts marked replied today (Asia/Karachi day): the Upwork lane allows 5. */
+export async function outsideContactsToday(): Promise<number> {
+  await requireSession();
+  if (FIXTURES) {
+    const { FIXTURE_LEADS } = await fixtures();
+    const since = karachiDayStart(new Date()).toISOString();
+    return FIXTURE_LEADS.filter((l) => l.route === "outside_contact" && l.status !== "new" && l.status !== "skipped"
+      && (l.status_at ?? "") >= since).length;
+  }
+  return Number(await db.rpc<number>("outside_contacts_today", {})) || 0;
+}
+
+/** Why the database refused a lead button, in plain words. The Projects page shows these by
+ * code (?notice=...), so no text from the request reaches the page. */
+export const LEAD_NOTICES = {
+  outside_contact_daily_limit: `You have marked ${OUTSIDE_CONTACTS_DAILY} outside contacts today, the daily limit. Leave this one for tomorrow.`,
+  business_already_contacted: "You already contacted this business once. One message per business: skip this lead.",
+} as const;
+export type LeadNotice = keyof typeof LEAD_NOTICES;
+
+/** The database refused a lead button for one of the Upwork lane's limits. */
+export class LeadRefused extends Error {
+  constructor(readonly notice: LeadNotice) {
+    super(LEAD_NOTICES[notice]);
+  }
 }
 
 /** A lead card's button. The database function writes the outcome log in the same step. */
@@ -616,6 +671,11 @@ export async function leadAction(id: string, action: LeadAction): Promise<void> 
     const lead = FIXTURE_LEADS.find((l) => l.id === id);
     if (!lead) return;
     const at = new Date().toISOString();
+    if (action === "replied" && lead.route === "outside_contact" && !["replied", "won", "lost"].includes(lead.status)) {
+      if ((await outsideContactsToday()) >= OUTSIDE_CONTACTS_DAILY) throw new LeadRefused("outside_contact_daily_limit");
+      if (lead.business_url && FIXTURE_LEADS.some((l) => l.id !== lead.id && l.business_url === lead.business_url
+          && ["replied", "won", "lost"].includes(l.status))) throw new LeadRefused("business_already_contacted");
+    }
     if (action === "answered") {
       const status: LeadStatus = lead.status === "new" ? "replied" : lead.status;
       Object.assign(lead, { answered_at: lead.answered_at ?? at, status, status_at: status !== lead.status ? at : lead.status_at });
@@ -625,7 +685,9 @@ export async function leadAction(id: string, action: LeadAction): Promise<void> 
     return;
   }
   const result = await db.rpc<{ ok: boolean; reason?: string }>("lead_action", { p_lead_id: id, p_action: action });
-  if (!result?.ok) throw new Error(result?.reason === "not_found" ? "That lead no longer exists." : "Could not change the lead.");
+  const reason = result?.reason ?? "";
+  if (reason in LEAD_NOTICES) throw new LeadRefused(reason as LeadNotice);
+  if (!result?.ok) throw new Error(reason === "not_found" ? "That lead no longer exists." : "Could not change the lead.");
 }
 
 // ---- Settings ----

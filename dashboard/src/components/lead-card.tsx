@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { leadActionAction } from "@/app/actions";
-import { ROUTE_LABELS, WORK_KIND_LABELS, type Brief, type Lead, type LeadAction, type LeadStatus } from "@/lib/data";
+import {
+  OUTSIDE_CONTACTS_DAILY, ROUTE_LABELS, WORK_KIND_LABELS, type Brief, type Lead, type LeadAction, type LeadStatus,
+} from "@/lib/data";
 import { ago } from "@/lib/format";
 import { DraftBox } from "./draft-box";
 import { webUrl } from "./job-card";
@@ -45,9 +47,10 @@ function scoreTone(score: number): Tone {
   return "muted";
 }
 
-function repliesText(replies: number): string {
-  if (replies <= 0) return "No replies yet";
-  return replies === 1 ? "1 reply" : `${replies} replies`;
+function repliesText(replies: number, source: string): string {
+  const [one, many] = source === "upwork" ? ["applicant", "applicants"] : ["reply", "replies"];
+  if (replies <= 0) return `No ${many} yet`;
+  return replies === 1 ? `1 ${one}` : `${replies} ${many}`;
 }
 
 function budgetText(lead: Lead): string {
@@ -68,7 +71,36 @@ const STOPPED: Record<NonNullable<Brief["stopped"]>, string> = {
   not_allowed: "The site's address is not one the brief may read.",
   unreadable: "The site could not be read in time.",
   unreachable: "The site did not answer.",
+  other_business: "The site found does not show this business's name, so it was not used.",
 };
+
+/** The Upwork lane's outside contact (SCOPE.md section 4): where the route came from and the
+ * day's count. The database enforces the limits. */
+function OutsideContact({ lead, today }: { lead: Lead; today: number }) {
+  // The route itself shows under "Reply by"; this line says where it was found.
+  const href = webUrl(lead.route_detail) ?? webUrl(lead.business_url);
+  const sameRequest = lead.lane_result === "same_request";
+  return (
+    <div className="flex flex-col gap-1 rounded-md bg-warn-bg px-2 py-1.5 text-sm text-warn">
+      <p className="break-words">
+        <span className="font-medium">Outside contact:</span>{" "}
+        {sameRequest ? "the same request is posted openly at " : "the public contact route on the business's own site: "}
+        {href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer" className={LINK}>
+            {hostName(href)}
+          </a>
+        ) : (
+          <span className="font-medium">{lead.business_name ?? "not recorded"}</span>
+        )}
+        {sameRequest ? ". Check it is the same client before you write." : "."}
+      </p>
+      <p>
+        Read your own notes on this lane before you write. One short
+        message, no follow-up unless they answer. Today: {today} of {OUTSIDE_CONTACTS_DAILY}.
+      </p>
+    </div>
+  );
+}
 
 /** The business brief: what the business's own site shows. Every line links its page. */
 function BriefBox({ brief, name }: { brief: Brief; name: string | null }) {
@@ -119,13 +151,15 @@ function actionsFor(status: LeadStatus, answered: boolean): LeadAction[] {
   }
 }
 
-export function LeadCard({ lead }: { lead: Lead }) {
+export function LeadCard({ lead, outsideToday = 0 }: { lead: Lead; outsideToday?: number }) {
   const postUrl = webUrl(lead.url);
   const formUrl = webUrl(lead.route_detail);
   const otherUrls = lead.other_urls
     .map((u) => webUrl(u))
     .filter((u): u is string => u !== null);
-  const actions = actionsFor(lead.status, lead.answered_at !== null);
+  const outside = lead.route === "outside_contact";
+  const limitReached = outside && lead.status === "new" && outsideToday >= OUTSIDE_CONTACTS_DAILY;
+  const actions = actionsFor(lead.status, lead.answered_at !== null).filter((a) => !(limitReached && a === "replied"));
   const kind = WORK_KIND_LABELS[lead.work_kind] ?? "Software";
   const routeLabel = ROUTE_LABELS[lead.route] ?? lead.route;
 
@@ -143,7 +177,7 @@ export function LeadCard({ lead }: { lead: Lead }) {
         </h2>
         <p className="mt-0.5 break-words text-sm text-muted">
           {lead.place} · {ago(lead.posted_at)} · {kind}
-          {lead.replies !== null ? <> · {repliesText(lead.replies)}</> : null}
+          {lead.replies !== null ? <> · {repliesText(lead.replies, lead.source)}</> : null}
         </p>
       </div>
 
@@ -163,14 +197,22 @@ export function LeadCard({ lead }: { lead: Lead }) {
 
       {lead.summary ? <p className="break-words text-sm text-muted">{lead.summary}</p> : null}
 
+      {outside && lead.status === "new" ? <OutsideContact lead={lead} today={outsideToday} /> : null}
+      {limitReached ? (
+        <p className="text-sm text-muted">The daily limit of {OUTSIDE_CONTACTS_DAILY} outside contacts is reached. Leave this one for tomorrow.</p>
+      ) : null}
+
       <p className={`break-words text-sm ${lead.route === "bid_only" ? "rounded-md bg-warn-bg px-2 py-1 text-warn" : ""}`}>
         <span className="font-medium">Reply by: {routeLabel}</span>
+        {lead.route === "bid_only" && lead.source === "upwork" ? (
+          <span> · no open route found{lead.lane_result === "business_contacted" ? " (you already contacted this business)" : ""}</span>
+        ) : null}
         {lead.route_detail ? (
           <>
             {" · "}
             {formUrl ? (
               <a href={formUrl} target="_blank" rel="noopener noreferrer" className={LINK}>
-                Open the form
+                {outside ? (lead.lane_result === "same_request" ? "Open that post" : "Open the contact page") : "Open the form"}
               </a>
             ) : (
               <span className="select-text">{lead.route_detail}</span>

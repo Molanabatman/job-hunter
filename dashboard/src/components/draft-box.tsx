@@ -17,21 +17,23 @@ export function sourceLabel(source: string): string {
   return "Unknown source";
 }
 
-/** The message as the owner copies it: one first line, then each part as its own paragraph. */
+/** The message as the owner copies it: one first line (after the "I saw your post" line of an
+ * outside contact), then each part as its own paragraph. */
 export function draftMessage(draft: LeadDraft, choice: number): string {
-  const first = draft.first_lines[choice] ?? draft.first_lines[0] ?? "";
+  const chosen = draft.first_lines[choice] ?? draft.first_lines[0] ?? "";
+  const first = draft.seen_line ? `${draft.seen_line} ${chosen}` : chosen;
   return [first, ...draft.parts.map((p) => p.text)].join("\n\n");
 }
 
 export function DraftBox({ draft, title }: { draft: LeadDraft; title: string }) {
   const [choice, setChoice] = useState(0);
-  const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  const [copied, setCopied] = useState<"idle" | "done" | "subject" | "failed">("idle");
   const group = useId();
 
-  async function copy() {
+  async function copy(text: string, done: "done" | "subject") {
     try {
-      await navigator.clipboard.writeText(draftMessage(draft, choice));
-      setCopied("done");
+      await navigator.clipboard.writeText(text);
+      setCopied(done);
     } catch {
       setCopied("failed");
     }
@@ -40,6 +42,19 @@ export function DraftBox({ draft, title }: { draft: LeadDraft; title: string }) 
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-line p-3" aria-label={`Draft for ${title}`}>
       <h3 className="text-sm font-semibold">Draft message</h3>
+      {draft.subject ? (
+        <p className="break-words text-sm">
+          <span className="font-medium">Subject:</span> {draft.subject}
+        </p>
+      ) : null}
+      {draft.seen_line ? (
+        <p className="break-words text-sm">
+          {draft.seen_line}
+          <span className="ml-1.5 inline-block rounded bg-line/60 px-1.5 py-0.5 align-middle text-[11px] text-muted">
+            Opens the message
+          </span>
+        </p>
+      ) : null}
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1 text-xs text-muted">Pick a first line, then rewrite it in your own words.</legend>
         {draft.first_lines.slice(0, 2).map((line, i) => (
@@ -74,11 +89,20 @@ export function DraftBox({ draft, title }: { draft: LeadDraft; title: string }) 
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={copy} className={`${BUTTON} bg-accent text-accent-ink hover:opacity-90`}>
+        <button type="button" onClick={() => copy(draftMessage(draft, choice), "done")}
+          className={`${BUTTON} bg-accent text-accent-ink hover:opacity-90`}>
           Copy message<span className="sr-only">: {title}</span>
         </button>
+        {draft.subject ? (
+          <button type="button" onClick={() => copy(draft.subject ?? "", "subject")}
+            className={`${BUTTON} border border-line bg-card text-ink hover:bg-line/60`}>
+            Copy subject<span className="sr-only">: {title}</span>
+          </button>
+        ) : null}
         <span className="text-xs text-muted" aria-live="polite">
-          {copied === "done" ? "Copied. Edit it before you send." : copied === "failed" ? "Could not copy: select the text and copy it." : `${draft.words} words`}
+          {copied === "done" ? "Copied. Edit it before you send."
+            : copied === "subject" ? "Subject copied."
+            : copied === "failed" ? "Could not copy: select the text and copy it." : `${draft.words} words`}
         </span>
       </div>
     </section>
