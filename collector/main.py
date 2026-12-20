@@ -63,7 +63,12 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alert
         from collector.alerts import Ntfy
 
         lead_alerts = LeadAlerts(store, Ntfy.from_env(), os.environ.get("DASHBOARD_URL", "").strip() or None)
-    pipeline.leads = LeadPipeline(store, LeadChecker(chain, lead_cfg), lead_cfg, lead_alerts)
+    # M15: a short brief of a named business and a reply draft for the best leads.
+    from collector.pipeline.lead_drafts import LeadResearch
+
+    research = LeadResearch(store, chain, pagespeed_key=os.environ.get("PAGESPEED_API_KEY", "").strip() or None) \
+        if chain is not None else None
+    pipeline.leads = LeadPipeline(store, LeadChecker(chain, lead_cfg), lead_cfg, lead_alerts, research)
     free_text = {sid for sid, src in sources.items() if getattr(src, "free_text", False)}
 
     # Drafts (SPEC.md section 7). Templates are empty until the owner approves and seeds them.

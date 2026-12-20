@@ -54,7 +54,21 @@ class Store(Protocol):
     def count_lead_events(self, event: str, since: datetime) -> int: ...
     def count_leads(self, status: str) -> int: ...
     def top_new_leads(self, since: datetime, limit: int) -> list[dict[str, Any]]: ...
+    def leads_needing_draft(self, min_score: int, since: datetime, max_tries: int, limit: int) -> list[dict[str, Any]]: ...
+    def owner_projects(self) -> list[dict[str, Any]]: ...
+    def business_brief(self, host: str) -> dict[str, Any] | None: ...
+    def save_business_brief(self, host: str, brief: dict[str, Any]) -> None: ...
+    def save_lead_research(self, lead_id: str, *, brief: dict[str, Any] | None, draft: dict[str, Any] | None,
+                           tries: int | None, now: datetime) -> None:
+        """Saves a brief and a draft when given. tries is the draft tries so far (saved plus one),
+        or None when no draft was tried."""
 
+
+# What the brief and draft step reads of a lead.
+LEAD_RESEARCH_COLUMNS = (
+    "id,source,title,body,place,summary,work_kind,budget_text,deadline_text,route,score,"
+    "business_name,business_url,quote_expected,brief,draft_tries"
+)
 
 # Columns the model step needs to classify a saved job again.
 RECLASSIFY_COLUMNS = (
@@ -239,6 +253,38 @@ class SupabaseStore:
             "limit": str(limit),
         })
 
+    def leads_needing_draft(self, min_score: int, since: datetime, max_tries: int, limit: int) -> list[dict[str, Any]]:
+        return self.db.select("leads", {
+            "select": LEAD_RESEARCH_COLUMNS,
+            "status": "eq.new",
+            "draft_at": "is.null",
+            "draft_tries": f"lt.{max_tries}",
+            "score": f"gte.{min_score}",
+            "first_seen_at": f"gte.{since.isoformat()}",
+            "order": "score.desc,posted_at.desc",
+            "limit": str(limit),
+        })
+
+    def owner_projects(self) -> list[dict[str, Any]]:
+        return self.db.select("owner_projects", {"select": "*", "order": "id.asc"})
+
+    def business_brief(self, host: str) -> dict[str, Any] | None:
+        rows = self.db.select("business_briefs", {"select": "brief", "host": f"eq.{host}"})
+        return rows[0]["brief"] if rows else None
+
+    def save_business_brief(self, host: str, brief: dict[str, Any]) -> None:
+        self.db.insert("business_briefs", {"host": host, "brief": brief}, on_conflict="host", duplicates="ignore")
+
+    def save_lead_research(self, lead_id: str, *, brief: dict[str, Any] | None, draft: dict[str, Any] | None,
+                           tries: int | None, now: datetime) -> None:
+        values: dict[str, Any] = {} if tries is None else {"draft_tries": tries + 1}
+        if brief is not None:
+            values.update(brief=brief, brief_at=now.isoformat())
+        if draft is not None:
+            values.update(draft=draft, draft_at=now.isoformat())
+        if values:
+            self.db.update("leads", {"id": f"eq.{lead_id}"}, values)
+
 
 class MemoryStore:
     """In-memory stand-in with the same behaviour, for tests and dry runs."""
@@ -257,6 +303,8 @@ class MemoryStore:
         self.leads: list[dict[str, Any]] = []
         self.lead_events: list[dict[str, Any]] = []
         self.clock = lambda: datetime.now(timezone.utc)   # tests set a fixed time
+        self.projects: list[dict[str, Any]] = []
+        self.briefs: dict[str, dict[str, Any]] = {}
 
     def ensure_sources(self, defaults: dict[str, int], disabled: set[str] = frozenset(),
                        kinds: dict[str, str] | None = None) -> None:
@@ -427,3 +475,33 @@ class MemoryStore:
         rows.sort(key=lambda lead: str(lead.get("posted_at")), reverse=True)   # newer first among equals
         rows.sort(key=lambda lead: -lead["score"])
         return [{k: lead.get(k) for k in ("title", "place", "source", "score")} for lead in rows[:limit]]
+
+    def leads_needing_draft(self, min_score: int, since: datetime, max_tries: int, limit: int) -> list[dict[str, Any]]:
+        rows = [lead for lead in self.leads
+                if lead.get("status") == "new" and lead.get("draft_at") is None
+                and lead.get("draft_tries", 0) < max_tries and lead["score"] >= min_score
+                and lead["first_seen_at"] >= since]
+        rows.sort(key=lambda lead: str(lead.get("posted_at")), reverse=True)
+        rows.sort(key=lambda lead: -lead["score"])
+        cols = LEAD_RESEARCH_COLUMNS.split(",")
+        return [{k: lead.get(k, 0 if k == "draft_tries" else None) for k in cols} for lead in rows[:limit]]
+
+    def owner_projects(self) -> list[dict[str, Any]]:
+        return list(self.projects)
+
+    def business_brief(self, host: str) -> dict[str, Any] | None:
+        return self.briefs.get(host)
+
+    def save_business_brief(self, host: str, brief: dict[str, Any]) -> None:
+        self.briefs.setdefault(host, brief)
+
+    def save_lead_research(self, lead_id: str, *, brief: dict[str, Any] | None, draft: dict[str, Any] | None,
+                           tries: int | None, now: datetime) -> None:
+        for lead in self.leads:
+            if lead["id"] == lead_id:
+                if tries is not None:
+                    lead["draft_tries"] = tries + 1
+                if brief is not None:
+                    lead.update(brief=brief, brief_at=now)
+                if draft is not None:
+                    lead.update(draft=draft, draft_at=now)

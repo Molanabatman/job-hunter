@@ -275,7 +275,8 @@ test("only the service role can create review drafts", async () => {
 // ---- Project leads (migration 7) ----
 
 async function loadLeads() {
-  for (const f of ["20261216000005_job_feed.sql", "20261217000006_cooldown_evidence.sql", "20261220000007_leads.sql"]) {
+  for (const f of ["20261216000005_job_feed.sql", "20261217000006_cooldown_evidence.sql", "20261220000007_leads.sql",
+                   "20261220000008_lead_drafts.sql"]) {
     await db.exec(readFileSync(join(MIGRATIONS, f), "utf8"));
   }
   await db.exec(`insert into sources (id, interval_minutes, kind) values ('forum_a', 15, 'leads'), ('forum_b', 15, 'leads');`);
@@ -366,6 +367,62 @@ test("the public API roles cannot touch leads", async () => {
   assert.deepEqual(settings, [
     { key: "lead_alert_min_score", value: 70 },
     { key: "lead_alerts_daily_max", value: 5 },
+    { key: "lead_draft_min_score", value: 60 },
     { key: "lead_summary_hour", value: 21 },
   ]);
+});
+
+// ---- M15: drafts, briefs and the owner's projects (migration 8) ----
+
+function project(id, extra = {}) {
+  return {
+    id, title: `Made-up project ${id}`, link: `https://portfolio.example.com/${id}`, kinds: ["website"],
+    stack: ["Next.js"], built: "A made-up booking site.", price_min_usd: 300, price_max_usd: 900,
+    delivery_min_days: 5, delivery_max_days: 14, ...extra,
+  };
+}
+
+test("create_leads saves the business, the reply instruction and the quote flag", async () => {
+  await loadLeads();
+  await db.exec("set role service_role");
+  const row = leadRow("forum_a", "1", {
+    business_name: "Example Studio", business_url: "https://studio.example.com", reply_instruction: "Start with the word blue",
+    quote_expected: true,
+  });
+  await db.query("select * from create_leads($1::jsonb)", [JSON.stringify([row, leadRow("forum_a", "2", { fingerprint: "fp2" })])]);
+  const rows = (await db.query(
+    "select source_id, business_name, business_url, reply_instruction, quote_expected, draft, draft_tries from leads order by source_id")).rows;
+  assert.deepEqual(rows, [
+    { source_id: "1", business_name: "Example Studio", business_url: "https://studio.example.com",
+      reply_instruction: "Start with the word blue", quote_expected: true, draft: null, draft_tries: 0 },
+    { source_id: "2", business_name: null, business_url: null, reply_instruction: null, quote_expected: false,
+      draft: null, draft_tries: 0 },
+  ]);
+});
+
+test("replace_owner_projects mirrors the file: adds, updates and removes", async () => {
+  await loadLeads();
+  await db.exec("set role service_role");
+  const load = async (rows) => (await db.query("select replace_owner_projects($1::jsonb) as n", [JSON.stringify(rows)])).rows[0].n;
+  assert.equal(await load([project("alpha"), project("beta")]), 2);
+  assert.equal(await load([project("beta", { title: "Renamed", stack: ["Django", "Postgres"] }), project("gamma")]), 2);
+  const rows = (await db.query("select id, title, stack from owner_projects order by id")).rows;
+  assert.deepEqual(rows, [
+    { id: "beta", title: "Renamed", stack: ["Django", "Postgres"] },
+    { id: "gamma", title: "Made-up project gamma", stack: ["Next.js"] },
+  ]);
+  await assert.rejects(load([project("Bad Id")]), { code: "23514" });
+  await assert.rejects(load([project("delta", { link: "javascript:alert(1)" })]), { code: "23514" });
+  await assert.rejects(load([project("delta", { price_min_usd: 900, price_max_usd: 300 })]), { code: "23514" });
+});
+
+test("the public API roles cannot touch projects or briefs", async () => {
+  await loadLeads();
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select * from owner_projects"), { code: "42501" });
+    await assert.rejects(db.query("select * from business_briefs"), { code: "42501" });
+    await assert.rejects(db.query("select replace_owner_projects('[]')"), { code: "42501" });
+    await db.exec("reset role");
+  }
 });

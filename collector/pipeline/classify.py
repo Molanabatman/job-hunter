@@ -183,22 +183,35 @@ class BadAnswer(Exception):
     pass
 
 
-def parse_answer(text: str) -> list[dict[str, Any]]:
+def _load_json(text: str) -> Any:
+    """The JSON in a model's answer, without code fences or text around it."""
     t = (text or "").strip()
     if t.startswith("```"):
         t = re.sub(r"^```[A-Za-z]*\s*", "", t)
         t = re.sub(r"\s*```\s*$", "", t)
     try:
-        data = json.loads(t)
+        return json.loads(t)
     except ValueError:
         starts = [i for i in (t.find("{"), t.find("[")) if i >= 0]
         end = max(t.rfind("}"), t.rfind("]"))
         if not starts or end < 0:
             raise BadAnswer() from None
         try:
-            data = json.loads(t[min(starts):end + 1])
+            return json.loads(t[min(starts):end + 1])
         except ValueError:
             raise BadAnswer() from None
+
+
+def parse_object(text: str) -> dict[str, Any]:
+    """One JSON object from a model's answer (the brief and draft steps)."""
+    data = _load_json(text)
+    if not isinstance(data, dict):
+        raise BadAnswer()
+    return data
+
+
+def parse_answer(text: str) -> list[dict[str, Any]]:
+    data = _load_json(text)
     if isinstance(data, dict):
         data = data.get("posts", data.get("results"))
     if not isinstance(data, list):

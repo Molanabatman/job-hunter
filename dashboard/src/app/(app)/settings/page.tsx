@@ -319,6 +319,28 @@ async function SettingsContent() {
         </Card>
       </Section>
 
+      <Section title="Drafts for project leads">
+        <p className="mb-2 text-sm text-muted">
+          Good leads get a short draft and, when the post links its business site, a brief of that site. Drafts use only the facts in your projects file. Nothing is ever sent: you copy, edit and send each one yourself.
+        </p>
+        <Card>
+          <Row>
+            <SettingField
+              settingKey="lead_draft_min_score"
+              label="Lowest score for a draft"
+              hint="Leads at or above this score get a draft, up to 4 each run. From 0 to 100."
+              value={settings.lead_draft_min_score}
+              kind="number"
+              min={0}
+              max={100}
+              step={1}
+              inputMode="numeric"
+              suffix="points"
+            />
+          </Row>
+        </Card>
+      </Section>
+
       <Section title="Alerts in this browser">
         <div className="rounded-lg border border-line bg-card p-3">
           <AlertSwitches />

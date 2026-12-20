@@ -47,6 +47,9 @@ Run these from the repo root, unless a line says otherwise.
 | Try one source live, saving nothing | `.venv/Scripts/python -m collector.try_source hn` |
 | Try lead sources live with the AI lead check, saving nothing (prints leads in your terminal only) | `.venv/Scripts/python scripts/try_leads.py wordpress_jobs` |
 | Send one test phone alert (ntfy) | `.venv/Scripts/python scripts/ntfy_test.py` |
+| Check your projects file (`private/projects.yaml`, format in `config/projects.example.yaml`) | `.venv/Scripts/python scripts/load_projects.py --check` |
+| Load your projects file into the database (only once it says `approved: true`) | `.venv/Scripts/python scripts/load_projects.py` |
+| Write the gig kit (Fiverr gigs, Upwork profile, LinkedIn Service Page) into `private/gig_kit.md` | `.venv/Scripts/python scripts/gig_kit.py` |
 | Full run, saving nothing | `.venv/Scripts/python -m collector.main --dry-run` |
 | Success rate per source | `.venv/Scripts/python scripts/source_report.py --days 3` |
 | Preview draft recovery for jobs from the last 48 hours | `.venv/Scripts/python scripts/backfill_drafts.py --dry-run` |

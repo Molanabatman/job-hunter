@@ -135,22 +135,83 @@ function lead(n: number, l: Partial<Lead>): Lead {
     status: "new",
     status_at: null,
     answered_at: null,
+    business_name: null,
+    business_url: null,
+    reply_instruction: null,
+    brief: null,
+    draft: null,
     ...l,
   };
 }
+
+// A made-up brief and drafts (portfolio.example.com stands in for the owner's projects file).
+const SHOP_BRIEF: Lead["brief"] = {
+  host: "shop.example.com",
+  url: "https://shop.example.com/",
+  lines: [
+    { label: "Sells", text: "Handmade candles and gift boxes", url: "https://shop.example.com/" },
+    { label: "Customers", text: "Gift buyers ordering online", url: "https://shop.example.com/about" },
+    { label: "Problem", text: "The checkout page asks for an account before payment", url: "https://shop.example.com/checkout" },
+    { label: "Built with", text: "WordPress", url: "https://shop.example.com/" },
+    { label: "Built with", text: "WooCommerce", url: "https://shop.example.com/" },
+    { label: "Contact", text: "Contact form", url: "https://shop.example.com/contact" },
+    { label: "Mobile scores", text: "speed 38/100, SEO 91/100", url: "https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fshop.example.com%2F" },
+  ],
+  contact: { kind: "form", value: "Contact form", url: "https://shop.example.com/contact" },
+  speed: { performance: 38, seo: 91, url: "https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fshop.example.com%2F" },
+  pages: ["https://shop.example.com/", "https://shop.example.com/about", "https://shop.example.com/contact"],
+  stopped: null,
+  read_at: ago(15),
+};
+
+const SHOP_DRAFT: Lead["draft"] = {
+  first_lines: [
+    "A checkout that fails on mobile usually loses the sale at the payment step, so I'd start by testing that on a real phone.",
+    "Your checkout asks for an account before payment; letting guests pay first often fixes mobile drop-off on its own.",
+  ],
+  first_line_source: "post",
+  parts: [
+    { text: "I built a WooCommerce shop with a one-page checkout and card payments. https://portfolio.example.com/shop-checkout", source: "project:shop-checkout" },
+    { text: "How I'd do it: 1) Reproduce the mobile failure and read the error logs. 2) Fix it and enable guest checkout. 3) Cut slow plugins and test the speed again.", source: "post" },
+  ],
+  project_id: "shop-checkout",
+  words: 74,
+  model: "gemini:flash-lite",
+  made_at: ago(14),
+};
 
 export const FIXTURE_LEADS: Lead[] = [
   lead(1, { score: 92, alerted_at: ago(20), source: "wordpress_jobs", place: "jobs.wordpress.net",
     title: "WooCommerce checkout fix and speed-up", work_kind: "website", budget_text: "$800 - $1,200 USD", budget_usd: 1200,
     summary: "Fix a failing mobile checkout and speed up a WooCommerce shop.", route: "email_or_form",
     route_detail: "shop-jobs@example.com", replies: null, deadline_text: "Within two weeks",
-    body: "Company: Example Shop\nJob type: Project\nBudget: $800 - $1,200 USD\n\nOur checkout fails on mobile. We need it fixed and the shop made faster." }),
+    body: "Company: Example Shop\nJob type: Project\nBudget: $800 - $1,200 USD\n\nOur checkout fails on mobile. We need it fixed and the shop made faster. Site: https://shop.example.com",
+    business_name: "Example Shop", business_url: "https://shop.example.com/", brief: SHOP_BRIEF, draft: SHOP_DRAFT }),
   lead(2, { score: 81, title: "[Hiring] n8n workflow to sync orders to a sheet", work_kind: "automation", place: "r/example_automation",
     summary: "An n8n flow that copies new shop orders into a spreadsheet and sends a daily email.", budget_text: "$40/hr", budget_usd: 40,
-    budget_type: "hourly", route: "reply_on_post", other_urls: ["https://other.example.com/p/2"] }),
+    budget_type: "hourly", route: "reply_on_post", other_urls: ["https://other.example.com/p/2"],
+    reply_instruction: "Start your reply with the word pineapple",
+    draft: {
+      first_lines: [
+        "Copying new orders into a sheet is a good first n8n flow; the daily email can read the same sheet.",
+        "Should the daily email list every order, or only totals per product?",
+      ],
+      first_line_source: "post",
+      parts: [
+        { text: "I built an n8n flow that copies shop orders into a shared sheet within a minute. https://portfolio.example.com/order-sync", source: "project:order-sync" },
+        { text: "Which shop platform are the orders coming from?", source: "post" },
+      ],
+      project_id: "order-sync",
+      words: 49,
+      model: "openrouter:free",
+      made_at: ago(40),
+    } }),
   lead(3, { score: 74, title: "Looking for someone to build an AI receptionist", work_kind: "ai_automation", source: "reddit_phrases",
     place: "r/example_smallbusiness", summary: "A voice agent that answers calls and books appointments for a clinic.",
-    budget_text: null, budget_usd: null, budget_type: null, location_limit: "EST overlap", flags: ["location_limit"] }),
+    budget_text: null, budget_usd: null, budget_type: null, location_limit: "EST overlap", flags: ["location_limit"],
+    business_url: "https://clinic.example.org/",
+    brief: { host: "clinic.example.org", url: "https://clinic.example.org/", lines: [], contact: null, speed: null, pages: [],
+      stopped: "robots", read_at: ago(60) } }),
   lead(4, { score: 52, title: "need app dev", work_kind: "mobile_app", summary: "A mobile app; few details given.", budget_text: null,
     budget_usd: null, budget_type: null, flags: ["vague"], replies: 14 }),
   lead(5, { score: 38, title: "Website for my agency (bids only)", route: "bid_only", work_kind: "website",

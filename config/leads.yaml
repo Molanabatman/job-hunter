@@ -90,3 +90,70 @@ currency_to_usd:
   PKR: 0.0036
   AED: 0.27
   SGD: 0.74
+
+# Links that are never a business's own site: marketplaces, social networks, forms,
+# files, meeting tools and link shorteners. A post's link to one of these (or a
+# subdomain) is not used as the business website for the brief.
+not_business_hosts:
+  - reddit.com
+  - redd.it
+  - upwork.com
+  - freelancer.com
+  - fiverr.com
+  - peopleperhour.com
+  - guru.com
+  - linkedin.com
+  - lnkd.in
+  - facebook.com
+  - fb.com
+  - fb.me
+  - instagram.com
+  - x.com
+  - twitter.com
+  - t.me
+  - telegram.me
+  - wa.me
+  - whatsapp.com
+  - discord.gg
+  - discord.com
+  - youtube.com
+  - youtu.be
+  - tiktok.com
+  - google.com
+  - forms.gle
+  - goo.gl
+  - calendly.com
+  - cal.com
+  - typeform.com
+  - jotform.com
+  - tally.so
+  - airtable.com
+  - notion.so
+  - notion.site
+  - github.com
+  - gitlab.com
+  - bitbucket.org
+  - loom.com
+  - imgur.com
+  - figma.com
+  - dropbox.com
+  - wetransfer.com
+  - medium.com
+  - substack.com
+  - wordpress.org
+  - wordpress.net
+  - n8n.io
+  - make.com
+  - zapier.com
+  - bubble.io
+  - shopify.com
+  - bit.ly
+  - tinyurl.com
+  - linktr.ee
+  - recruiterflow.com
+  - greenhouse.io
+  - lever.co
+  - ashbyhq.com
+  - workable.com
+  - indeed.com
+  - glassdoor.com

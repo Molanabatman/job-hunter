@@ -1,0 +1,33 @@
+# The format of the owner's projects file (SCOPE.md section 5). Everything here is MADE UP.
+#
+# The real file is private/projects.yaml (git-ignored, never committed). Copy this file
+# there, replace every project with a real one, and set approved: true once every line
+# is true. Then load it:  .venv/Scripts/python scripts/load_projects.py
+#
+# Drafts and the gig kit may only state what this file says. No other claim about the
+# owner is ever written: no years, no client counts, no skills that are not listed here.
+
+approved: false
+
+projects:
+  - id: studio-booking                 # lowercase letters, digits, - or _
+    title: Booking website for a small fitness studio
+    link: https://portfolio.example.com/studio-booking   # a page the client can open
+    kinds: [website, fullstack]        # from config/leads.yaml work_kinds
+    stack: [Next.js, Stripe, PostgreSQL]
+    built: >-
+      Class timetable, online booking and card payments, with reminder emails
+      and an admin page for the owner.
+    price_usd: [500, 1200]             # what similar work costs: [min, max], or one number
+    delivery_days: [7, 14]             # [min, max] days, or one number
+
+  - id: order-sync-flow
+    title: n8n flow that copies shop orders into a spreadsheet
+    link: https://portfolio.example.com/order-sync
+    kinds: [automation]
+    stack: [n8n, Google Sheets, Shopify]
+    built: >-
+      New orders land in a shared sheet within a minute, and a daily summary
+      email goes to the team.
+    price_usd: [150, 400]
+    delivery_days: [2, 5]

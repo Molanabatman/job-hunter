@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { leadActionAction } from "@/app/actions";
-import { ROUTE_LABELS, WORK_KIND_LABELS, type Lead, type LeadAction, type LeadStatus } from "@/lib/data";
+import { ROUTE_LABELS, WORK_KIND_LABELS, type Brief, type Lead, type LeadAction, type LeadStatus } from "@/lib/data";
 import { ago } from "@/lib/format";
+import { DraftBox } from "./draft-box";
 import { webUrl } from "./job-card";
 import { StatusButton } from "./status-button";
 
@@ -60,6 +61,50 @@ function hostName(href: string): string {
   } catch {
     return href;
   }
+}
+
+const STOPPED: Record<NonNullable<Brief["stopped"]>, string> = {
+  robots: "The site's robots.txt does not allow reading it.",
+  not_allowed: "The site's address is not one the brief may read.",
+  unreadable: "The site could not be read in time.",
+  unreachable: "The site did not answer.",
+};
+
+/** The business brief: what the business's own site shows. Every line links its page. */
+function BriefBox({ brief, name }: { brief: Brief; name: string | null }) {
+  const lines = brief.lines.filter((l) => l.text);
+  return (
+    <details className="text-sm">
+      <summary className="min-h-8 cursor-pointer text-muted">
+        Business brief: {name ? `${name} (${brief.host})` : brief.host}
+      </summary>
+      <div className="mt-1 flex flex-col gap-1 rounded-lg bg-line/30 p-3">
+        {brief.stopped ? <p className="text-muted">{STOPPED[brief.stopped] ?? "The site was not read."}</p> : null}
+        {!brief.stopped && lines.length === 0 ? <p className="text-muted">Nothing useful on the site&apos;s pages.</p> : null}
+        {lines.length > 0 ? (
+          <ul className="flex flex-col gap-1">
+            {lines.map((line, i) => {
+              const href = webUrl(line.url);
+              return (
+                <li key={i} className="break-words">
+                  <span className="font-medium">{line.label}:</span> {line.text}
+                  {href ? (
+                    <>
+                      {" "}
+                      <a href={href} target="_blank" rel="noopener noreferrer" className={`text-xs ${LINK}`}>
+                        source<span className="sr-only">: {line.label}</span>
+                      </a>
+                    </>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        <p className="text-xs text-muted">Read {ago(brief.read_at)}. Only the business&apos;s public pages.</p>
+      </div>
+    </details>
+  );
 }
 
 /** The buttons each tab offers, left to right, after "Open post". */
@@ -134,6 +179,13 @@ export function LeadCard({ lead }: { lead: Lead }) {
         ) : null}
       </p>
 
+      {lead.reply_instruction ? (
+        <p className="break-words rounded-md bg-warn-bg px-2 py-1 text-sm text-warn">
+          <span className="font-medium">The post asks:</span> &ldquo;{lead.reply_instruction}&rdquo;. The draft ignores
+          it: add it yourself if you reply.
+        </p>
+      ) : null}
+
       {otherUrls.length > 0 ? (
         <p className="break-words text-xs text-muted">
           Also posted at:{" "}
@@ -147,6 +199,10 @@ export function LeadCard({ lead }: { lead: Lead }) {
           ))}
         </p>
       ) : null}
+
+      {lead.brief ? <BriefBox brief={lead.brief} name={lead.business_name} /> : null}
+
+      {lead.draft && lead.status === "new" ? <DraftBox draft={lead.draft} title={lead.title} /> : null}
 
       <details className="text-sm">
         <summary className="min-h-8 cursor-pointer text-muted">Full post</summary>

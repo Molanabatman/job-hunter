@@ -505,6 +505,34 @@ export const WORK_KIND_LABELS: Record<string, string> = {
   seo: "SEO", other: "Other software",
 };
 
+/** One line of a business brief (SCOPE.md section 5): every line links the page it came from. */
+export type BriefLine = { label: string; text: string; url: string };
+
+/** What the collector read on the business's own site (collector/pipeline/brief.py). */
+export type Brief = {
+  host: string;
+  url: string;
+  lines: BriefLine[];
+  contact: { kind: "email" | "form" | "page" | "social"; value: string; url: string } | null;
+  speed: { performance: number | null; seo: number | null; url: string } | null;
+  pages: string[];
+  stopped: "robots" | "not_allowed" | "unreadable" | "unreachable" | null;
+  read_at: string;
+};
+
+/** A first-message draft (collector/pipeline/lead_drafts.py). Each part says where it came from:
+ * "post" (the client's own words) or "project:<id>" / "project:<id>:price" (the projects file). */
+export type DraftPart = { text: string; source: string };
+export type LeadDraft = {
+  first_lines: string[];
+  first_line_source: string;
+  parts: DraftPart[];
+  project_id: string | null;
+  words: number;
+  model: string;
+  made_at: string;
+};
+
 export type Lead = {
   id: string;
   source: string;
@@ -531,12 +559,17 @@ export type Lead = {
   status: LeadStatus;
   status_at: string | null;
   answered_at: string | null;
+  business_name: string | null;
+  business_url: string | null;
+  reply_instruction: string | null;
+  brief: Brief | null;
+  draft: LeadDraft | null;
 };
 
 const LEAD_COLUMNS =
   "id,source,url,place,title,body,posted_at,first_seen_at,replies,other_urls,work_kind,summary," +
   "budget_text,budget_usd,budget_type,deadline_text,location_limit,flags,route,route_detail,score," +
-  "alerted_at,status,status_at,answered_at";
+  "alerted_at,status,status_at,answered_at,business_name,business_url,reply_instruction,brief,draft";
 
 function compareLeads(status: LeadStatus) {
   return (a: Lead, b: Lead) =>
@@ -608,6 +641,7 @@ export type Settings = {
   lead_alert_min_score: number;
   lead_alerts_daily_max: number;
   lead_summary_hour: number;
+  lead_draft_min_score: number;
 };
 
 export type BlockKind = "company" | "domain" | "email";
@@ -631,6 +665,7 @@ const SETTING_DEFAULTS: Settings = {
   lead_alert_min_score: 70,
   lead_alerts_daily_max: 5,
   lead_summary_hour: 21,
+  lead_draft_min_score: 60,
 };
 
 /** Turn one stored value into its typed form, or throw with a reason the Settings page can show. */
@@ -662,6 +697,11 @@ function checkSetting<K extends keyof Settings>(key: K, raw: unknown): Settings[
     case "lead_alerts_daily_max": {
       const n = num(raw);
       if (!Number.isInteger(n) || n < 0 || n > 20) throw new Error("Alerts a day must be a whole number from 0 to 20.");
+      return n as Settings[K];
+    }
+    case "lead_draft_min_score": {
+      const n = num(raw);
+      if (!Number.isInteger(n) || n < 0 || n > 100) throw new Error("The draft score must be a whole number from 0 to 100.");
       return n as Settings[K];
     }
     case "lead_summary_hour": {

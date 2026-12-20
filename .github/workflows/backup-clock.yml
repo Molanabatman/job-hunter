@@ -60,4 +60,5 @@ jobs:
           APIFY_TOKEN3: ${{ secrets.APIFY_TOKEN3 }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }}
+          PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }}
         run: python -m collector.main --trigger "$TRIGGER" 2>&1 | python -m collector.log_guard

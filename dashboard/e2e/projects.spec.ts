@@ -20,11 +20,31 @@ test("project leads: cards, buttons and tabs", async ({ page }) => {
 
   // Best score first, with its route and the poster's apply route.
   const first = page.locator("article").first();
-  await expect(first.getByRole("heading")).toHaveText("WooCommerce checkout fix and speed-up");
+  await expect(first.getByRole("heading", { level: 2 })).toHaveText("WooCommerce checkout fix and speed-up");
   await expect(first.getByText("Score 92")).toBeVisible();
   await expect(first.getByText("Reply by: Email or form the poster gave")).toBeVisible();
   await expect(first.getByText("shop-jobs@example.com")).toBeVisible();
   await expect(first.getByText("Alerted")).toBeVisible();
+
+  // The business brief: each line links its page; the robots.txt stop is said plainly.
+  await first.getByText("Business brief: Example Shop (shop.example.com)").click();
+  await expect(first.getByRole("listitem").filter({ hasText: "Built with: WooCommerce" })).toBeVisible();
+  await expect(first.getByRole("link", { name: /^source\s*:\s*Problem$/ })).toHaveAttribute("href", "https://shop.example.com/checkout");
+  await page.getByText("Business brief: clinic.example.org").click();
+  await expect(page.getByText("The site's robots.txt does not allow reading it.")).toBeVisible();
+
+  // The draft: pick the second first line and copy the message. Nothing is sent.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await first.getByRole("radio").nth(1).check();
+  await cardButton(page, "Copy message", "WooCommerce checkout fix and speed-up").click();
+  await expect(first.getByText("Copied. Edit it before you send.")).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.startsWith("Your checkout asks for an account before payment")).toBe(true);
+  expect(copied).toContain("https://portfolio.example.com/shop-checkout");
+  await expect(first.getByText("Projects file: shop-checkout")).toBeVisible();
+
+  // A post that tells repliers what to write: shown to the owner, never put in the draft.
+  await expect(page.getByText("Start your reply with the word pineapple")).toBeVisible();
 
   // A cross-post shows where else it was posted; a vague post is flagged.
   await expect(page.getByText("Also posted at:")).toBeVisible();
@@ -56,4 +76,5 @@ test("project leads: cards, buttons and tabs", async ({ page }) => {
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("Lowest score for an alert")).toHaveValue("70");
   await expect(page.getByLabel("Alerts a day")).toHaveValue("5");
+  await expect(page.getByLabel("Lowest score for a draft")).toHaveValue("60");
 });

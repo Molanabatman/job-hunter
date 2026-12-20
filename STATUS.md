@@ -4,7 +4,7 @@ Last updated 20 Dec 2026.
 
 ## Start here (handover)
 
-M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13 and M14 are committed on the local branch `phase2`; the owner asked on 20 Dec to build on to M17 and take every check and approval at the end. Nothing is released until M14 to M17 (project hunting) are built: M13 to M17 go live together (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
+M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13, M14 and M15 are committed on the local branch `phase2`; the owner asked on 20 Dec to build on to M17 and take every check and approval at the end. Nothing is released until M14 to M17 (project hunting) are built: M13 to M17 go live together (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
 
 | Part | State now |
 |---|---|
@@ -50,7 +50,11 @@ The owner asked on 20 Dec to keep building and to collect every check, approval 
 - **M14 forums:** choose an option in the problem note "The n8n and Make forums forbid automated reading" (recommended: the forums' own emails).
 - **M14 check:** the test alert on the phone; `scripts/try_leads.py` lists real requests; the Projects page on made-up data.
 - **Security:** reset the live Apify account's proxy password (it showed once in a local tool output on 20 Dec; it is in no file, log or commit).
-- **Housekeeping:** copy the changed `.env` to the private repo. At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`.
+- **M15 projects file:** `private/projects.yaml` is pre-filled from the facts in `CONTEXT.md`. Fill every TODO (links, stacks, price ranges, delivery times; none were guessed), delete anything not to cite, set `approved: true`, then run `scripts/load_projects.py --check` and `scripts/gig_kit.py`.
+- **M15 PageSpeed key (free):** Google Cloud console, a project, "APIs & Services", enable "PageSpeed Insights API", "Credentials", "Create credentials", "API key", restrict it to that API. Put it in `.env` as `PAGESPEED_API_KEY`. Without it briefs have no speed scores (Google gives keyless calls no quota).
+- **M15 Fiverr:** open a seller account and post up to four gigs from `private/gig_kit.md`, by hand.
+- **M15 check:** `scripts/try_leads.py wordpress_jobs --drafts 10` prints 10 drafts for real posts; read them (specific, true, human). Read `private/gig_kit.md`: every claim true.
+- **Housekeeping:** copy the changed `.env` and the new `private/projects.yaml` to the private repo. At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY`; migration 8 and `scripts/load_projects.py`.
 
 ### Decisions waiting for the owner
 
@@ -98,7 +102,7 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 | M12 Replies and bounces | No. Only if the owner says yes. | |
 | M13 Finish pending work | Done; committed on local `phase2`; released with M14 to M17. | |
 | M14 Project hunting core | Built on `phase2`, except the forum readers (problem note). Live Reddit test waits for the cost approval. | Pending (asked at the end) |
-| M15 First-message drafts and the gig kit | Not started. | |
+| M15 First-message drafts and the gig kit | Built on `phase2`. Real drafts and the gig kit wait for the owner's projects file. | Pending (asked at the end) |
 | M16 More lead sources | Not started. | |
 | M17 The Upwork lane | Not started. | |
 | M18 to M21 | Not started. See `SCOPE.md`. | |
@@ -245,7 +249,7 @@ These choices explain how the current code differs from the original spec. The o
 - **Sending.** Test mode unless `SEND_MODE` is exactly `live`, so a typo or a missing value cannot send for real. A test email goes to your own address with the real recipient in the subject (`[Test for ...]`), and the draft stays ready. The CV is fetched after `claim_send`, so the attached file is the one the claim saw. A failed send saves a short reason with the SMTP code on the draft (never the server's text); a dropped connection says to check the Sent folder before retrying, because the email may have gone out. A send that never finished stays `sending` (it still counts for the cap and the one-per-address rule) and is shown on Ready to send. The one-per-address override is a second, separate click after the refusal. The From name comes from the `sender_name` setting.
 - **Settings limits.** Daily cap 0 to 50, gap 45 to 3600 seconds, source interval 5 to 1440 minutes, Apify cap 0 to 100 dollars. A template must keep `{greeting}`.
 
-### Project leads (M14, in progress)
+### Project leads (M14)
 
 - **Leads are separate from jobs.** A source with `kind = "leads"` skips the job rules and job model step; `collector/pipeline/leads.py` screens, checks, scores and saves it. Tables `leads` and `lead_events` (migration 7) keep the leads and the outcome log; the dashboard and the collector reach them through database functions only.
 - **AI lead check.** Runs before the job model step (leads go stale within the hour), batches of 10 through the same provider chain. Code checks each answer: a budget whose digits are not in the post is dropped; an email or link must be in the post; summaries hold no address or link. A post with no model answer is neither saved nor marked seen, so the next run tries it again.
@@ -260,6 +264,16 @@ These choices explain how the current code differs from the original spec. The o
 - **Backups for alerts.** The dashboard's Chrome notifications cover new leads too. True web push and a Gmail backup are built only if ntfy fails in use.
 - **Not in M14:** pruning old leads (M20); Airtable and Bubble forums (optional, not built).
 - **Seen on a real listing:** a post planted a line telling AI tools to change one word in the reply. M15's drafts must ignore instructions inside posts, and show the owner any word a post asks applicants to include.
+
+### Drafts and briefs for leads (M15)
+
+- **The projects file.** `private/projects.yaml` (format: `config/projects.example.yaml`); `scripts/load_projects.py` checks it and, once `approved: true`, mirrors it into `owner_projects` (migration 8) through `replace_owner_projects`. Errors name the project and field, never the private text.
+- **New lead fields.** The lead check also returns the business name (kept only if the post contains it), the business's own site (only a link in the post, and never a marketplace, social network, form or file host: `not_business_hosts` in `config/leads.yaml`) and any instruction the post gives repliers (at most 25 words, no addresses). The instruction is shown to the owner on the card and never followed by the draft. Sources set `quote_expected` where a place expects a price in the first message (marketplaces, M16 and M17).
+- **When.** After each run's leads are saved and before alerts: up to 4 new leads with score at least `lead_draft_min_score` (60, Settings), found in the last 24 hours, within 100 seconds of the run's model budget. A refused draft is tried in at most 3 runs. With no projects loaded, briefs still run and drafts wait without using up their tries. An alert says "Draft ready" when there is one.
+- **The brief** (`collector/pipeline/brief.py`): robots.txt first (missing: allowed; server error or odd answer: nothing read); public addresses only, ports 80 and 443, at most 3 redirects within the same site, 1.5 MB a page, 5 pages (home, then contact, about, services, pricing, products). Tools from signs in the HTML; the model writes what the business sells, to whom and up to two visible problems, each tied to a page the code checks. Contact route: a role address (info@, hello@...) at the site's own domain, else the contact form, the contact page, or a social business page. **An address in a person's name is never kept**: the contact page is given instead. Briefs are saved per site (`business_briefs`) and shared by every lead from it. A site that blocks reading says so on the card.
+- **The draft** (`collector/pipeline/lead_drafts.py`): two first lines, one project with its link (added by code, not the model), a plan of 2 or 3 steps or one question, and a price only where the place expects one. Code checks: whole numbers only from the post, brief or project; tools (React, n8n, Shopify...) only where the post, brief or chosen project names them; prices and days inside the project's ranges; no greeting, stock opener ("You need", "I can help"...), claims of years, ratings or guarantees, links or addresses; 35 to 110 words. A refused draft does not park the provider.
+- **The gig kit** (`scripts/gig_kit.py`): up to four gigs for the kinds most common in the leads (from the database when it can be read; before the release, the kinds the projects file covers most), each with title, tags, description, three packages inside the projects' ranges and 3 to 5 questions; the Upwork Catalog title; the Upwork profile and LinkedIn Service Page. Same claim checks, plus no links or domains (Fiverr forbids them in gig text). Written only inside `private/`.
+- **Dashboard.** The lead card shows the post's reply instruction, the brief (each line links its page) and the draft with a first-line choice, source tags and "Copy message". Settings has the draft score.
 
 ### Dashboard
 

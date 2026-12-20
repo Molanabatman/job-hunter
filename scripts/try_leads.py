@@ -3,8 +3,10 @@
     .venv/Scripts/python scripts/try_leads.py wordpress_jobs
     .venv/Scripts/python scripts/try_leads.py reddit_hiring,reddit_phrases --apify-account 3
 
-For the owner's checks (SCOPE.md section 6, M14). It prints post titles, summaries and reply
-routes to your own terminal, so never run it in a workflow (run logs are public).
+For the owner's checks (SCOPE.md section 6, M14 and M15). It prints post titles, summaries,
+reply routes, business briefs and draft messages to your own terminal, so never run it in a
+workflow (run logs are public). Drafts use private/projects.yaml (approved or not: nothing is
+saved or sent here); --drafts sets how many of the best leads get one (default 4).
 The Reddit sources cost Apify credit: about $0.0006 a run. --apify-account picks which of the
 three Apify accounts pays for this test (SCOPE.md section 3: tests go on account 3).
 No phone alert is sent and nothing is written to the database.
@@ -35,6 +37,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-model", action="store_true", help="screen only, no AI lead check")
     parser.add_argument("--max-age-hours", type=float, help="look further back than config/leads.yaml (test only)")
     parser.add_argument("--show", type=int, default=40)
+    parser.add_argument("--drafts", type=int, default=4, help="best leads that get a brief and a draft")
+    parser.add_argument("--draft-min-score", type=int, default=60)
+    parser.add_argument("--projects", type=Path, default=ROOT / "private" / "projects.yaml")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
@@ -59,10 +64,23 @@ def main(argv: list[str] | None = None) -> int:
 
         reddit_leads.load_config = on_account
 
-    store = MemoryStore()
+    store = MemoryStore(settings={"lead_draft_min_score": args.draft_min_score})
     pipeline = build_pipeline(store, sources, use_model=not args.no_model, alerts=False)
     if args.max_age_hours:
         pipeline.leads.config.max_age_hours = args.max_age_hours
+    research = pipeline.leads.research
+    if research is not None:
+        from collector.projects import ProjectsFileError, load_file
+
+        try:
+            approved, projects = load_file(args.projects, set(pipeline.leads.config.work_kinds))
+            store.projects = [p.row() for p in projects]
+            print(f"projects file: {len(projects)} projects{'' if approved else ' (not approved yet)'}")
+        except ProjectsFileError as exc:
+            print(f"projects file: {exc}: drafts are skipped, briefs still run")
+        research.max_per_run = args.drafts
+        research.budget_seconds = 30.0 * args.drafts
+        research.chain.deadline += 30.0 * args.drafts        # room for the drafts on top of the lead check
     result = run_collector(store, {sid: sources[sid] for sid in wanted}, "manual", only=wanted, pipeline=pipeline)
 
     print()
@@ -91,6 +109,25 @@ def main(argv: list[str] | None = None) -> int:
         print(f"      {lead['url']}")
         for other in lead.get("other_urls") or []:
             print(f"      also at {other}")
+        if lead.get("reply_instruction"):
+            print(f"      THE POST ASKS: {lead['reply_instruction']}")
+        if lead.get("business_name") or lead.get("business_url"):
+            print(f"      business: {lead.get('business_name') or '-'} | {lead.get('business_url') or 'no site linked'}")
+        brief = lead.get("brief")
+        if brief:
+            print(f"      brief of {brief['host']}: {'stopped: ' + brief['stopped'] if brief.get('stopped') else str(len(brief['pages'])) + ' pages read'}")
+            for line in brief.get("lines") or []:
+                print(f"        {line['label']}: {line['text']}  <{line['url']}>")
+        draft = lead.get("draft")
+        if draft:
+            print(f"      DRAFT ({draft['words']} words, {draft['model']}):")
+            for n, first in enumerate(draft["first_lines"], 1):
+                print(f"        first line {n}: {first}")
+            for part in draft["parts"]:
+                print(f"        [{part['source']}] {part['text']}")
+        elif lead.get("draft_tries"):
+            print("      no draft: every answer failed the checks")
+        print()
     return 0
 
 
