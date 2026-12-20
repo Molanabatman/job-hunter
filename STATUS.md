@@ -29,13 +29,27 @@ Ready for that release:
 - `scripts/db_push.py` now finds `npx` on Windows.
 - Checks on 19 Dec: 1,507 Python tests, 21 database tests, 3 browser checks on made-up data, dashboard lint, type check and build all pass. The privacy scan of every changed file is clean. The migration dry run lists only migration 6. The read-only draft preview scanned 218 recent jobs and found none to backfill.
 
-Release steps, in order: apply migration 6; switch Remotive, Working Nomads and Remote OK off and Glassdoor on; set the daily cap to 50; commit and push; deploy the dashboard. The owner's check: tests pass, the dashboard is deployed, and Health shows the new source switches.
+### The M13 to M17 release (prepared 20 Dec, waiting for the owner)
+
+Checks on 20 Dec, on `phase2` at the M17 commit: 1,927 Python tests, 33 database tests and 4 browser checks on made-up data pass; dashboard lint, type check and build pass. The privacy scan of the whole tree and of all five commit messages is clean. The read-only migration dry run lists exactly migrations 6, 7, 8 and 9. `phase2` fast-forwards `main` (`d8f0afa`). No new dashboard setting is needed on Vercel.
+
+Before it, from the owner: the M14 to M17 checks, and the GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY` and `TAVILY_API_KEY` (a missing one only switches its feature off).
+
+Steps, in order, once the owner says go:
+
+1. Apply migrations 6 to 9 (`scripts/db_push.py`). They go first: the new collector needs the leads tables.
+2. Live settings: Remotive, Working Nomads and Remote OK off; Glassdoor on; daily cap 50.
+3. Fast-forward `main` to `phase2` and push. The collector picks it up within 5 minutes. New lead sources are added on its first run: the free ones (WordPress jobs, Freelancer.com, PeoplePerHour) start on, the paid ones (Reddit, Facebook groups, LinkedIn posts, Upwork) start off.
+4. Deploy the dashboard (README, "Deploy the dashboard").
+5. Once the projects file says `approved: true`: `scripts/load_projects.py`.
+6. Check: the tests workflow is green; Health shows a good run with the new sources; the Projects page loads.
+7. Switch on each paid source only after its cost is approved.
 
 ### Next steps, in order
 
 1. ~~Commit the M13 work on the local branch `phase2`.~~ Done 20 Dec. Push nothing (`CLAUDE.md`, "Release hold").
 2. ~~Build M14 (project hunting core), M15 (first-message drafts and the gig kit), M16 (more lead sources) and M17 (the Upwork lane).~~ Built 20 Dec; their laptop checks wait for the owner (below).
-3. With the owner's approval, release M13 to M17 together: the M13 steps above, plus the new migrations, source switches and secrets.
+3. With the owner's approval, release M13 to M17 together: the steps under "The M13 to M17 release".
 4. M18, the home LinkedIn worker, and the remaining milestones as `SCOPE.md` lists them.
 5. Last: correct the six CVs listed in private `CONTEXT.md` section 6, run `scripts/upload_cvs.py`, and go live only when the owner says "go live".
 
