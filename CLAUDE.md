@@ -2,7 +2,7 @@
 
 This repo is public. Before any work, read this file, `STATUS.md` (where the build is; begin at "Start here") and `SPEC.md` (what to build). Commands are in `README.md`.
 
-M0 to M11 are built and live in test mode. Phase 2 (M13 to M21, then go-live) is approved: its goals, ground rules and milestones are in `SCOPE.md`. The work left is listed in `STATUS.md` under "Next steps". Do not start the build again from M0.
+M0 to M11 are built and live in test mode. Phase 2 (M13 to M21, then go-live) is approved: its goals, ground rules and milestones are in `SCOPE.md`. M13 to M17 are built and committed on the local branch `phase2`, waiting for the owner's checks and the release. Start at `STATUS.md`, "Start here (handover)": it says what is running, what the owner still owes and what to do next. Do not start the build again from M0, and do not rebuild M13 to M17.
 
 - `SPEC.md` is the build spec and the source of truth. `SCOPE.md` (phase 2, approved 19 and 20 Dec 2026) wins where the two differ.
 - `CONTEXT.md` (private, never committed) holds the user's requirements, the job tracks, which CV goes with which track, the email templates, the facts that are safe to state, and the private details of the live system (accounts, the dashboard URL). Open the CV PDFs in `cvs/` only when you need what is in them.
@@ -19,6 +19,7 @@ A developer on Windows 11, Asia/Karachi time, comfortable with code. Talk in sho
 - Build the milestones in `SPEC.md` section 9 in order, one at a time. Phase 2 starts at M13.
 - Before each milestone, say in a few lines what you will build and what you need from the user.
 - After each milestone, run the tests yourself. Then tell the user exactly how to do the check listed for it in the spec, and stop. Start the next milestone only when the user says the check passed. Exception: M5's three-day LinkedIn log runs in the background while M6 and M7 go ahead.
+- **Phase 2 exception (owner, 20 Dec):** keep building instead of stopping at each check. Commit each milestone on `phase2` with its check pending, and collect every check, approval and decision into one short message at the end. Paid runs still need the owner's yes to their cost first.
 - Report what happened, including what failed. If a test fails or something was skipped, say so plainly.
 - Small implementation choices are yours to make. Record each one in `STATUS.md`.
 - Never change the design quietly. If something in the spec is wrong or does not work in practice, stop and write a problem note (below).

@@ -1,15 +1,33 @@
 # Status
 
-Last updated 20 Dec 2026.
+Last updated 22 Dec 2026.
 
 ## Start here (handover)
 
-M0 to M11 are built and live in test mode. The owner approved phase 2 (`SCOPE.md`) on 19 Dec and its project-hunting plan on 20 Dec: remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Its milestones, M13 to M21, are in `SCOPE.md` section 6 and, in short form, `SPEC.md` section 9. **M13 to M17 are committed on the local branch `phase2`; the owner asked on 20 Dec to build through M17 and take every check and approval at the end.** **Project hunting (M14 to M17) is built. M13 to M17 go live together once the owner approves the release (owner's decision, 20 Dec).** The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
+**A new session reads, in this order:** this section; "Waiting for the owner" below; `CLAUDE.md` (the rules); `SCOPE.md` (phase 2; it wins over `SPEC.md`). Private details are in `CONTEXT.md`, section "Handover, 22 Dec 2026". Do not plan or build M13 to M17 again: they are done.
+
+**Where things stand (22 Dec 2026):**
+
+- M0 to M11 are built and live in test mode. The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
+- Phase 2 (`SCOPE.md`, approved 19 and 20 Dec): remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Milestones M13 to M21 are in `SCOPE.md` section 6.
+- **M13 to M17 are built, tested and committed on the local branch `phase2`.** Nothing is pushed, migrated or deployed: the release hold stays until the owner says "release". The release is prepared (below).
+- **How the owner wants to work (20 Dec):** keep building without stopping at each milestone's check; collect every check, approval and decision into one short message at the end. The owner is busy with job interviews: short, plain words.
+- **Paid tests:** the owner approved the four planned paid tests on 20 Dec and they ran the same day (about $0.11 of free credit; results under "Tests run on 20 Dec"). The monthly costs of the paid sources are **not** approved yet: ask at the release.
+- **Running now:** the two-day Upwork read (`scripts/upwork_read.py --go --hours 48`), a background Python process on the owner's laptop, started 20 Dec 15:20 UTC. The laptop slept for part of the time, so it was at pass 73 of 96 on 22 Dec 15:33 UTC; it ends after pass 96 if the laptop stays awake. Its files are in `private/upwork_read/` (never committed). If it stopped (restart), run the same command again with a smaller `--hours`: the actor keeps the feed position, and the files append.
+- **The read so far (22 Dec, 73 passes, $0.07):** 47 posts read, 30 passed the hard filter (dropped: location 9, budget 6, applicants 2), 29 leads, 26 of them at 60 or more. 7 posts named their business, but with no search key none could be looked up; 1 linked its site, and the brief refused to read it ("not_allowed": a redirect to another host, a non-public address or a port; check whether that was right). All 29 ended "bid only". Cost about $1.05 a month at this rate, inside the $2 cap. See the problem note "The M17 check needs more than a two-day read".
+- **The last message to the owner (20 Dec)** listed everything under "Waiting for the owner". No answer yet.
+
+**What the next session does:**
+
+1. When the read ends: `scripts/upwork_read.py --report`, put the numbers here and tell the owner in a few lines.
+2. As the owner's inputs arrive, act on them (list below). Projects file complete: `scripts/load_projects.py --check`, `scripts/gig_kit.py`, `scripts/upwork_read.py --redraft 8`, and `scripts/try_leads.py wordpress_jobs --drafts 10` for the M15 check. Tavily key in `.env`: propose the longer Upwork read in the problem note (needs the owner's yes for its cost).
+3. On "release": the steps under "The M13 to M17 release", then switch on only the paid sources the owner approves.
+4. Then M18 onward, as `SCOPE.md` section 6 lists them.
 
 | Part | State now |
 |---|---|
 | Clock | Supabase starts `collect.yml` every 5 minutes; `backup-clock.yml` is configured. |
-| Database | Supabase, Singapore. Migrations 1 to 5 applied; migration 6 is ready locally. |
+| Database | Supabase, Singapore. Migrations 1 to 5 applied; migrations 6 to 9 are ready locally (dry run on 20 Dec lists exactly those four). |
 | Dashboard | Live on Vercel (Hobby plan, Singapore). The URL is in the private `CONTEXT.md`. Releases use the direct upload in README, "Deploy the dashboard". |
 | Email | `SEND_MODE=test`. **The M9 check passed on 19 Dec:** a test-mode send from the live dashboard reached the owner's inbox with the CV attached. |
 | Off for now | X and Reddit (source switches) and the LinkedIn Apify fallback (Settings switch). |
@@ -74,10 +92,11 @@ The owner asked on 20 Dec to keep building and to collect every check, approval 
 - **M16 accounts (free):** open a Freelancer.com account and a PeoplePerHour account, to bid on the leads by hand. The collector needs neither.
 - **M16 check:** `scripts/try_leads.py freelancer,peopleperhour` lists real requests (Freelancer.com keeps only projects under 30 minutes old, so run it twice an hour apart if the first run finds none); the Facebook groups' first run and the LinkedIn phrase test list real requests; costs stay inside the free credit.
 - **M17 search key (free):** sign up at tavily.com (free plan: 1,000 searches a month, no card), copy the API key, put it in `.env` as `TAVILY_API_KEY`. Read the problem note "The free web search's use policy" first. Without the key the lane still runs, on the sites and cross-posts the posts themselves give.
-- **M17 two-day read:** running on the owner's laptop since 20 Dec, 15:20 UTC, until 22 Dec about 15:20 UTC (keep the laptop on and the lid open). Then `scripts/upwork_read.py --report`. Drafts wait for the projects file: once it is complete, `scripts/upwork_read.py --redraft 8`, then `--report` again.
-- **M17 watcher cost:** every 30 minutes on the third account, with the tightened search: about $1.83 a month, hard cap $2. Approve it, then switch `upwork` on (Health).
-- **M17 check:** from the read's report: the cost fits the cap; of 20 posts marked "named business", at least 15 show the right business and a working public contact route (open each one); 5 drafts read well. Without the search key few posts get a named business; if fewer than 20 are named, check all of them.
-- **Apify third account, this cycle (to 13 Jan):** $3.32 is left after the tests. The read takes about $0.12 more. Facebook groups ($3) and the Upwork watcher ($2) together need the full $5, so in this first cycle whichever runs out first stops; from 14 Jan both fit. The account's own total is checked before every run, so nothing is billed.
+- **M17 two-day read:** running on the owner's laptop since 20 Dec 15:20 UTC; slowed by laptop sleep (pass 73 of 96 on 22 Dec). Keep the laptop on and the lid open until it ends. Then `scripts/upwork_read.py --report`. Drafts wait for the projects file: once it is complete, `scripts/upwork_read.py --redraft 8`, then `--report` again.
+- **M17 watcher cost:** every 30 minutes on the third account, with the tightened search: about $1 to $1.83 a month (measured about $1.05 in the read), hard cap $2. Approve it, then switch `upwork` on (Health).
+- **M17 check:** from the read's report: the cost fits the cap; of 20 posts marked "named business", at least 15 show the right business and a working public contact route (open each one); 5 drafts read well. The two-day read cannot reach 20 (problem note "The M17 check needs more than a two-day read").
+- **Housekeeping:** copy the changed `.env`, `CONTEXT.md` and the new `private/projects.yaml` to the private repo and push it (it also has one local commit, not pushed). At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY`, `TAVILY_API_KEY`; migrations 6 to 9 and `scripts/load_projects.py`.
+- **Apify accounts, 22 Dec:** live account $0.03 used of $5 (cycle to 11 Jan); second $2.77 of $5 (to 13 Jan); third $1.76 of $5 (to 13 Jan). On the third, the read takes a few cents more. Facebook groups ($3) and the Upwork watcher ($2) together need the full $5, so in this first cycle whichever runs out first stops; from 14 Jan both fit. The account's own total is checked before every run, so nothing is billed.
 
 #### Tests run on 20 Dec (owner's approval the same day)
 
@@ -86,11 +105,12 @@ The owner asked on 20 Dec to keep building and to collect every check, approval 
 - **LinkedIn phrase test** (about $0.08). 39 posts in a day for 8 phrases, 3 leads, 1 at 60 or more. Three phrases found nothing. A search that finds nothing costs $0.001, so the watcher now runs every 30 minutes, with six phrases in one search.
 - **Reddit** (about $0.006). The phrase search: 35 posts, 5 leads. The two subreddit readers failed at first: the reader now refuses the joined "a+b+c" name (HTTP 400, "must match pattern"). With one run per subreddit: 238 posts, 22 leads. Scores were low (best 56): most hiring posts there are small jobs, as the M14 research found.
 - **Apify cost readings were too low**, found in these tests: a finished run's cost settles about 2 seconds after it ends, and the client read it at once (a 12-post run was recorded as $0.0001, really $0.024). Fixed in `collector/apify.py`: it waits 3 seconds, reads again, and also counts the run's charged events at their prices (at least one per item returned). The account's own total, checked before every run, kept billing safe throughout.
-- **Housekeeping:** copy the changed `.env` and the new `private/projects.yaml` to the private repo. At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY`, `TAVILY_API_KEY`; migrations 8 and 9 and `scripts/load_projects.py`.
 
 ### Decisions waiting for the owner
 
-- After M16's phrase test: which LinkedIn post phrases to keep.
+- At the release: which paid sources to switch on, and their monthly costs (all free credit): LinkedIn posts about $3, Reddit about $2.60, Facebook groups $3, Upwork about $1 to $1.83.
+- LinkedIn post phrases: six from the 20 Dec test are set in `config/linkedin_posts.yaml`; the owner may change them.
+- Upwork drafts open with "I saw your post about ..." and do not name Upwork: confirm or change.
 - M17: use Tavily for the lane's web search, or run the lane without web search (problem note "The free web search's use policy").
 - After a month of the Upwork lane: keep it, change it or switch it off.
 - **M12** (reading the inbox for replies and bounces): build it or not?
@@ -138,7 +158,7 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 | M14 Project hunting core | Built on `phase2`, except the forum readers (problem note). Live Reddit test run on 20 Dec (one reader input fixed). | Pending (asked at the end) |
 | M15 First-message drafts and the gig kit | Built on `phase2`. Real drafts and the gig kit wait for the owner's projects file. | Pending (asked at the end) |
 | M16 More lead sources | Built on `phase2`. Freelancer.com and PeoplePerHour read live; LinkedIn phrase test run on 20 Dec; Facebook groups waits for its cost approval. | Pending (asked at the end) |
-| M17 The Upwork lane | Built on `phase2`. Search tightened to fit the cap (20 Dec); the two-day read runs until 22 Dec. The search key is still to come. | Pending (asked at the end) |
+| M17 The Upwork lane | Built on `phase2`. Search tightened to fit the cap (20 Dec); the two-day read is near its end (results in "Start here"). The search key is still to come. | Pending (asked at the end) |
 | M18 to M21 | Not started. See `SCOPE.md`. | |
 
 ## Live sources, 15 to 18 Dec
@@ -193,6 +213,16 @@ These choices explain how the current code differs from the original spec. The o
 - **Scope:** section 3 lists the live collector's account at $10 a month (LinkedIn post watcher about $5, Upwork watcher $3 to $4) and asks for confirmation before the Upwork watcher is built.
 - **What we found (20 Dec, account API):** free plan, $5 of monthly usage credit, a $10 usage limit, no payment method; cycle 12 Dec to 11 Jan. Only $5 is free.
 - **Plan:** `SCOPE.md` section 3 already covers this: the Upwork watcher runs less often and shares the third account. The code keeps account 1's cap at $5, so nothing is billed. M16 caps: LinkedIn posts $4.50 a month on the live account; Facebook groups $3 on the third account. M17: the Upwork watcher runs every 30 minutes (not 20) on the third account, with a $2 monthly cap. Second and third accounts this cycle (14 Dec to 13 Jan): $2.77 and $1.57 used of $5 each.
+
+### The M17 check needs more than a two-day read
+
+- **Scope:** M17's check (`SCOPE.md` section 6) is "a two-day live read with nothing saved: the cost fits the cap; of 20 posts marked 'named business', at least 15 show the right business and a working public contact route; 5 drafts read well".
+- **What happened (20 to 22 Dec):** the search had to be tightened to fit the $2 cap (job score 65 or more). Over about two days it gave 47 posts, 29 leads, and 7 posts that named their business. With no search key yet, the lane could look none of them up (only a site the post links can be used without search); 1 post linked a site, which the brief refused to read. So 0 "named business" routes, and 0 drafts, because the owner's projects file is not complete yet.
+- **Tried:** nothing more: the two missing inputs are the owner's (the Tavily key and the projects file).
+- **Options:**
+  1. Once the Tavily key is in `.env`: a second read of about 6 days, enough for about 20 named businesses at the measured rate (about 3.5 a day), about $0.25 of the third account's credit, then the same check. **Recommended.**
+  2. Judge the lane on the named businesses one read gives (about 7 in two days), and keep watching after the release.
+  3. Widen the Upwork search to see more posts: more named businesses, but over the $2 cap.
 
 ### The free web search's use policy
 
