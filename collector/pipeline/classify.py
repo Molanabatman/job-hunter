@@ -6,8 +6,12 @@ about 6,000 characters. Code checks every answer before trusting it:
 - the first name must appear in the post, outside any email address;
 - the hook is dropped if it is longer than 30 words, contains a link, or says
   anything about the sender (first-person words after an opening such as "I saw").
+- a skill must be named in the post, and every number of the pay must be in the post.
 Then the after-model rules drop jobs that need more than 3 years, are not a
 real offer, have no track, or are unpaid or commission-only.
+
+The skills are compared, in code, with the owner's profile to give the job a fit score
+(collector/pipeline/fit.py). The profile itself is never part of a prompt.
 
 When no provider can answer, the job is still saved: a track guessed from
 keywords and an "unclassified" tag. reclassify() tries those again on later runs.
@@ -23,6 +27,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from collector.geo import pakistan_in_region
+from collector.pipeline.fit import Profile, clean_skills, fit, salary_in_text, skills_in_text
 from collector.pipeline.llm import AllProvidersOut, LLMConfig, ModelChain, ProviderConfig
 from collector.pipeline.normalise import norm
 from collector.pipeline.rules import PK_OPEN, Rules
@@ -75,6 +80,8 @@ Answer with one JSON object {"posts": [...]} holding one entry per post, each wi
 - "remote_scope": for a remote role, "worldwide" if any country is fine, "region" if it is limited to some countries, regions or time zones, "unclear" if it is remote but the post does not say from where. null if the role is on-site or hybrid.
 - "region": when remote_scope is "region", the limit in a few words, e.g. "US only" or "EU time zones". Otherwise null.
 - "pakistan": can a person who lives in Pakistan, with no visa or work permit for any other country, be hired for this role and do it from Pakistan? "yes" only when the post itself says so: it is open worldwide or to any country, or it names Pakistan, South Asia, Asia or APAC among the places it hires in, or it gives a time-zone range that includes UTC+5. "no" when the post limits hiring to countries or regions that leave Pakistan out, asks for the right to work or to live somewhere else, or the role is on-site or hybrid outside Pakistan. "unclear" when the post does not say. Friendly words such as "remote-first" or "work from anywhere" inside a post that also names the countries it hires in do not make it "yes".
+- "skills": the technologies this role asks for, as the post names them: programming languages, frameworks, libraries, databases, cloud services and tools. Required ones first, then "nice to have" ones. One technology per entry, each copied as the post writes it, e.g. ["Python", "FastAPI", "PostgreSQL", "AWS"]. At most 12. No soft skills, no degrees, no job titles, and nothing the post does not name. An empty list if the post names none.
+- "salary": the pay for this role exactly as the post states it, with its currency and period, e.g. "$90,000 - $120,000 a year" or "EUR 40 an hour". null if the post states no number. Never estimate, convert or shorten a figure.
 - "flags": a list with any of "citizenship_required", "clearance_required", "unpaid", "commission_only", "suspected_scam". An empty list if none apply.
 - "company": the hiring company's name as written in the post, or null.
 - "contact_email": an email address the post asks applicants to write to, copied exactly as written; decode forms like "name [at] company [dot] com". null if the post gives none. Never build or guess an address.
@@ -282,6 +289,8 @@ class Verdict:
     raw_first_name: str | None = field(default=None, repr=False)
     raw_hook: str | None = field(default=None, repr=False)
     pakistan: str = "unclear"        # "yes" | "no" | "unclear": can a person living in Pakistan be hired
+    skills: list[str] = field(default_factory=list)   # technologies the post names, checked against it
+    salary: str | None = None        # the pay as the post states it
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -322,6 +331,8 @@ def to_verdict(obj: dict[str, Any], job: RawJob, title: str, provider: ProviderC
         raw_hook=_text(obj.get("hook"), 400),
         # A missing or odd value is "unclear": an older or weaker model must not lose the post.
         pakistan=_pakistan_answer(obj.get("pakistan")),
+        skills=skills_in_text(clean_skills(obj.get("skills")), text),
+        salary=salary_in_text(obj.get("salary"), text),
     )
 
 
@@ -333,8 +344,9 @@ def tier_for(remote: bool, scope: str | None, pakistan: bool, web: bool) -> int:
     return 4 if web else 3
 
 
-def apply_verdict(cand: Candidate, v: Verdict, rules: Rules) -> Decision:
-    """SPEC.md section 4, rule 9, plus what the model adds to the row."""
+def apply_verdict(cand: Candidate, v: Verdict, rules: Rules, profile: Profile | None = None) -> Decision:
+    """SPEC.md section 4, rule 9, plus what the model adds to the row. With the owner's
+    profile, the row also gets a fit score."""
     if not v.is_hiring or "suspected_scam" in v.flags:
         return Decision(False, "not_hiring")
     if v.track is None:
@@ -403,6 +415,8 @@ def apply_verdict(cand: Candidate, v: Verdict, rules: Rules) -> Decision:
         "min_years": v.min_years,
         "classified_by": v.classified_by,
     })
+    score, missing = fit(profile, v.skills, v.min_years)
+    u.update({"skills": v.skills, "salary": v.salary, "fit": score, "fit_missing": missing})
     if v.employment_type != "unknown":
         u["employment_type"] = v.employment_type
     if job.free_text and v.title:
@@ -443,10 +457,12 @@ class ClassifyStats:
 class Classifier:
     """The `classify` stage of the pipeline: candidates in, one Decision each out."""
 
-    def __init__(self, chain: ModelChain | None, rules: Rules, config: LLMConfig) -> None:
+    def __init__(self, chain: ModelChain | None, rules: Rules, config: LLMConfig,
+                 profile: Profile | None = None) -> None:
         self.chain = chain
         self.rules = rules
         self.config = config
+        self.profile = profile          # the owner's skills, for the fit score; never sent to a model
         self.stats = ClassifyStats()
 
     def __call__(self, cands: list[Candidate]) -> list[Decision]:
@@ -481,7 +497,7 @@ class Classifier:
                 ("email", recipient),
                 ("first_name", v.contact_first_name if recipient == v.contact_email else None),
                 ("hook", v.hook)) if val}
-            out.append(apply_verdict(cand, v, self.rules))
+            out.append(apply_verdict(cand, v, self.rules, self.profile))
         return out
 
     def _user_message(self, pending: dict[str, Candidate]) -> str:
@@ -569,7 +585,8 @@ def reclassify(store: Any, classifier: Classifier, free_text_sources: set[str],
         if d.keep:
             values = {k: d.updates[k] for k in (
                 "is_remote", "remote_scope", "region_note", "country", "tier", "tags", "track",
-                "min_years", "classified_by", "employment_type", "title", "company") if k in d.updates}
+                "min_years", "classified_by", "employment_type", "title", "company",
+                "skills", "salary", "fit", "fit_missing") if k in d.updates}
             store.update_job(r["id"], values)
             classifier.stats.reclassified += 1
             if c.contact.get("email"):

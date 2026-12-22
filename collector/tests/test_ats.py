@@ -389,3 +389,63 @@ def test_board_systems_take_turns_in_a_run():
         ("alpha", "a1"), ("alpha", "a2"), ("alpha", "a3"), ("beta", "b1"), ("alpha", "a4"), ("gamma", "g1"), ("beta", "b2"))]
     assert [b["slug"] for b in ats.interleave(rows)] == ["a1", "b1", "g1", "a2", "b2", "a3", "a4"]
     assert ats.interleave([]) == []
+
+
+# ---- a board whose poll never ends -------------------------------------------
+
+
+class Hanging(Fake):
+    """Like Fake, but the board named "poison" never answers until the test lets it go."""
+
+    def __init__(self, system: str, **kw):
+        super().__init__(system, **kw)
+        self.release = threading.Event()
+
+    def list_jobs(self, ctx, slug, company):
+        if slug == "poison":
+            with self.lock:
+                self.calls.append(slug)
+            self.release.wait(10)
+            return []
+        return super().list_jobs(ctx, slug, company)
+
+
+def test_a_poll_that_never_ends_is_given_up_and_its_board_waits_a_day(monkeypatch):
+    monkeypatch.setattr(ats, "MIN_SECONDS_LEFT", 0.0)
+    store = MemoryStore()
+    boards(store, "alpha", "poison", next_poll_at=NOW - timedelta(hours=9))      # first in line
+    boards(store, "alpha", "one", "two", "three", next_poll_at=NOW - timedelta(hours=1))
+    client = Hanging("alpha", default=[job("alpha", "x", 1)])
+    src = source(client)
+    src.stuck_grace = 0.2
+    try:
+        started = ats.time.monotonic()
+        jobs, _ = fetch(src, store, seconds=1.0)
+        assert ats.time.monotonic() - started < 4.0                      # the run was not held up
+        assert len(jobs) == 3 and src.last_counts["ok"] == 3 and src.last_counts["stuck"] == 1
+        poison = store.boards[("alpha", "poison")]
+        assert minutes_until_next(store, "alpha", "poison") == ats.STUCK_WAIT
+        assert poison["fail_streak"] == 1 and poison["last_error"] == ats.STUCK_ERROR
+        assert poison.get("enabled", True) is not False                  # never switched off for it
+        # The next run does not ask the poisoned board first again.
+        client.calls.clear()
+        fetch(src, store, now=NOW + timedelta(minutes=5), seconds=1.0)
+        assert "poison" not in client.calls
+    finally:
+        client.release.set()
+
+
+def test_boards_not_started_when_time_runs_out_stay_due(monkeypatch):
+    monkeypatch.setattr(ats, "MIN_SECONDS_LEFT", 0.0)
+    store = MemoryStore()
+    boards(store, "alpha", "poison", next_poll_at=NOW - timedelta(hours=9))
+    boards(store, "alpha", "after", next_poll_at=NOW - timedelta(hours=1))
+    client = Hanging("alpha", default=[job("alpha", "x", 1)])
+    src = source(client)
+    src.workers, src.stuck_grace = 1, 0.1                                # one thread: "after" never starts
+    try:
+        fetch(src, store, seconds=0.5)
+        assert src.last_counts["stuck"] == 1 and src.last_counts["late"] == 1
+        assert store.boards[("alpha", "after")]["next_poll_at"] == NOW - timedelta(hours=1)   # untouched
+    finally:
+        client.release.set()

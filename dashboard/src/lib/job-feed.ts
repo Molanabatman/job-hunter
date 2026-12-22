@@ -1,4 +1,5 @@
 import type { Job } from "./data";
+import { searchWords } from "./filter-state";
 
 export type FeedJob = Job & {
   feed_priority: number;
@@ -31,4 +32,23 @@ export function boundaryFilter({ cursor, direction }: FeedBoundary): string {
   return `(feed_priority.${priorityOp}.${priority},` +
     `and(feed_priority.eq.${priority},feed_posted_at.${newestOp}."${posted}"),` +
     `and(feed_priority.eq.${priority},feed_posted_at.eq."${posted}",id.${newestOp}.${id}))`;
+}
+
+/** The search as a PostgREST OR group: the title or the company holds its words, in order
+ * (ilike, case-insensitive; * is PostgREST's wildcard). searchWords has already removed every
+ * character that could end the value, open a new condition or act as a wildcard. */
+export function searchFilter(q: string): string | undefined {
+  const words = searchWords(q);
+  if (words.length === 0) return;
+  const pattern = `*${words.join("*")}*`;
+  return `(title.ilike.${pattern},company.ilike.${pattern})`;
+}
+
+/** Query params for OR groups that must all hold. A request carries one `or` key, so two
+ * groups (the search and the page boundary) go in together as and=(or(...),or(...)). */
+export function allOf(...groups: (string | undefined)[]): Record<string, string> {
+  const list = groups.filter((group): group is string => !!group);
+  if (list.length === 0) return {};
+  if (list.length === 1) return { or: list[0] };
+  return { and: `(${list.map((group) => `or${group}`).join(",")})` };
 }

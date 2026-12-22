@@ -65,8 +65,34 @@ const TONES: Record<Tone, string> = {
   bad: "bg-bad-bg text-bad",
 };
 
-function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <li className={`rounded-md px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}>{children}</li>;
+function Badge({ tone, className = "", children }: { tone: Tone; className?: string; children: ReactNode }) {
+  return <li className={`rounded-md px-2 py-0.5 text-xs font-medium ${TONES[tone]} ${className}`}>{children}</li>;
+}
+
+/** The fit score's colour: 70 and up good, 40 to 69 neutral, below 40 a warning. */
+function fitTone(fit: number): Tone {
+  return fit >= 70 ? "good" : fit >= 40 ? "neutral" : "warn";
+}
+
+/** A skill list as stored (null for a job no model has read): text items only, blanks and repeats left out. */
+function skillList(value: string[] | null | undefined): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const name = item.trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    out.push(name);
+  }
+  return out;
+}
+
+/** "Python, FastAPI, Docker", cut after `max` names: "... +3 more". */
+function namesText(names: string[], max: number): string {
+  const extra = names.length - max;
+  return names.slice(0, max).join(", ") + (extra > 0 ? ` +${extra} more` : "");
 }
 
 export function JobCard({
@@ -95,6 +121,12 @@ export function JobCard({
   const type = jobTypeLabel(job.employment_type);
   const track = job.track ? TRACK_LABELS[job.track] : undefined;
 
+  // What the AI step read (migration 13); all empty for a job no model has read.
+  const fit = typeof job.fit === "number" && Number.isFinite(job.fit) ? Math.round(job.fit) : null;
+  const salary = typeof job.salary === "string" && job.salary.trim() ? job.salary.trim() : null;
+  const stack = skillList(job.skills);
+  const missing = skillList(job.fit_missing);
+
   const posted = job.posted_at
     ? `${job.source === "himalayas" ? "updated" : "posted"} ${ago(job.posted_at)}`
     : `first seen ${ago(job.first_seen_at)}`;
@@ -111,6 +143,9 @@ export function JobCard({
       </div>
 
       <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
+        {fit !== null ? <Badge tone={fitTone(fit)}>Fit {fit}%</Badge> : null}
+        {/* The pay as the post words it, which can be long: it wraps inside the card. */}
+        {salary ? <Badge tone="strong" className="max-w-full break-words">{salary}</Badge> : null}
         {pkOpen ? <Badge tone="good">Open to Pakistan</Badge> : null}
         {region ? <Badge tone={pkOpen ? "neutral" : "warn"}>{region}</Badge> : null}
         {unclear ? <Badge tone="warn">Eligibility unclear</Badge> : null}
@@ -122,6 +157,13 @@ export function JobCard({
         {job.tags.includes("unclassified") ? <Badge tone="neutral">Unclassified</Badge> : null}
         {job.kind === "email" ? <Badge tone="neutral">By email</Badge> : null}
       </ul>
+
+      {stack.length > 0 || missing.length > 0 ? (
+        <div className="-mt-1 flex flex-col gap-0.5 text-xs text-muted">
+          {stack.length > 0 ? <p className="break-words">Stack: {namesText(stack, 8)}</p> : null}
+          {missing.length > 0 ? <p className="break-words">Missing: {namesText(missing, 6)}</p> : null}
+        </div>
+      ) : null}
 
       <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="min-w-0 text-xs text-muted">

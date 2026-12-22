@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import time
 import httpx
 import pytest
 
@@ -264,3 +265,63 @@ def test_auto_grow_adds_linked_boards_once():
 @pytest.mark.parametrize("hours", [0.5, 47.9])
 def test_fresh_edges(hours):
     assert is_fresh(job(hours_old=hours), NOW)
+
+
+# ---- a source whose fetch never ends ----
+
+def test_a_source_that_never_ends_is_given_up_and_the_others_are_saved(monkeypatch):
+    import threading
+
+    from collector.pipeline import run as run_module
+
+    release = threading.Event()
+
+    class Hanging(ListSource):
+        timeout_seconds = 0.3
+
+        def fetch(self, ctx):
+            release.wait(10)        # e.g. an answer that never ends
+            return []
+
+    monkeypatch.setattr(run_module, "STUCK_GRACE_SECONDS", 0.2)
+    store = MemoryStore()
+    stuck = Hanging("stuck", [])
+    good = ListSource("good", [job(source="good")])
+    try:
+        started = time.monotonic()
+        result = run(store, stuck, good)
+        assert time.monotonic() - started < 5.0                      # the run was not held up
+    finally:
+        release.set()
+    assert result["sources"]["good"]["written"] == 1 and store.sources["good"]["last_ok_at"] == NOW
+    assert result["sources"]["stuck"]["error"] == "SourceStuck"
+    assert store.sources["stuck"]["fail_streak"] == 1 and store.sources["stuck"]["last_error"] == "SourceStuck"
+    assert result["totals"]["failed"] == 1
+
+
+def test_a_source_left_without_a_thread_stays_due_and_is_not_blamed(monkeypatch):
+    import threading
+
+    from collector.pipeline import run as run_module
+
+    release = threading.Event()
+
+    class Hanging(ListSource):
+        timeout_seconds = 0.3
+
+        def fetch(self, ctx):
+            release.wait(10)
+            return []
+
+    monkeypatch.setattr(run_module, "STUCK_GRACE_SECONDS", 0.2)
+    monkeypatch.setattr(run_module, "FETCH_THREADS", 1)
+    store = MemoryStore()
+    waiting = ListSource("waiting", [job(source="waiting")])
+    waiting.timeout_seconds = 0.3
+    try:
+        result = run(store, Hanging("stuck", []), waiting)
+    finally:
+        release.set()
+    assert result["sources"]["waiting"]["error"] == "SourceNotStarted"
+    assert store.sources["waiting"]["fail_streak"] == 0 and store.sources["waiting"]["last_run_at"] is None
+    assert store.sources["stuck"]["fail_streak"] == 1

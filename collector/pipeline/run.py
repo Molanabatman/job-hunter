@@ -20,11 +20,12 @@ Logs hold counts and source names only (see collector/log.py).
 from __future__ import annotations
 
 import logging
+import queue
+import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 import httpx
 
@@ -45,6 +46,7 @@ MAX_COOLDOWN = timedelta(hours=6)
 DETAILS_BUDGET_SECONDS = 60.0
 DESCRIPTION_LIMIT = 20_000
 FETCH_THREADS = 6
+STUCK_GRACE_SECONDS = 15.0   # past the longest source deadline, before an unended fetch is given up
 
 
 @dataclass
@@ -191,6 +193,66 @@ def _fetch(source: Source, ctx: FetchContext) -> tuple[list[RawJob], float]:
     started = time.monotonic()
     jobs = source.fetch(ctx)
     return jobs, time.monotonic() - started
+
+
+class SourceStuck(Exception):
+    """A source's fetch did not end within its own time plus a grace. Given up for this run."""
+
+
+class SourceNotStarted(Exception):
+    """A source never got a thread, because fetches that did not end held them all."""
+
+
+def _fetch_all(due: list[str], sources: dict[str, Source],
+               contexts: dict[str, FetchContext]) -> Iterator[tuple[str, Any, Exception | None]]:
+    """Fetch the due sources on a few threads and give (source id, result, error) as each ends.
+
+    One source must never hold up a run. Each source has its own deadline, but a deadline
+    only acts between requests: an answer that never ends, or minutes of work on one odd
+    answer, would keep a run waiting for ever, and the next run, and the next. So the wait
+    ends a little after the longest deadline and a fetch still going is reported as
+    SourceStuck. Each source is judged by its own deadline. The threads are daemon threads:
+    one still busy cannot keep the process from ending."""
+    todo: queue.SimpleQueue[str] = queue.SimpleQueue()
+    for sid in due:
+        todo.put(sid)
+    done: queue.SimpleQueue[tuple[str, Any, Exception | None]] = queue.SimpleQueue()
+    over = threading.Event()
+    started: set[str] = set()
+    gave_up: set[str] = set()
+
+    def work() -> None:
+        while not over.is_set():
+            try:
+                sid = todo.get_nowait()
+            except queue.Empty:
+                return
+            if sid in gave_up:      # its time passed while it waited for a thread: do not start it now
+                continue
+            started.add(sid)
+            try:
+                done.put((sid, _fetch(sources[sid], contexts[sid]), None))
+            except Exception as exc:
+                done.put((sid, None, exc))
+
+    for n in range(min(FETCH_THREADS, len(due))):
+        threading.Thread(target=work, name=f"fetch_{n}", daemon=True).start()
+    waiting = set(due)
+    while waiting:
+        next_limit = min(contexts[sid].deadline for sid in waiting) + STUCK_GRACE_SECONDS
+        try:
+            sid, value, exc = done.get(timeout=max(0.0, next_limit - time.monotonic()))
+        except queue.Empty:
+            moment = time.monotonic()
+            for late in [s for s in due if s in waiting and contexts[s].deadline + STUCK_GRACE_SECONDS <= moment]:
+                waiting.discard(late)
+                gave_up.add(late)
+                yield late, None, SourceStuck() if late in started else SourceNotStarted()
+            continue
+        if sid in waiting:          # an answer that comes after its source was given up is dropped
+            waiting.discard(sid)
+            yield sid, value, exc
+    over.set()
 
 
 @dataclass
@@ -457,22 +519,25 @@ def run_collector(
                               sources[sid].timeout_seconds, state={"store": store})
             for sid in due
         }
-        with ThreadPoolExecutor(max_workers=FETCH_THREADS) as pool:
-            futures = {pool.submit(_fetch, sources[sid], contexts[sid]): sid for sid in due}
-            for future in as_completed(futures):
-                sid = futures[future]
-                stats = all_stats[sid]
-                try:
-                    raw, seconds = future.result()
-                    stats.seconds = round(seconds, 1)
-                    if sid in lead_sids:
-                        lead_works[sid] = leads.screen(sid, sources[sid], rows.get(sid, {}), raw,
-                                                       contexts[sid], now, stats)
-                    else:
-                        works[sid] = screen_source(store, sid, sources[sid], rows.get(sid, {}), raw,
-                                                   contexts[sid], now, pipeline, stats, claimed)
-                except Exception as exc:  # one source never stops the run
-                    record_failure(sid, exc)
+        for sid, fetched, fetch_error in _fetch_all(list(due), sources, contexts):
+            stats = all_stats[sid]
+            try:
+                if fetch_error is not None:
+                    raise fetch_error
+                raw, seconds = fetched
+                stats.seconds = round(seconds, 1)
+                if sid in lead_sids:
+                    lead_works[sid] = leads.screen(sid, sources[sid], rows.get(sid, {}), raw,
+                                                   contexts[sid], now, stats)
+                else:
+                    works[sid] = screen_source(store, sid, sources[sid], rows.get(sid, {}), raw,
+                                               contexts[sid], now, pipeline, stats, claimed)
+            except SourceNotStarted as exc:   # it did nothing wrong: it stays due, with no failure recorded
+                stats.error = describe_error(exc)
+            except Exception as exc:  # one source never stops the run
+                if isinstance(exc, SourceStuck):
+                    log.warning("source=%s did not end in time: given up for this run", sid)
+                record_failure(sid, exc)
     finally:
         if owns_client:
             http.close()

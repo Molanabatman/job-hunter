@@ -131,7 +131,7 @@ def report(data: Path = DATA) -> int:
         seconds = sorted(r.get("seconds") or 0 for r in rounds)
         print(f"  over {hours:.1f} hours; a round took {seconds[len(seconds) // 2]:.0f} s (middle), {seconds[-1]:.0f} s (longest)")
         print(f"  board polls: ok {total['ok']}, gone {total['gone']}, error {total['error']}, "
-              f"too many requests {total['throttled']} (+{total['waiting']} left waiting), out of time {total['late']}")
+              f"too many requests {total['throttled']} (+{total['waiting']} left waiting), out of time {total['late']}, given up as stuck {total['stuck']}")
         print(f"  postings listed {total['listed']}, with a fitting title {total['fitting']}, fresh and fitting {total['kept']}")
         print(f"  passed the rules {total['matched']}, saved {total['written']}, details put off {total['deferred']}")
         if hours:

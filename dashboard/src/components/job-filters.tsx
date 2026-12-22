@@ -1,8 +1,12 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useId, useOptimistic, useTransition } from "react";
+import { useEffect, useEffectEvent, useId, useOptimistic, useState, useTransition } from "react";
 import {
+  FIT_LEVELS,
+  SEARCH_MAX,
+  cleanSearch,
+  fitLevel,
   sanitizeQuery,
   toQuery,
   type FilterOptions,
@@ -14,9 +18,16 @@ import {
 // source of truth, so the server renders the right list and links can be shared.
 // This browser also remembers the last choice: when the page opens with no
 // filter in the URL, the saved choice is put back. Nothing here sets React
-// state from an effect: the effect only reads localStorage and navigates.
+// state from an effect: one effect only reads localStorage and navigates, the
+// other only starts the search timer. The search box keeps what is typed in
+// its own state and applies it after a short pause, or at once on Enter.
 
 const STORAGE_KEY = "jh_filters";
+
+/** How long the search waits after the last key before it changes the list. */
+const SEARCH_DELAY_MS = 500;
+
+const FIT_OPTIONS: Option[] = FIT_LEVELS.map((level) => ({ value: String(level), label: `${level}%+` }));
 
 const DRAFT_PLACES = [
   { value: "any", label: "Any" },
@@ -76,10 +87,31 @@ export function JobFilters({
     });
   }
 
+  // What is typed in the search box. When the search changes from outside the box
+  // (Clear filters, a saved choice put back, back or forward), the box shows it, unless
+  // the typed text already means the same search (a trailing space is not lost).
+  const [text, setText] = useState(current.q);
+  const [lastQ, setLastQ] = useState(shown.q);
+  if (lastQ !== shown.q) {
+    setLastQ(shown.q);
+    if (cleanSearch(text) !== shown.q) setText(shown.q);
+  }
+
+  // The search is applied after a pause in typing. An effect event, so it reads the
+  // latest filters, not those of the moment the timer started.
+  const applySearch = useEffectEvent((q: string) => apply({ q }));
+  useEffect(() => {
+    const q = cleanSearch(text);
+    if (q === shown.q) return;
+    const timer = setTimeout(() => applySearch(q), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [text, shown.q]);
+
   const place =
     shown.remote && shown.pakistan ? "both" : shown.remote ? "remote" : shown.pakistan ? "pakistan" : "any";
-  const filtered = toQuery(shown, options) !== "";
+  const filtered = toQuery(shown, options) !== "" || text.trim() !== "";
   const pakistanOnly = options.manual && place === "pakistan";
+  const searchId = useId();
 
   return (
     <section
@@ -142,18 +174,55 @@ export function JobFilters({
           value={shown.source}
           onChange={(v) => apply({ source: v })}
         />
-        <div className="flex items-end">
-          <button
-            type="button"
-            disabled={!filtered}
-            onClick={() =>
-              apply({ remote: options.manual, pakistan: false, type: "", track: "", source: "", age: options.defaultAge, locked: false })
-            }
-            className="min-h-10 w-full rounded-lg border border-line px-3 text-sm text-muted enabled:hover:bg-line/60 enabled:hover:text-ink disabled:opacity-50"
-          >
-            Clear filters
-          </button>
-        </div>
+        {/* The collector's fit score (0 to 100). Jobs without a score are hidden while this is set. */}
+        <SelectField
+          label="Fit"
+          anyLabel="Any fit"
+          options={FIT_OPTIONS}
+          value={shown.fit ? String(shown.fit) : ""}
+          onChange={(v) => apply({ fit: fitLevel(v) })}
+        />
+      </div>
+      <div className="flex items-end gap-2">
+        <form
+          role="search"
+          className="flex min-w-0 flex-1 flex-col gap-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = cleanSearch(text);
+            if (q !== shown.q) apply({ q });
+          }}
+        >
+          <label htmlFor={searchId} className="text-xs text-muted">
+            Search
+          </label>
+          <input
+            id={searchId}
+            type="search"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={SEARCH_MAX}
+            placeholder="Title or company"
+            enterKeyHint="search"
+            autoComplete="off"
+            spellCheck={false}
+            className="min-h-10 w-full rounded-lg border border-line bg-card px-2 text-sm text-ink outline-none placeholder:text-muted focus:border-accent"
+          />
+        </form>
+        <button
+          type="button"
+          disabled={!filtered}
+          onClick={() => {
+            setText("");
+            apply({
+              remote: options.manual, pakistan: false, type: "", track: "", source: "", age: options.defaultAge, locked: false,
+              fit: 0, q: "",
+            });
+          }}
+          className="min-h-10 shrink-0 rounded-lg border border-line px-3 text-sm text-muted enabled:hover:bg-line/60 enabled:hover:text-ink disabled:opacity-50"
+        >
+          Clear filters
+        </button>
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 import "server-only";
 import { requireSession } from "./auth";
-import { boundaryFilter, type FeedBoundary, type FeedCursor, type FeedJob } from "./job-feed";
+import { cleanSearch, fitLevel, searchWords } from "./filter-state";
+import { allOf, boundaryFilter, searchFilter, type FeedBoundary, type FeedCursor, type FeedJob } from "./job-feed";
 import { JOB_TYPES, jobTypeValues, type JobType } from "./job-types";
 import { FIXTURES } from "./mode";
 import * as db from "./supabase";
@@ -53,11 +54,21 @@ export type Job = {
   status: JobStatus;
   status_at: string | null;
   kind: "email" | "manual";
+  // Migration 13. All four are null for a job no AI model has read.
+  /** The technologies the post asks for. */
+  skills: string[] | null;
+  /** The pay as the post states it. */
+  salary: string | null;
+  /** 0 to 100: how well the asked skills match the owner's. */
+  fit: number | null;
+  /** The asked skills the owner lacks. */
+  fit_missing: string[] | null;
 };
 
 const JOB_COLUMNS =
   "id,source,title,company,location,country,is_remote,remote_scope,region_note,employment_type," +
-  "min_years,track,tier,tags,url,apply_url,posted_at,first_seen_at,status,status_at,kind";
+  "min_years,track,tier,tags,url,apply_url,posted_at,first_seen_at,status,status_at,kind," +
+  "skills,salary,fit,fit_missing";
 const RANKING = "tier.asc,posted_at.desc.nullslast,first_seen_at.desc";
 
 export type JobFilters = {
@@ -69,6 +80,10 @@ export type JobFilters = {
   source?: string;
   /** Apply by hand: also list remote jobs locked to a region (feed priority 2). Off by default. */
   locked?: boolean;
+  /** Only jobs with at least this fit score (40, 60 or 80); jobs without a score are left out. */
+  fit?: number;
+  /** Search: the title or the company holds these words (cleanSearch, searchWords). */
+  q?: string;
 };
 
 /** Read filters from a page's searchParams, ignoring anything unexpected. */
@@ -89,6 +104,8 @@ export function parseFilters(params: Record<string, string | string[] | undefine
     track: track && (TRACKS as readonly string[]).includes(track) ? track : undefined,
     source: source && /^[a-z0-9_-]{1,32}$/.test(source) ? source : undefined,
     locked: one("locked") === "1" || undefined,
+    fit: fitLevel(one("fit")) || undefined,
+    q: cleanSearch(one("q")) || undefined,
   };
 }
 
@@ -100,6 +117,7 @@ function manualFeedParams(f: JobFilters): Record<string, string> {
   if (f.track) p.track = `eq.${f.track}`;
   if (f.source) p.source = `eq.${f.source}`;
   if (f.age) p.feed_posted_at = `gte.${new Date(Date.now() - f.age * 3600_000).toISOString()}`;
+  if (f.fit) p.fit = `gte.${f.fit}`;   // a null fit fails the test, so unscored jobs drop out
   // Region-locked jobs (priority 2) stay hidden unless asked for.
   if (!f.locked) p.feed_priority = "lt.2";
   return p;
@@ -116,6 +134,20 @@ function rank(a: Job, b: Job): number {
   return (b.posted_at ?? b.first_seen_at).localeCompare(a.posted_at ?? a.first_seen_at);
 }
 
+/** The words appear in the text in this order, any case (searchFilter's ilike pattern, in memory). */
+function holdsWords(text: string | null, words: string[]): boolean {
+  if (!text) return false;
+  const lower = text.toLowerCase();
+  let at = 0;
+  for (const word of words) {
+    const w = word.toLowerCase();
+    const found = lower.indexOf(w, at);
+    if (found < 0) return false;
+    at = found + w.length;
+  }
+  return true;
+}
+
 function matches(job: Job, f: JobFilters): boolean {
   if (f.remote && !job.is_remote) return false;
   if (f.pakistan && !job.tags.includes("pakistan")) return false;
@@ -123,6 +155,11 @@ function matches(job: Job, f: JobFilters): boolean {
   if (f.track && job.track !== f.track) return false;
   if (f.source && job.source !== f.source) return false;
   if (f.age && new Date(job.posted_at ?? job.first_seen_at).getTime() < Date.now() - f.age * 3600_000) return false;
+  if (f.fit && !(typeof job.fit === "number" && job.fit >= f.fit)) return false;
+  if (f.q) {
+    const words = searchWords(f.q);
+    if (words.length > 0 && !holdsWords(job.title, words) && !holdsWords(job.company, words)) return false;
+  }
   return true;
 }
 
@@ -167,7 +204,8 @@ export async function listManualJobs(filters: JobFilters, boundary?: FeedBoundar
     rows = await db.select<FeedJob>("manual_job_feed", {
       select: `${JOB_COLUMNS},feed_priority,feed_posted_at`,
       ...manualFeedParams(filters),
-      ...(boundary && { or: boundaryFilter(boundary) }),
+      // The search and the page boundary are both OR groups; allOf sends them as one key.
+      ...allOf(filters.q ? searchFilter(filters.q) : undefined, boundary ? boundaryFilter(boundary) : undefined),
       order: backwards ? "feed_priority.desc,feed_posted_at.asc,id.asc" : "feed_priority.asc,feed_posted_at.desc,id.desc",
       limit: String(limit + 1),
     });

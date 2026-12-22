@@ -79,6 +79,7 @@ _NOT_SLUGS = {
     "company", "companyname", "company-name", "yourcompany", "your-company",
     "mycompany", "my-company", "slug", "subdomain", "example",
 }
+MAX_LOCATIONS = 12     # entries of an offer's "locations" list that are read
 _COUNTRY_CODE = re.compile(r"[A-Za-z]{2}")
 _FLAGS = (("remote", "remote"), ("hybrid", "hybrid"), ("on_site", "onsite"))
 # extra keys holding the offer's HTML until fill_description, and the offer field each comes from.
@@ -144,9 +145,10 @@ def build_location(offer: dict[str, Any]) -> str | None:
     if top:
         parts.append(top)
     entries = offer.get("locations")
-    for entry in entries if isinstance(entries, list) else []:
-        if not isinstance(entry, dict):
-            continue
+    listed = [entry for entry in (entries if isinstance(entries, list) else []) if isinstance(entry, dict)]
+    # A few boards list thousands of places on every offer; comparing each with all the
+    # ones before it took minutes on one such board (22 Dec 2026). The first ones are enough.
+    for entry in listed[:MAX_LOCATIONS]:
         name, city, country = (_clean(entry.get(k)) for k in ("name", "city", "country"))
         label = name or city or country
         if not label:

@@ -58,6 +58,8 @@ Run these from the repo root, unless a line says otherwise.
 | Count the boards in the open board list, adding nothing | `.venv/Scripts/python scripts/import_boards.py --dry-run` |
 | Try the company boards at full size on this PC, saving nothing to the database | `.venv/Scripts/python scripts/import_boards.py --local private/boards_pilot/store.json`, then `.venv/Scripts/python scripts/boards_pilot.py --rounds 12` and `--report` |
 | Add the open board list to the database (needs migration 11) | `.venv/Scripts/python scripts/import_boards.py` |
+| Check your skills profile for the fit score, writing nothing | `.venv/Scripts/python scripts/load_profile.py --check` |
+| Load the skills profile and score the saved jobs again (needs migration 13) | `.venv/Scripts/python scripts/load_profile.py` |
 | Full run, saving nothing | `.venv/Scripts/python -m collector.main --dry-run` |
 | Success rate per source | `.venv/Scripts/python scripts/source_report.py --days 3` |
 | Preview draft recovery for jobs from the last 48 hours | `.venv/Scripts/python scripts/backfill_drafts.py --dry-run` |

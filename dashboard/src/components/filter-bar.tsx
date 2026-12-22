@@ -67,6 +67,8 @@ export async function FilterBar({
         source: filters.source ?? "",
         age: filters.age ?? defaultAge,
         locked: !!filters.locked,
+        fit: filters.fit ?? 0,
+        q: filters.q ?? "",
       }}
       hasParams={hasFilterParams(params) || !!(params.after || params.before)}
       options={options}

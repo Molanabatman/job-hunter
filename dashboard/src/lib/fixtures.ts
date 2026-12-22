@@ -31,14 +31,29 @@ function job(n: number, j: Partial<Job>): Job {
     status: "new",
     status_at: null,
     kind: "manual",
+    // Most jobs stay unread by the AI step, as old rows are: no skills, pay or fit.
+    skills: null,
+    salary: null,
+    fit: null,
+    fit_missing: null,
     ...j,
   };
 }
 
 export const FIXTURE_JOBS: Job[] = [
-  job(1, { title: "AI Engineer (LLM apps)", company: "Quillfeather Labs", track: "ai_llm", source: "hn", min_years: 1 }),
-  job(2, { title: "Full Stack Developer", company: "Brightpath Health", track: "fullstack", source: "linkedin", employment_type: "contract" }),
-  job(3, { title: "React Developer", company: "Northwind Studio", track: "frontend", source: "remoteok", remote_scope: "unclear" }),
+  job(1, {
+    title: "AI Engineer (LLM apps)", company: "Quillfeather Labs", track: "ai_llm", source: "hn", min_years: 1,
+    skills: ["Python", "FastAPI", "LangChain", "PostgreSQL", "Docker"], fit: 92, fit_missing: [],
+    salary: "$4,000 - $5,500 a month",
+  }),
+  job(2, {
+    title: "Full Stack Developer", company: "Brightpath Health", track: "fullstack", source: "linkedin", employment_type: "contract",
+    skills: ["TypeScript", "React", "Node.js", "PostgreSQL", "AWS"], fit: 76, fit_missing: ["AWS"],
+  }),
+  job(3, {
+    title: "React Developer", company: "Northwind Studio", track: "frontend", source: "remoteok", remote_scope: "unclear",
+    skills: ["React", "TypeScript", "Next.js", "Tailwind CSS"], fit: 95, fit_missing: [],
+  }),
   job(4, {
     title: "Python Automation Developer", company: "Tallgrass Logistics", track: "automation", source: "himalayas",
     tier: 2, remote_scope: "region", region_note: "EU time zones", tags: ["remote", "region"], location: "Remote, Europe",
@@ -56,7 +71,12 @@ export const FIXTURE_JOBS: Job[] = [
     title: "Shopify Developer", company: "Saffron Commerce", track: "seo_web", source: "linkedin", tier: 4, is_remote: false,
     remote_scope: null, location: "Karachi, Pakistan", country: "PK", tags: ["pakistan"], employment_type: "part_time",
   }),
-  job(8, { title: "Junior Software Engineer", company: "Orbit Forms", track: "fullstack", source: "jobicy", min_years: null, employment_type: "internship" }),
+  // A low fit: the post asks mostly for skills the owner lacks (long lists, cut on the card).
+  job(8, {
+    title: "Junior Software Engineer", company: "Orbit Forms", track: "fullstack", source: "jobicy", min_years: null, employment_type: "internship",
+    skills: ["Go", "Kubernetes", "gRPC", "PostgreSQL", "Docker", "Terraform", "Kafka", "Prometheus", "Linux", "Python"],
+    fit: 28, fit_missing: ["Go", "Kubernetes", "gRPC", "Terraform", "Kafka", "Prometheus", "Linux"],
+  }),
   job(9, {
     title: "n8n Automation Specialist", company: null, track: "ai_automation", source: "wwr", employment_type: "gig",
     tags: ["remote", "unclassified"],
@@ -75,6 +95,9 @@ export const FIXTURE_JOBS: Job[] = [
     title: "Workflow Automation Engineer", company: "Coralbay Works", track: "automation", source: "jobicy",
     remote_scope: "region", region_note: "Remote - APAC", location: "Remote - APAC", tags: ["remote", "region", "pk_open"],
     posted_at: ago(50), first_seen_at: ago(45),
+    // A middling fit, and pay worded at length (it must wrap on a phone).
+    skills: ["n8n", "Python", "Zapier", "REST APIs", "PostgreSQL"], fit: 64, fit_missing: ["Zapier"],
+    salary: "$30 - $45 an hour, paid monthly, for up to 40 hours a week depending on the project load",
   }),
   ...Array.from({ length: 23 }, (_, index) => job(100 + index, {
     title: `Remote Developer ${index + 1}`,
@@ -313,7 +336,8 @@ export const FIXTURE_DRAFTS: Draft[] = [14, 15, 16].map((n, i) => ({
 }));
 
 FIXTURE_JOBS.push(
-  job(14, { title: "Backend Engineer", company: "Acme Analytics", kind: "email", source: "hn" }),
+  job(14, { title: "Backend Engineer", company: "Acme Analytics", kind: "email", source: "hn",
+    skills: ["Python", "Django", "PostgreSQL", "Redis"], fit: 81, fit_missing: ["Redis"] }),
   job(15, { title: "AI Engineer", company: "Brightpath Health", track: "ai_llm", kind: "email", tier: 2,
     remote_scope: "region", region_note: "EU time zones", tags: ["remote", "region"] }),
   job(16, { title: "React Developer", company: "Ledgerline", track: "frontend", kind: "email", posted_at: ago(3000) }),

@@ -41,6 +41,8 @@ async function ManualJobs({ searchParams }: { searchParams: PageProps<"/">["sear
     track: filters.track ?? "",
     age: filters.age ?? DEFAULT_AGE,
     locked: !!filters.locked,
+    fit: filters.fit ?? 0,
+    q: filters.q ?? "",
   }, { defaultAge: DEFAULT_AGE, manual: true });
 
   let page: Awaited<ReturnType<typeof listManualJobs>>;

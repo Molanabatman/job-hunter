@@ -24,8 +24,9 @@ function Bar({ className }: { className: string }) {
 
 export function FilterSkeleton() {
   return (
-    <div aria-hidden className="flex h-56 flex-col gap-3 rounded-xl border border-line bg-card p-3 sm:h-40">
+    <div aria-hidden className="flex h-92 flex-col gap-3 rounded-xl border border-line bg-card p-3 sm:h-56">
       <Bar className="h-10 w-2/3" />
+      <Bar className="h-10 w-full" />
       <Bar className="h-10 w-full" />
     </div>
   );

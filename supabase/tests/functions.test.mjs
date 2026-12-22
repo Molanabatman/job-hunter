@@ -573,3 +573,31 @@ test("a remote job opened to Pakistan ranks with the worldwide jobs", async () =
     await db.exec("reset role");
   }
 });
+
+// ---- Fit score (migration 13) ----
+
+test("a job can carry its skills, pay and fit, and the feed shows them", async () => {
+  for (const f of ["20261216000005_job_feed.sql", "20261223000012_open_to_pakistan.sql", "20261223000013_fit.sql"]) {
+    await db.exec(readFileSync(join(MIGRATIONS, f), "utf8"));
+  }
+  await db.exec(`
+    insert into jobs (source, source_id, fingerprint, url, title, tier, kind, is_remote, remote_scope, tags,
+                      skills, salary, fit, fit_missing)
+    values ('hn', 'scored', 'a', 'https://example.com', 'Backend Engineer', 1, 'manual', true, 'worldwide', '{remote}',
+            '{Python,Go}', '$50 an hour', 50, '{Go}');
+    insert into jobs (source, source_id, fingerprint, url, title, tier, kind, is_remote, remote_scope, tags)
+    values ('hn', 'plain', 'b', 'https://example.com', 'Engineer', 1, 'manual', true, 'region', '{remote,pk_open}');
+  `);
+  const rows = (await db.query(
+    "select source_id, skills, salary, fit, fit_missing, feed_priority from manual_job_feed order by source_id")).rows;
+  assert.deepEqual(rows, [
+    { source_id: "plain", skills: null, salary: null, fit: null, fit_missing: null, feed_priority: 0 },
+    { source_id: "scored", skills: ["Python", "Go"], salary: "$50 an hour", fit: 50, fit_missing: ["Go"], feed_priority: 0 },
+  ]);
+  await assert.rejects(db.query("update jobs set fit = 101"), { code: "23514" });
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select * from manual_job_feed"), { code: "42501" });
+    await db.exec("reset role");
+  }
+});

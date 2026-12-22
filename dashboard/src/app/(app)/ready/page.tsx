@@ -91,7 +91,8 @@ async function Drafts({ searchParams }: { searchParams: SearchParams }) {
     if (templates === false) {
       return <EmptyState title="Email templates need approval." hint="Drafts can start once the approved templates are loaded. Manual applications are under Apply by hand." />;
     }
-    const narrowed = !!(filters.remote || filters.pakistan || filters.type || filters.track || filters.source || filters.age);
+    const narrowed = !!(filters.remote || filters.pakistan || filters.type || filters.track || filters.source || filters.age ||
+      filters.fit || filters.q);
     return narrowed ? (
       <EmptyState title="No drafts match these filters." hint="Clear the filters to see every draft that is waiting." />
     ) : (

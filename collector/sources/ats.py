@@ -27,11 +27,11 @@ from __future__ import annotations
 
 import copy
 import logging
+import queue
 import random
 import threading
 import time
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Callable
@@ -69,6 +69,10 @@ OUTAGE_WAIT = 60
 ERROR_WAIT = 30               # doubled for each failure in a row,
 ERROR_WAIT_MAX = 24 * 60      # up to a day
 GONE_WAITS = (60, 6 * 60, 24 * 60)   # a gone board is asked again after 1, 6 and 24 hours
+MAX_BOARD_BYTES = 40_000_000           # one answer of a board; a bigger one is dropped (one board sent 90 MB)
+STUCK_GRACE_SECONDS = 5.0            # past the source's deadline, before an unended poll is given up
+STUCK_WAIT = 24 * 60                 # minutes a board waits after a poll that never ended
+STUCK_ERROR = "Stuck: the poll did not end within the run"
 
 
 def _when(value: Any) -> datetime | None:
@@ -130,7 +134,7 @@ class _Pace:
 @dataclass
 class _Result:
     board: dict[str, Any]
-    outcome: str                       # ok | gone | error | throttled | waiting | late
+    outcome: str                       # ok | gone | error | throttled | waiting | late | stuck
     jobs: list[RawJob] = field(default_factory=list)   # fresh and fitting
     jobs_open: int = 0
     relevant_open: int = 0
@@ -153,6 +157,7 @@ class CompanyBoards(Source):
         self.boards_per_run = BOARDS_PER_RUN
         self.workers = WORKERS
         self.system_gap = SYSTEM_GAP_SECONDS
+        self.stuck_grace = STUCK_GRACE_SECONDS
         self.last_counts: Counter[str] = Counter()   # the last run's counts, for tools and tests
 
     # ---- one board ----
@@ -175,6 +180,7 @@ class CompanyBoards(Source):
             # "too many requests" must not look like the whole source's.
             own = copy.copy(ctx)
             own.requests, own.throttle = 0, None
+            own.max_response_bytes = MAX_BOARD_BYTES
             try:
                 found = client.list_jobs(own, board["slug"], board.get("company"))
             except SourceTimeout:
@@ -217,6 +223,11 @@ class CompanyBoards(Source):
             if result.jobs:
                 row["last_fresh_at"] = now
             return row
+        if result.outcome == "stuck":
+            # Its poll never ended (an answer without end, a posting that takes minutes to
+            # read). Polled first again next run, it would stop every run: it waits a day.
+            return {**key, "last_polled_at": now, "next_poll_at": self._after(STUCK_WAIT, now),
+                    "fail_streak": int(board.get("fail_streak") or 0) + 1, "last_error": STUCK_ERROR}
         if outage:   # the system's trouble, not this board's
             return {**key, "last_polled_at": now, "next_poll_at": self._after(OUTAGE_WAIT, now),
                     "last_error": result.error}
@@ -237,12 +248,51 @@ class CompanyBoards(Source):
         paces = {ats: _Pace(PER_SYSTEM, self.system_gap) for ats in {b["ats"] for b in boards}}
         results: list[_Result] = []
         try:
-            if boards:
-                with ThreadPoolExecutor(max_workers=self.workers, thread_name_prefix="board") as pool:
-                    results = list(pool.map(lambda board: self._poll(ctx, board, paces[board["ats"]]), boards))
+            results = self._poll_all(ctx, boards, paces)
         finally:
             jobs = self._record(store, ctx, results, len(boards))
         return jobs
+
+    def _poll_all(self, ctx: FetchContext, boards: list[dict[str, Any]], paces: dict[str, _Pace]) -> list[_Result]:
+        """Poll the boards on a few threads and wait no longer than the source's own time.
+
+        One board must never hold up a run. A poll that has not ended a few seconds after
+        the deadline is given up and its board is "stuck". The threads are daemon threads:
+        one that is still busy cannot keep the collector from ending."""
+        results: list[_Result | None] = [None] * len(boards)
+        started: set[int] = set()
+        todo: queue.SimpleQueue[int] = queue.SimpleQueue()
+        for i in range(len(boards)):
+            todo.put(i)
+        lock = threading.Lock()
+        all_done = threading.Event()
+        over = threading.Event()
+        left = [len(boards)]
+
+        def work() -> None:
+            while not over.is_set():
+                try:
+                    i = todo.get_nowait()
+                except queue.Empty:
+                    return
+                with lock:
+                    started.add(i)
+                result = self._poll(ctx, boards[i], paces[boards[i]["ats"]])
+                with lock:
+                    results[i] = result
+                    left[0] -= 1
+                    if left[0] == 0:
+                        all_done.set()
+
+        if not boards:
+            return []
+        for n in range(min(self.workers, len(boards))):
+            threading.Thread(target=work, name=f"board_{n}", daemon=True).start()
+        all_done.wait(timeout=max(0.0, ctx.remaining()) + self.stuck_grace)
+        over.set()
+        with lock:
+            return [results[i] or _Result(board, "stuck" if i in started else "late")
+                    for i, board in enumerate(boards)]
 
     def _record(self, store, ctx: FetchContext, results: list[_Result], due: int) -> list[RawJob]:
         tried: Counter[str] = Counter()
@@ -268,10 +318,12 @@ class CompanyBoards(Source):
             store.update_boards(updates)
         counts["kept"] = len(jobs)
         self.last_counts = counts
-        log.info("ats: due=%d ok=%d gone=%d error=%d throttled=%d waiting=%d late=%d switched_off=%d "
+        log.info("ats: due=%d ok=%d gone=%d error=%d throttled=%d waiting=%d late=%d stuck=%d switched_off=%d "
                  "listed=%d fitting=%d kept=%d", *(counts[k] for k in (
-                     "due", "ok", "gone", "error", "throttled", "waiting", "late", "switched_off",
+                     "due", "ok", "gone", "error", "throttled", "waiting", "late", "stuck", "switched_off",
                      "listed", "fitting", "kept")))
+        if counts["stuck"]:
+            log.warning("ats: %d board poll(s) did not end in time: given up, their boards wait a day", counts["stuck"])
         for ats in sorted(outages):
             log.warning("ats: system=%s failed %d of %d polls in this run: treated as an outage, no board blamed",
                         ats, failed[ats], tried[ats])

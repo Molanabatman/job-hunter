@@ -41,6 +41,7 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alert
     Lead sources get the AI lead check on the same model chain, and phone alerts
     unless alerts is False (dry runs and fixtures never alert)."""
     from collector.pipeline.classify import Classifier, reclassify
+    from collector.pipeline.fit import PROFILE_KEY, Profile
     from collector.pipeline.llm import LLMConfig, ModelChain
     from collector.pipeline.rules import Rules
 
@@ -49,12 +50,16 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alert
 
     cfg = LLMConfig.load()
     chain = None
+    profile = None
     if use_model:
-        quotas = store.settings().get("llm_daily_quotas")
+        first_settings = store.settings()
+        quotas = first_settings.get("llm_daily_quotas")
+        # The owner's skills (scripts/load_profile.py): the fit score. None until it is loaded.
+        profile = Profile.from_setting(first_settings.get(PROFILE_KEY))
         chain = ModelChain(cfg, store, quotas=quotas if isinstance(quotas, dict) else None,
                            budget_seconds=MODEL_BUDGET_SECONDS,
                            budget_from_first_call=model_budget_from_first_call)
-    classifier = Classifier(chain, rules, cfg)
+    classifier = Classifier(chain, rules, cfg, profile)
     pipeline.classify = classifier
 
     # Project leads (SCOPE.md section 5): the AI lead check shares the chain and its time budget.
@@ -62,10 +67,15 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alert
 
     lead_cfg = LeadConfig.load()
     lead_alerts = None
+    watch = None
     if alerts:
         from collector.alerts import Ntfy
+        from collector.watch import HealthWatch
 
-        lead_alerts = LeadAlerts(store, Ntfy.from_env(), os.environ.get("DASHBOARD_URL", "").strip() or None)
+        ntfy = Ntfy.from_env()
+        lead_alerts = LeadAlerts(store, ntfy, os.environ.get("DASHBOARD_URL", "").strip() or None)
+        # Trouble with a source, the home worker or the flow of jobs goes to the phone too.
+        watch = HealthWatch(store, ntfy, os.environ.get("DASHBOARD_URL", "").strip() or None)
     # M15: a short brief of a named business and a reply draft for the best leads.
     from collector.pipeline.lead_drafts import LeadResearch
 
@@ -106,6 +116,8 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alert
             _log_model(classifier, chain)
             skipped = " ".join(f"{k}={v}" for k, v in sorted(drafts.stats.skipped.items()))
             log.info("drafts: made=%d%s", drafts.stats.made, f" skipped[{skipped}]" if skipped else "")
+            if watch is not None:
+                watch.check()
 
     pipeline.after_run = after_run
 

@@ -445,6 +445,8 @@ M13 to M17 are released together (your decision, 20 Dec). Until that release, ea
 | M21 | Optional extras | AWS Bedrock as the last AI fallback, a 10-request LinkedIn test from AWS | Per item. |
 | M22 | Company boards at scale (added 22 Dec) | Five more board systems, the boards of an open public list (about 41,600), a poll time for each board, a polite pace for each board system. Details in `STATUS.md`. | A laptop pilot of the full list: boards read a run, boards gone, refusals, jobs a day that pass the rules. |
 | M23 | Open to Pakistan (added 22 Dec) | Regions and time-zone ranges are read for Pakistan; the AI step answers "can a person living in Pakistan be hired?"; such jobs rank first; region-locked jobs are hidden unless asked for. Details in `STATUS.md`. | After the release: 20 jobs marked open to Pakistan, checked by hand. |
+| M24 | Fit score (added 22 Dec) | Skills and stated pay from the AI step, checked against the post; a score against the owner's private profile, worked out in code; shown and filterable in the dashboard. Details in `STATUS.md`. | After the release: 10 cards checked against their posts. |
+| M25 | Health alerts (added 22 Dec) | Trouble with a source, the home worker or the flow of jobs goes to the phone through ntfy. Details in `STATUS.md`. | The M14 phone test. |
 | Last | Go live and CVs | Correct the six CVs; re-upload; go live | First real emails go out within the cap. |
 
 Tests: `pytest` covers the rules, email extraction, template filling and the log-safety check. One Playwright check covers login and a send in test mode.

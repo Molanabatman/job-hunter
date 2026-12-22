@@ -480,3 +480,16 @@ def test_no_slug_when_there_is_no_board_link(text):
 def test_none_like_text_is_safe():
     assert board_slugs_in(None) == set()          # type: ignore[arg-type]
     assert RecruiteeClient().board_slugs_in("acme.recruitee.com") == {"acme"}
+
+
+def test_an_offer_with_thousands_of_places_is_read_quickly():
+    """One live board listed thousands of places on every offer and took minutes to read."""
+    import time
+
+    places = [{"name": f"Town {n}", "city": f"Town {n}", "country": "United Kingdom"} for n in range(4000)]
+    offers = [{"location": "Remote job", "locations": places} for _ in range(40)]
+    started = time.monotonic()
+    texts = [recruitee.build_location(offer) for offer in offers]
+    assert time.monotonic() - started < 2.0
+    assert texts[0].startswith("Remote job, Town 0, United Kingdom, Town 1")
+    assert texts[0].count("Town") == recruitee.MAX_LOCATIONS

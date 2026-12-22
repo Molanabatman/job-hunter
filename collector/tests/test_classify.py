@@ -13,6 +13,7 @@ from collector.pipeline.classify import (
     BadAnswer, Classifier, Verdict, apply_verdict, clean_hook, email_in_text, fallback_decision,
     first_name_in_text, parse_answer, reclassify, tier_for, to_verdict,
 )
+from collector.pipeline.fit import Profile
 from collector.pipeline.llm import LLMConfig, ModelChain, ProviderConfig
 from collector.pipeline.rules import Rules
 from collector.pipeline.run import Candidate, Decision, Pipeline, run_collector
@@ -92,10 +93,10 @@ def config() -> LLMConfig:
     ])
 
 
-def classifier(model: FakeModel, store=None, env=ENV) -> Classifier:
+def classifier(model: FakeModel, store=None, env=ENV, profile=None) -> Classifier:
     chain = ModelChain(config(), store or MemoryStore(), now=NOW,
                        client=httpx.Client(transport=httpx.MockTransport(model)), env=env)
-    return Classifier(chain, RULES, config())
+    return Classifier(chain, RULES, config(), profile)
 
 
 # ---- email ----
@@ -578,3 +579,68 @@ def test_an_answer_without_the_pakistan_key_still_counts():
     assert "pakistan" not in obj
     v = to_verdict(obj, job(), "Backend Engineer", ProviderConfig("gemini", "gemini", "flash-test", "GEMINI_API_KEY"))
     assert v is not None and v.pakistan == "unclear"
+
+
+# ---- skills, pay and the fit score ----
+
+PROFILE = Profile.from_setting({"years": 2, "skills": {"Python": 3, "FastAPI": 3, "PostgreSQL": 2, "Docker": 1}})
+STACK_POST = "We use Python, FastAPI and Postgres on Kubernetes. Pay is $4,000 - $5,500 a month."
+PROVIDER = ProviderConfig("gemini", "gemini", "flash-lite-test", "GEMINI_API_KEY", daily_requests=100)
+
+
+def raw_answer(**kw) -> dict:
+    return {"id": "1", "is_hiring": True, "track": "backend", **kw}
+
+
+def test_skills_and_pay_are_kept_only_when_the_post_holds_them():
+    j = job(desc=STACK_POST)
+    v = to_verdict(raw_answer(skills=["Python", "FastAPI", "Postgres", "Kubernetes", "Rust", "python", 7],
+                              salary="$4,000 - $5,500 a month"), j, j.title, PROVIDER)
+    assert v.skills == ["Python", "FastAPI", "Postgres", "Kubernetes"]      # "Rust" is not in the post
+    assert v.salary == "$4,000 - $5,500 a month"
+    invented = to_verdict(raw_answer(skills="Python", salary="$9,000 a month"), j, j.title, PROVIDER)
+    assert invented.skills == [] and invented.salary is None
+    plain = to_verdict(raw_answer(), j, j.title, PROVIDER)                  # an older model: no such keys
+    assert plain is not None and plain.skills == [] and plain.salary is None
+
+
+def test_the_row_gets_skills_pay_and_a_fit_score():
+    v = verdict(skills=["Python", "FastAPI", "Postgres", "Kubernetes"], salary="$4,000 a month", min_years=2)
+    u = apply_verdict(cand(job()), v, RULES, PROFILE).updates
+    assert u["skills"] == v.skills and u["salary"] == "$4,000 a month"
+    assert u["fit"] == round(100 * (1.0 + 1.0 + 0.8) / 4) == 70 and u["fit_missing"] == ["Kubernetes"]
+
+
+def test_without_a_profile_or_skills_there_is_no_score_but_the_keys_are_there():
+    u = apply_verdict(cand(job()), verdict(skills=["Python"]), RULES).updates
+    assert u["skills"] == ["Python"] and u["fit"] is None and u["fit_missing"] == []
+    u = apply_verdict(cand(job()), verdict(), RULES, PROFILE).updates
+    assert u["skills"] == [] and u["salary"] is None and u["fit"] is None
+
+
+def test_the_profile_is_never_sent_to_the_model_and_the_score_reaches_the_row():
+    sent = []
+
+    def answer(user):
+        sent.append(user)
+        return answer_for(user, skills=["Python", "Docker", "Go"], salary="$4,000 - $5,500 a month")
+
+    c = classifier(FakeModel(gemini=[answer]), profile=PROFILE)
+    [d] = c([cand(job(desc="Python, Docker and Go. " + STACK_POST))])
+    assert d.updates["fit"] == round(100 * (1.0 + 0.5) / 3) == 50 and d.updates["fit_missing"] == ["Go"]
+    assert d.updates["salary"] == "$4,000 - $5,500 a month"
+    posts = json.loads(sent[0])["posts"]
+    assert set(posts[0]) <= {"id", "title", "company", "location", "filed_under", "text", "application_instructions"}
+
+
+def test_reclassify_stores_skills_and_fit():
+    store = MemoryStore()
+    store.insert_jobs([{"source": "a", "source_id": "1", "url": "https://jobs.example.com/x", "title": "Python Developer",
+                        "company": "Acme", "location": "Remote", "is_remote": True, "remote_scope": "unclear",
+                        "region_note": None, "country": None, "tier": 1, "description": STACK_POST,
+                        "first_seen_at": NOW.isoformat(), "status": "new", "track": "backend", "classified_by": "rules",
+                        "fingerprint": "f", "kind": "manual", "tags": ["remote", "unclassified"]}])
+    model = FakeModel(gemini=[lambda user: answer_for(user, skills=["Python", "Kubernetes"])])
+    reclassify(store, classifier(model, store, profile=PROFILE), set())
+    assert store.jobs[0]["skills"] == ["Python", "Kubernetes"]
+    assert store.jobs[0]["fit"] == 50 and store.jobs[0]["fit_missing"] == ["Kubernetes"]

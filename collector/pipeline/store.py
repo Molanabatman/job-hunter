@@ -30,6 +30,7 @@ class Store(Protocol):
     def mark_seen(self, keys: list[str]) -> None: ...
     def jobs_by_fingerprint(self, fingerprints: list[str]) -> dict[str, dict[str, Any]]: ...
     def recent_job_ids(self, source: str, since: datetime, limit: int) -> list[str]: ...
+    def newest_job_at(self) -> str | None: ...
     def insert_jobs(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
     def update_job(self, job_id: str, values: dict[str, Any]) -> None: ...
     def start_run(self, trigger: str) -> int | None: ...
@@ -136,6 +137,11 @@ class SupabaseStore:
             "limit": str(limit),
         })
         return [row["source_id"] for row in rows]
+
+    def newest_job_at(self) -> str | None:
+        """When the newest job was saved (the health watch); None for an empty table."""
+        rows = self.db.select("jobs", {"select": "first_seen_at", "order": "first_seen_at.desc", "limit": "1"})
+        return rows[0]["first_seen_at"] if rows else None
 
     def insert_jobs(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The rows actually inserted (id, source, source_id); duplicates are skipped."""
@@ -382,6 +388,10 @@ class MemoryStore:
                 and job["first_seen_at"] >= since]
         rows.sort(key=lambda job: job["first_seen_at"], reverse=True)
         return [job["source_id"] for job in rows[:limit]]
+
+    def newest_job_at(self) -> Any:
+        times = [_iso(job["first_seen_at"]) for job in self.jobs if job.get("first_seen_at")]
+        return max(times) if times else None
 
     def insert_jobs(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         existing = {(j["source"], j["source_id"]) for j in self.jobs}

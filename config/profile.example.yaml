@@ -1,0 +1,28 @@
+# The format of the owner's profile file. Everything here is MADE UP.
+#
+# The real file is private/profile.yaml (git-ignored, never committed). Copy this file
+# there, list your own skills, then load it:  .venv/Scripts/python scripts/load_profile.py
+#
+# The collector compares the skills each job post asks for with this list and gives the
+# job a fit score from 0 to 100. The job card shows the score and the asked skills you
+# lack. The profile stays in your own database: it is never sent to an AI model.
+#
+# Spelling is forgiving: "Node.js", "NodeJS" and "node" are one skill, and so are
+# "Postgres" and "PostgreSQL". A skill counts fully when strong, 80% when good, 50% when some.
+
+years: 3                 # years of paid experience; a post that asks for more scores a little lower
+
+skills:
+  strong:                # you could start work with it tomorrow
+    - Python
+    - FastAPI
+    - PostgreSQL
+    - REST APIs
+  good:                  # used in real projects
+    - React
+    - TypeScript
+    - Docker
+    - AWS
+  some:                  # used a little
+    - Kubernetes
+    - Go

@@ -35,6 +35,10 @@ class SourceTimeout(Exception):
     """The source used up its time budget for this run."""
 
 
+class ResponseTooLarge(Exception):
+    """A response body went past the caller's size limit and was not read to its end."""
+
+
 THROTTLE_STATUSES = frozenset({429, 999})
 
 
@@ -83,6 +87,9 @@ class FetchContext:
         self.requests = 0               # HTTP requests made, for health stats
         self.throttle: httpx.HTTPStatusError | None = None
         self.state = state if state is not None else {}  # extra handles (e.g. the store)
+        # Set by a source that reads many unknown sites (company boards): a body past this
+        # many bytes (after decompression) is dropped with ResponseTooLarge. None: no limit.
+        self.max_response_bytes: int | None = None
 
     def remaining(self) -> float:
         return self.deadline - time.monotonic()
@@ -102,19 +109,45 @@ class FetchContext:
         """GET with the deadline applied. Raises httpx.HTTPStatusError on 4xx/5xx."""
         self.check_deadline()
         self.requests += 1
-        response = self.client.get(
-            url,
-            params=params,
-            headers=headers,
-            timeout=max(1.0, min(timeout, self.remaining())),
-        )
+        timeout = max(1.0, min(timeout, self.remaining()))
+        if self.max_response_bytes is not None:
+            return self._get_limited(url, params, headers, timeout, self.max_response_bytes)
+        response = self.client.get(url, params=params, headers=headers, timeout=timeout)
+        self._raise_for_status(response)
+        return response
+
+    def _raise_for_status(self, response: httpx.Response) -> None:
         try:
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             if response.status_code in THROTTLE_STATUSES:
                 self.throttle = exc
             raise
-        return response
+
+    def _get_limited(self, url: str, params: Any, headers: Any, timeout: float, limit: int) -> httpx.Response:
+        """GET that reads the body piece by piece: it stops at the size limit and at the
+        source's deadline (the per-request timeout alone does not bound a body that keeps
+        coming). The response it returns behaves like any other."""
+        with self.client.stream("GET", url, params=params, headers=headers, timeout=timeout) as response:
+            if response.is_error:
+                response.read()
+            self._raise_for_status(response)
+            declared = response.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > limit:
+                raise ResponseTooLarge()
+            size = 0
+            chunks: list[bytes] = []
+            for chunk in response.iter_bytes():
+                size += len(chunk)
+                if size > limit:
+                    raise ResponseTooLarge()
+                self.check_deadline()
+                chunks.append(chunk)
+            # The pieces are already decompressed, so the headers that describe the wire form go.
+            kept = [(k, v) for k, v in response.headers.multi_items()
+                    if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")]
+            return httpx.Response(response.status_code, headers=kept, content=b"".join(chunks),
+                                  request=response.request)
 
     def get_json(self, url: str, **kwargs) -> Any:
         return self.get(url, **kwargs).json()

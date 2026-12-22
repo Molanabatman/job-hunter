@@ -9,7 +9,8 @@ Last updated 23 Dec 2026.
 **Where things stand (23 Dec 2026):**
 
 - **Owner's direction, 22 Dec:** remote jobs first, project leads later. Build order agreed the same day: the home LinkedIn worker (M18), then company boards at scale (M22), then the "can I be hired from Pakistan?" judgment (M23). After those: a fit score against the CV and a faster apply page, then health alerts. The work may stay local until more is done.
-- **M18, M22 and M23 are built and tested on `phase2`** (sections below). Two pilots are running on the owner's laptop and save nothing to the database: the home worker (a Task Scheduler task, pilot mode) and a six-hour read of the full board list.
+- **M18, M22 and M23 are built, tested and committed on `phase2`** (commit `a9d4652`; sections below). Two pilots are running on the owner's laptop and save nothing to the database: the home worker (a Task Scheduler task, pilot mode) and a six-hour read of the full board list.
+- **M24 (fit score) and M25 (health alerts on the phone) are built and tested on `phase2`** (sections below).
 
 - M0 to M11 are built and live in test mode. The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
 - Phase 2 (`SCOPE.md`, approved 19 and 20 Dec): remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Milestones M13 to M21 are in `SCOPE.md` section 6.
@@ -17,7 +18,7 @@ Last updated 23 Dec 2026.
 - **How the owner wants to work (20 Dec):** keep building without stopping at each milestone's check; collect every check, approval and decision into one short message at the end. The owner is busy with job interviews: short, plain words.
 - **Paid tests:** the owner approved the four planned paid tests on 20 Dec and they ran the same day (about $0.11 of free credit; results under "Tests run on 20 Dec"). The monthly costs of the paid sources are **not** approved yet: ask at the release.
 - **Running now (1):** the home worker pilot: Task Scheduler task "JobHunter home worker", a round about every 12 minutes while the owner is logged on. Check it with `scripts/home_worker.py status` and `python -m collector.home --report`; stop it with `scripts/home_worker.py remove`. Files in `private/home_worker/`.
-- **Running now (2):** the boards pilot (`scripts/boards_pilot.py --rounds 72`, started 22 Dec 19:40 UTC, a background process: it ends with the session or the laptop's sleep). `scripts/boards_pilot.py --report` shows the numbers; run more rounds with the same command. Files in `private/boards_pilot/`.
+- **Running now (2):** the boards pilot (`scripts/boards_pilot.py --rounds 60`, started again 22 Dec 20:35 UTC after the fix under "Nothing may hold up a run", a background process: it ends with the session or the laptop's sleep). `scripts/boards_pilot.py --report` shows the numbers; run more rounds with the same command. Files in `private/boards_pilot/`.
 - **Running now (3):** the two-day Upwork read (`scripts/upwork_read.py --go --hours 48`), a background Python process on the owner's laptop, started 20 Dec 15:20 UTC. The laptop slept for part of the time, so it was at pass 73 of 96 on 22 Dec 15:33 UTC; it ends after pass 96 if the laptop stays awake. Its files are in `private/upwork_read/` (never committed). If it stopped (restart), run the same command again with a smaller `--hours`: the actor keeps the feed position, and the files append.
 - **The read so far (22 Dec, 73 passes, $0.07):** 47 posts read, 30 passed the hard filter (dropped: location 9, budget 6, applicants 2), 29 leads, 26 of them at 60 or more. 7 posts named their business, but with no search key none could be looked up; 1 linked its site, and the brief refused to read it ("not_allowed": a redirect to another host, a non-public address or a port; check whether that was right). All 29 ended "bid only". Cost about $1.05 a month at this rate, inside the $2 cap. See the problem note "The M17 check needs more than a two-day read".
 - **The last message to the owner (20 Dec)** listed everything under "Waiting for the owner". No answer yet.
@@ -29,12 +30,13 @@ Last updated 23 Dec 2026.
 3. On "release": the steps under "The M13 to M17 release", then switch on only the paid sources the owner approves.
 4. M18: read the pilot's report after 48 hours (`python -m collector.home --report`) and put the numbers here. The target is under 20% of requests refused. If LinkedIn refuses more, lower the load in `config/linkedin_home.yaml` (fewer rotating searches, fewer job pages a round) before anything else.
 5. M22: read `scripts/boards_pilot.py --report`; tune the poll times in `collector/sources/ats.py` if the polls a day do not fit a run every 5 minutes.
-6. Next builds, in the owner's order: a fit score against the CV with a faster apply page (description, salary, search on the card); then health alerts (a source that finds nothing, a drop in volume, the worker's heartbeat on the phone); then M19 to M21.
+6. M24: once the owner has checked `private/profile.yaml`, and after migration 13 is applied at the release, run `scripts/load_profile.py`.
+7. Next builds: M19 to M21 (`SCOPE.md`). Ideas kept for later, none approved: the job post's text on the card; a daily count of jobs per source to alert on a drop in volume; the home worker watching the cloud collector; Lever's EU boards; clients for Workday, BambooHR, Personio and Rippling.
 
 | Part | State now |
 |---|---|
 | Clock | Supabase starts `collect.yml` every 5 minutes; `backup-clock.yml` is configured. |
-| Database | Supabase, Singapore. Migrations 1 to 5 applied; migrations 6 to 12 are ready locally (10: home rounds in the runs table; 11: board poll times and five more board systems; 12: the feed ranks jobs open to Pakistan first). |
+| Database | Supabase, Singapore. Migrations 1 to 5 applied; migrations 6 to 13 are ready locally (10: home rounds in the runs table; 11: board poll times and five more board systems; 12: the feed ranks jobs open to Pakistan first; 13: skills, pay and fit on a job). |
 | Dashboard | Live on Vercel (Hobby plan, Singapore). The URL is in the private `CONTEXT.md`. Releases use the direct upload in README, "Deploy the dashboard". |
 | Email | `SEND_MODE=test`. **The M9 check passed on 19 Dec:** a test-mode send from the live dashboard reached the owner's inbox with the CV attached. |
 | Off for now | X and Reddit (source switches) and the LinkedIn Apify fallback (Settings switch). |
@@ -66,7 +68,24 @@ Last updated 23 Dec 2026.
 - **The AI step** answers one more question for each post: can a person living in Pakistan, with no other work permit, be hired for this role? "yes" only when the post says so; "no" when the post limits who may apply. A "no" outranks a location that only looked open. A missing answer changes nothing.
 - **Result on the job:** the tag `pk_open`, tier 1, and first place in the feed with the worldwide jobs (migration 12). The Apply-by-hand page hides region-locked jobs unless "Show region-locked" is on.
 - **Titles that are not software jobs** ("AI trainer", "AI evaluator", tutor, mentor, video editor and the like) are dropped by a new list, `title_drop` in `config/rules.yaml`. Delete a line to let that kind through.
-- **Not measured yet:** how often the model's "yes" is right. Check 20 `pk_open` jobs by hand after the release.
+- **Live sample, 22 Dec (the eight free job boards, last 48 hours, nothing saved):** about 720 fresh posts read; 68 passed the title and seniority rules, 28 passed all rules; the AI step kept 19. Of those, 16 are locked to a region (9 to the USA) and 3 are open to a person in Pakistan. The model's answers agree with the location and with the lines of the posts that were looked at (an "Anywhere" job narrowed to EMEA, a post filed under one country opened, an APAC job opened); the posts were not each read in full. So the free boards give 1 or 2 open jobs a day: the volume has to come from the company boards (M22) and LinkedIn (M18).
+- **Still to check:** 20 `pk_open` jobs by hand after the release; the sample above is small.
+
+### M24: fit score (built 23 Dec)
+
+- **What it is.** Each job gets a score from 0 to 100: how many of the skills the post asks for the owner has. The card shows the score, the stack, the asked skills the owner lacks, and the pay when the post states it. The list can be narrowed to a minimum fit and searched by title or company.
+- **How.** The AI step lists the technologies a post names and copies its pay. Code keeps a skill only when the post really names it, and a pay only when every number of it is in the post. `collector/pipeline/fit.py` then compares the skills with the owner's profile by plain arithmetic: a strong skill counts 1, a good one 0.8, a little-used one 0.5, a missing one 0; each year the post asks beyond the owner's costs 15%, down to 55%.
+- **The profile** is the private file `private/profile.yaml` (format: `config/profile.example.yaml`), loaded into the settings row `profile` by `scripts/load_profile.py`, which also scores the saved new jobs again. **The profile is never sent to an AI model**: the model reads the post only. A first draft of the file was written from the CVs on 23 Dec; the owner checks it.
+- **Migration 13** adds `skills`, `salary`, `fit` and `fit_missing` to the jobs table and makes the feed view again so it lists them. It must be applied before the new collector runs: the collector writes those columns.
+- **Tried on real posts (22 Dec, one free AI call, 8 posts):** skills and pay were copied correctly; scores ran from 0 to 42 for jobs outside the owner's stack. No hallucinated skill passed the check.
+- **Without a profile** (or for a post that names no skills) there is no score, and nothing else changes.
+
+### M25: health alerts on the phone (built 23 Dec)
+
+- After each cloud run, `collector/watch.py` looks for: a source failing 3 runs in a row for over 2 hours; a source that runs without error but has found nothing for a day when it used to; the home worker silent or refused for 6 hours; no job saved at all for 12 hours.
+- New problems go to the phone in one ntfy message (the same topic as the lead alerts), with a link to the Health page. A problem is reported once, then every 3 days while it lasts; when it goes away it is forgotten. The settings row `health_alerts` keeps the record.
+- It needs nothing new: `NTFY_TOPIC` and `DASHBOARD_URL` as for M14. Without them it does nothing.
+- The collector cannot report its own death: the Health page banner and the backup cron cover that.
 
 ### M13: finish pending work
 
@@ -90,7 +109,7 @@ Before it, from the owner: the M14 to M17 checks, and the GitHub secrets `APIFY_
 
 Steps, in order, once the owner says go:
 
-1. Apply migrations 6 to 9 (`scripts/db_push.py`). They go first: the new collector needs the leads tables. If M18, M22 and M23 go out in the same release, migrations 10 to 12 go with them (the dry run must then list 6 to 12), followed by `scripts/import_boards.py` for the board list, `scripts/home_worker.py install` (without `--pilot`) and switching the cloud `linkedin` source off on Health.
+1. Apply migrations 6 to 9 (`scripts/db_push.py`). They go first: the new collector needs the leads tables. If M18 and M22 to M25 go out in the same release, migrations 10 to 13 go with them (the dry run must then list 6 to 13; migration 13 must be in before the new collector runs), followed by `scripts/load_profile.py` for the fit score, `scripts/import_boards.py` for the board list, `scripts/home_worker.py install` (without `--pilot`) and switching the cloud `linkedin` source off on Health.
 2. Live settings: Remotive, Working Nomads and Remote OK off; Glassdoor on; daily cap 50.
 3. Fast-forward `main` to `phase2` and push. The collector picks it up within 5 minutes. New lead sources are added on its first run: the free ones (WordPress jobs, Freelancer.com, PeoplePerHour) start on, the paid ones (Reddit, Facebook groups, LinkedIn posts, Upwork) start off.
 4. Deploy the dashboard (README, "Deploy the dashboard").
@@ -130,6 +149,9 @@ The owner asked on 20 Dec to keep building and to collect every check, approval 
 - **M17 two-day read:** running on the owner's laptop since 20 Dec 15:20 UTC; slowed by laptop sleep (pass 73 of 96 on 22 Dec). Keep the laptop on and the lid open until it ends. Then `scripts/upwork_read.py --report`. Drafts wait for the projects file: once it is complete, `scripts/upwork_read.py --redraft 8`, then `--report` again.
 - **M17 watcher cost:** every 30 minutes on the third account, with the tightened search: about $1 to $1.83 a month (measured about $1.05 in the read), hard cap $2. Approve it, then switch `upwork` on (Health).
 - **M18 check:** leave the laptop on and plugged in for 48 hours with the pilot task running; then one restart and one sleep and wake (the worker must carry on by itself). To run with the lid closed: Control Panel, Power Options, "Choose what closing the lid does", "When I close the lid: Do nothing" for "Plugged in".
+- **M24 profile:** open `private/profile.yaml` (a first draft from the CVs): move each skill to the right level, add what is missing, set `years`. Check it with `scripts/load_profile.py --check`. It is loaded at the release.
+- **M24 check (after the release):** 10 job cards: the stack and pay match the post, and the fit score looks fair.
+- **M25 check:** the M14 phone test (`scripts/ntfy_test.py`): health alerts use the same route. Nothing else to do; the first real fault after the release shows up on the phone.
 - **M17 check:** from the read's report: the cost fits the cap; of 20 posts marked "named business", at least 15 show the right business and a working public contact route (open each one); 5 drafts read well. The two-day read cannot reach 20 (problem note "The M17 check needs more than a two-day read").
 - **Housekeeping:** copy the changed `.env`, `CONTEXT.md` and the new `private/projects.yaml` to the private repo and push it (it also has one local commit, not pushed). At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY`, `TAVILY_API_KEY`; migrations 6 to 9 and `scripts/load_projects.py`.
 - **Apify accounts, 22 Dec:** live account $0.03 used of $5 (cycle to 11 Jan); second $2.77 of $5 (to 13 Jan); third $1.76 of $5 (to 13 Jan). On the third, the read takes a few cents more. Facebook groups ($3) and the Upwork watcher ($2) together need the full $5, so in this first cycle whichever runs out first stops; from 14 Jan both fit. The account's own total is checked before every run, so nothing is billed.
@@ -199,6 +221,8 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 | M19 to M21 | Not started. See `SCOPE.md`. Workable (part of M20) is done in M22. | |
 | M22 Company boards at scale | Built on `phase2`: five new board clients, a poll time per board, the importer. A six-hour pilot of the full list is running. | Pending: the pilot's numbers |
 | M23 Open to Pakistan | Built on `phase2`: region and time-zone reading, the AI step's answer, the feed ranking and the "Show region-locked" switch. | Pending: 20 `pk_open` jobs checked by hand after the release |
+| M24 Fit score | Built on `phase2`: skills and pay from the AI step, the score against the private profile, the card, the fit filter and the search box. Migration 13. | Pending: the owner checks the profile file; 10 cards checked after the release |
+| M25 Health alerts | Built on `phase2`: source, worker and "no jobs" trouble goes to the phone through ntfy. | Pending: the M14 phone test |
 
 ## Live sources, 15 to 18 Dec
 
@@ -435,6 +459,15 @@ These choices explain how the current code differs from the original spec. The o
 - `title_decision` in the rules is the one title check, used by the pipeline and inside the boards source.
 - The country table moved to `collector/geo.py`; a board's country code is passed to the AI step as "filed under", a hint and not a limit (Lever and Recruitee file region-wide posts under one country).
 
+### Nothing may hold up a run (found in the M22 pilot, 22 Dec)
+
+- **What happened.** The boards pilot stopped after its fourth round: one Recruitee board lists about 3,000 places on each of its 121 offers (a 90 MB answer), and the location code compared every place with all the ones before it. The round never ended. On GitHub the same board would have stopped every run, because a board that did not finish stayed first in line.
+- **The slow code is fixed:** only the first 12 places of an offer are read (that board now parses in 2 seconds).
+- **A board's answer is limited to 40 MB** after decompression (`ResponseTooLarge`); the body is read in pieces, so it also stops at the source's deadline. Big normal boards (700 to 900 postings) are far below it.
+- **A board poll that has not ended 5 seconds after the source's deadline is given up** ("stuck"): its board waits a day, the other boards' results are kept.
+- **The same guard for whole sources** (`collector/pipeline/run.py`): a source whose fetch has not ended 15 seconds after its own deadline is recorded as failed (`SourceStuck`) and the run goes on. A source that never got a thread stays due and is not blamed.
+- Both use daemon threads, so a thread that is still busy cannot keep the collector from ending. The health watch (M25) reports a source that keeps getting stuck.
+
 ### Open to Pakistan (M23)
 
 - `pk_open` is a tag, not a column: no change to the jobs table. The Pakistan view of the feed still means "in Pakistan".
@@ -442,6 +475,30 @@ These choices explain how the current code differs from the original spec. The o
 - The model's "yes" does not count when the post asks for citizenship or a clearance.
 - An "Anywhere" location is overruled by the model's "no" only when the model also names the limit.
 - Jobs saved before this change keep their old tags; they leave the 48-hour view by themselves.
+
+### Fit score (M24)
+
+- The score is worked out in code, never by a model, so it is the same every time and costs nothing.
+- Skill names are compared in one spelling: case, spaces, dashes and a trailing ".js" are ignored, and common other names are folded ("Postgres" and "PostgreSQL", "K8s" and "Kubernetes"). "C", "C++" and "C#" stay apart, and so do "Java" and "JavaScript".
+- At most 12 skills are kept per post and at most 8 missing ones are stored.
+- The four new columns may be null: a job saved by the rules alone has none of them.
+- The score does not change the order of the feed and does not drop any job: it is shown, and the owner can filter by it.
+- A pay the model rewrote ("$120k" for "$120,000") is dropped: only a copied figure passes the check.
+
+### Health alerts (M25)
+
+- A source that has never found anything is not called silent; neither is one that is not being run (the paid LinkedIn fallback while the home worker is alive).
+- A slow source gets 30 of its own intervals before it counts as silent.
+- A home worker silent for more than 3 days counts as switched off on purpose and is not reported.
+- An alert ntfy did not accept is not recorded, so the next run tries again.
+- Not built: an alert on a drop in volume (it needs a daily count per source, which nothing stores yet).
+
+### The fit score on the dashboard (M24)
+
+- The search box matches the title or the company: the words must appear in that order, any case. Characters with a meaning in a database filter (`, ( ) * " \ : . % _`) are turned into word breaks and never reach the database.
+- The search runs half a second after typing stops, or at once on Enter. The fit filter offers 40, 60 and 80; a job without a score is hidden while the filter is on.
+- The search and the page position are sent together as one `and=(or(...),or(...))` filter. Checked read-only on the live database on 22 Dec: the query shape is accepted.
+- The dashboard now selects the four new columns: it must be deployed after migration 13, or every job list shows "Could not load".
 
 ### Dashboard
 
