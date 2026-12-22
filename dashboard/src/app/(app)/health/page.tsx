@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getSettings, health, type Health } from "@/lib/data";
-import { Banners, ClockSection, HealthError, HealthSkeleton, RunsSection, SourcesSection, SummaryTiles } from "./parts";
+import { Banners, ClockSection, HealthError, HealthSkeleton, HomeWorkerSection, RunsSection, SourcesSection, SummaryTiles } from "./parts";
 import { apifySpend, leadsFound, providerUsage, requestTime, summariseRuns, type ApifyAccount } from "./summary";
 
 export const metadata: Metadata = { title: "Health" };
@@ -54,6 +54,7 @@ async function HealthContent() {
         now={now}
       />
       <SourcesSection sources={data.sources} now={now} />
+      <HomeWorkerSection worker={data.homeWorker} now={now} />
       <ClockSection clock={data.clock} now={now} />
       <RunsSection runs={data.runs} now={now} />
     </>

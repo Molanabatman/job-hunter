@@ -23,6 +23,16 @@ stripe, datadog):
 - absolute_url may be on the company's own domain (stripe.com), not Greenhouse.
 - Slugs are case-insensitive on the API. Unknown board or closed job: HTTP 404.
 - No rate-limit headers or documented limits were seen.
+
+Checked again on 23 Dec 2026 for a structured country and workplace (board gitlab:
+the list, 232 jobs, and two details; cloudflare's /offices list; 4 requests):
+- The list has neither. location is {"name": text} only, and metadata holds the
+  board's own custom fields. So extra["country"] and extra["workplace"] are None.
+- The detail's offices do not help either. An office is the company's own unit:
+  a free-text name and an optional free-text location ("Austin, TX, United
+  States"; null on 47 of 85 offices; a region office "EMEA" was pinned to one
+  city), and a job open in three countries listed one office. apply_job_details
+  leaves both None. Region limits stay in location.name, for the rules.
 """
 
 from __future__ import annotations
@@ -122,7 +132,8 @@ def parse_job_list(payload: dict[str, Any], slug: str, company: str | None) -> l
                 employment_type=None,
                 free_text=False,
                 details_needed=True,
-                extra={"ats": "greenhouse", "slug": slug, "job_id": job_id},
+                # Greenhouse has no structured country or workplace (see above).
+                extra={"ats": "greenhouse", "slug": slug, "job_id": job_id, "country": None, "workplace": None},
             )
         )
     return jobs

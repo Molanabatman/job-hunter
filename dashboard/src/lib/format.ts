@@ -35,6 +35,7 @@ export function ago(iso: string | null | undefined, now: number = Date.now()): s
 /** Public source names, for attribution on job cards (several boards ask for it). */
 export const SOURCE_LABELS: Record<string, string> = {
   linkedin: "LinkedIn",
+  linkedin_home: "LinkedIn (home worker)",
   indeed: "Indeed",
   hn: "Hacker News",
   ats: "Company board",

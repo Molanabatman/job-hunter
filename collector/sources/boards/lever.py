@@ -2,7 +2,10 @@
 
 One request per board: GET https://api.lever.co/v0/postings/{slug}?mode=json
 returns every open posting as a JSON list, with the full description already in
-it, so no per-job request is ever needed (details_needed stays False).
+it, so no per-job request is ever needed. Converting every description is slow on
+big boards, so the list keeps the raw description strings in extra and
+fill_description (job_details) turns them into text, with no request, only for
+jobs that pass the title rule (details_needed=True until then).
 
 Checked against the live API on 14 Dec 2026:
 - A posting has id, text (title), hostedUrl, applyUrl, createdAt (epoch
@@ -22,10 +25,27 @@ Checked against the live API on 14 Dec 2026:
 - Lever also runs an EU instance (api.eu.lever.co, links on jobs.eu.lever.co).
   A board there answers 404 on the main host. list_jobs does NOT retry the EU
   host (that would double the requests); the 404 propagates to the caller.
+
+Checked again on 23 Dec 2026 for country and workplace (two boards, 17 and 118
+postings; 2 requests):
+- workplaceType was "remote", "hybrid" or "onsite" on every posting. It gives
+  extra["workplace"] ("on-site" counts as "onsite"); "unspecified", a missing
+  value or anything else gives None.
+- country is one upper-case ISO code per posting (or null: 4 of 118, among them
+  a posting whose only location was a country name). There is no country per
+  location: categories.location and allLocations are plain text.
+- That one code belongs to the main location only. Postings with several
+  locations in several countries ("London" and "Paris") and a worldwide one
+  ("Anywhere", "Global Remote") still had a single code, so extra["country"] is
+  set only when the posting has at most one location, and is None otherwise.
+- Even a single location can be a whole region with one code: "Europe, Middle
+  East, Africa, Asia Pacific" came with AT, "Europe and Canada" with GB. The code
+  says where Lever files the posting, not always who may apply.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from typing import Any
 from urllib.parse import quote
@@ -34,6 +54,21 @@ from collector.sources.base import BoardClient, FetchContext, RawJob
 from collector.text import html_to_text, parse_time
 
 POSTINGS_URL = "https://api.lever.co/v0/postings/{slug}"
+
+# The posting fields the description is built from, and the extra keys that hold
+# them (as strings) between list_jobs and fill_description.
+_RAW_TEXT = {
+    "description": "raw_description",
+    "descriptionPlain": "raw_description_plain",
+    "additional": "raw_additional",
+    "additionalPlain": "raw_additional_plain",
+    "salaryDescription": "raw_salary",
+    "salaryDescriptionPlain": "raw_salary_plain",
+}
+_RAW_LISTS = "raw_lists"
+RAW_KEYS = (*_RAW_TEXT.values(), _RAW_LISTS)
+_WORKPLACES = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite"}
+_COUNTRY_CODE = re.compile(r"[A-Za-z]{2}")
 
 # Board links in free text: the hosted board (main and EU) and the API itself.
 # The host must not be glued to a longer name, and a slug is whatever follows
@@ -107,8 +142,24 @@ def build_description(posting: dict[str, Any]) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
-def location_text(categories: dict[str, Any]) -> str | None:
-    """categories.location plus every categories.allLocations entry, raw, no repeats."""
+def _str(value: Any) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def raw_parts(posting: dict[str, Any]) -> dict[str, Any]:
+    """The strings build_description reads, under the RAW_KEYS names: kept in
+    extra so the text can be built later without the rest of the posting."""
+    parts: dict[str, Any] = {key: _str(posting.get(field)) for field, key in _RAW_TEXT.items()}
+    sections = posting.get("lists")
+    parts[_RAW_LISTS] = [
+        {"text": _str(s.get("text")), "content": _str(s.get("content"))}
+        for s in (sections if isinstance(sections, list) else [])
+        if isinstance(s, dict)
+    ]
+    return parts
+
+
+def _location_list(categories: dict[str, Any]) -> list[str]:
     extra = categories.get("allLocations")
     if isinstance(extra, str):
         extra = [extra]
@@ -117,7 +168,28 @@ def location_text(categories: dict[str, Any]) -> str | None:
         value = _clean(value)
         if value and value.lower() not in {p.lower() for p in parts}:
             parts.append(value)
-    return ", ".join(parts) or None
+    return parts
+
+
+def location_text(categories: dict[str, Any]) -> str | None:
+    """categories.location plus every categories.allLocations entry, raw, no repeats."""
+    return ", ".join(_location_list(categories)) or None
+
+
+def country_of(posting: dict[str, Any], locations: list[str]) -> str | None:
+    """The posting's ISO alpha-2 country when it has at most one location. Lever
+    gives one code per posting, for its main location only, so with several
+    locations it cannot say whether they all agree: None."""
+    if len(locations) > 1:
+        return None
+    value = _clean(posting.get("country"))
+    return value.upper() if _COUNTRY_CODE.fullmatch(value) else None
+
+
+def workplace_of(workplace_type: Any) -> str | None:
+    """workplaceType -> "remote" | "hybrid" | "onsite"; None for "unspecified",
+    a missing value or anything unknown."""
+    return _WORKPLACES.get(re.sub(r"[^a-z]", "", _clean(workplace_type).lower()))
 
 
 def remote_flag(workplace_type: Any, location: str | None) -> bool | None:
@@ -146,7 +218,8 @@ def parse_jobs(payload: Any, slug: str, company: str | None) -> list[RawJob]:
             continue  # cannot be keyed or shown
         categories = posting.get("categories")
         categories = categories if isinstance(categories, dict) else {}
-        location = location_text(categories)
+        locations = _location_list(categories)
+        location = ", ".join(locations) or None
         jobs.append(
             RawJob(
                 source="ats",
@@ -155,17 +228,35 @@ def parse_jobs(payload: Any, slug: str, company: str | None) -> list[RawJob]:
                 title=title,
                 company=company or slug,
                 location=location,
-                description=build_description(posting),
+                description="",  # built by fill_description, only for jobs that pass the title rule
                 posted_at=parse_time(posting.get("createdAt")),
                 apply_url=_clean(posting.get("applyUrl")) or None,
                 is_remote=remote_flag(posting.get("workplaceType"), location),
                 employment_type=_clean(categories.get("commitment")) or None,
                 free_text=False,
-                details_needed=False,
-                extra={"ats": "lever", "slug": slug, "job_id": posting_id},
+                details_needed=True,
+                extra={
+                    "ats": "lever", "slug": slug, "job_id": posting_id,
+                    "country": country_of(posting, locations),
+                    "workplace": workplace_of(posting.get("workplaceType")),
+                    **raw_parts(posting),
+                },
             )
         )
     return jobs
+
+
+def fill_description(job: RawJob) -> RawJob:
+    """Build the description from the kept raw strings (no network) and drop
+    them from extra. A job without them keeps the description it has."""
+    if any(key in job.extra for key in RAW_KEYS):
+        posting = {field: job.extra.get(key) for field, key in _RAW_TEXT.items()}
+        posting["lists"] = job.extra.get(_RAW_LISTS)
+        text = build_description(posting)
+    else:
+        text = job.description
+    extra = {k: v for k, v in job.extra.items() if k not in RAW_KEYS}
+    return dataclasses.replace(job, description=text, details_needed=False, extra=extra)
 
 
 class LeverClient(BoardClient):
@@ -174,6 +265,9 @@ class LeverClient(BoardClient):
     def list_jobs(self, ctx: FetchContext, slug: str, company: str | None) -> list[RawJob]:
         payload = ctx.get_json(POSTINGS_URL.format(slug=quote(slug, safe="")), params={"mode": "json"})
         return parse_jobs(payload, slug, company)
+
+    def job_details(self, ctx: FetchContext, job: RawJob) -> RawJob:
+        return fill_description(job)
 
     def board_slugs_in(self, text: str) -> set[str]:
         return board_slugs_in(text)

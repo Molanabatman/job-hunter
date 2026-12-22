@@ -16,12 +16,17 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from collector.geo import pakistan_in_region
 from collector.pipeline.application import EMAIL_RE
 from collector.pipeline.normalise import norm, norm_company
 from collector.pipeline.run import Decision
 from collector.sources.base import RawJob
 
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "rules.yaml"
+
+# Tag on a remote job limited to a region that takes Pakistan in, or that the post itself
+# opens to Pakistan. The job feed ranks it with the worldwide jobs (migration 12).
+PK_OPEN = "pk_open"
 
 _NUM = r"(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|—|to)\s*(\d{1,2})\s*\+?\s*)?(?:years?|yrs?)\b"
 # "3-5 years of experience", "2+ yrs professional ..."
@@ -66,6 +71,7 @@ class Place:
     pakistan: bool
     scope: str | None          # 'worldwide' | 'region' | 'unclear' for remote jobs
     region_note: str | None
+    open_to_pakistan: bool = False   # a remote job whose stated region takes Pakistan in ("APAC", "UTC+1 to UTC+6")
 
 
 class Rules:
@@ -74,6 +80,7 @@ class Rules:
         self.strong = _phrase_pattern(c["title_strong"])
         self.weak = _phrase_pattern(c["title_weak"])
         self.exclude = _phrase_pattern(c["title_exclude"])
+        self.drop_title = _phrase_pattern(c["title_drop"]) if c.get("title_drop") else None
         self.hiring = _phrase_pattern(c["hiring_phrases"])
         self.drop_senior = _phrase_pattern(c["seniority_drop"])
         self.senior = _phrase_pattern(c["senior_words"])
@@ -128,13 +135,16 @@ class Rules:
         else:
             return None
         joined = "\n".join(texts)
-        pakistan = bool(self.pakistan.search(joined))
+        pakistan = bool(self.pakistan.search(joined)) or job.extra.get("country") == "PK"
         worldwide_location = bool(location and self.worldwide.search(location))
         remote = bool(job.is_remote) or self._says_remote(joined) or (
             worldwide_location and not self.not_remote.search(location))
         if job.source == "linkedin_apify":
             remote = job.is_remote is True
+        if job.extra.get("workplace") in ("onsite", "hybrid"):
+            remote = False   # the board's own field says so, whatever words the location holds
         scope = note = None
+        inside = False
         if remote:
             note = location.strip() or None
             leftover = norm(self.worldwide.sub(" ", self.remote.sub(" ", location))) if location else ""
@@ -142,9 +152,10 @@ class Rules:
                 scope = "worldwide"
             elif leftover and not job.free_text:
                 scope, note = "region", location.strip()
+                inside = not pakistan and pakistan_in_region(location) is True
             else:
                 scope = "unclear"
-        return Place(remote, pakistan, scope, note)
+        return Place(remote, pakistan, scope, note, inside)
 
     def is_english(self, text: str) -> bool:
         words = re.findall(r"[a-zà-ÿ]+", (text or "")[:4000].lower())
@@ -193,7 +204,8 @@ class Rules:
                 return Decision(True, updates={"tags": ["work_arrangement_unclear"]})
             return Decision(False, "place")
         web = bool(self.web_roles.search(title)) if not job.free_text else False
-        if place.remote and (place.scope != "region" or place.pakistan):
+        inside = place.pakistan or place.open_to_pakistan
+        if place.remote and (place.scope != "region" or inside):
             tier = 1
         elif place.remote:
             tier = 2
@@ -202,7 +214,9 @@ class Rules:
         tags = (["remote"] if place.remote else []) + (["pakistan"] if place.pakistan else [])
         if place.remote and job.source == "linkedin_apify":
             tags.append("remote_evidence")
-        if place.scope == "region" and not place.pakistan:
+        if place.open_to_pakistan:
+            tags.append(PK_OPEN)
+        elif place.scope == "region" and not place.pakistan:
             tags.append("region")
         return Decision(True, updates={
             "is_remote": place.remote,
@@ -213,11 +227,24 @@ class Rules:
             "tags": tags,
         })
 
-    def prefilter(self, job: RawJob, title: str) -> Decision:
+    def title_decision(self, job: RawJob, title: str) -> Decision:
+        """The checks that need the title alone. The company boards source runs them on
+        every posting of a board, before anything else, to keep only what can pass."""
         if not self.title_ok(job, title):
             return Decision(False, "title")
+        if not job.free_text and self.drop_title is not None and self.drop_title.search(title):
+            return Decision(False, "title_kind")
         if not job.free_text and self.drop_senior.search(title):
             return Decision(False, "seniority")
+        return Decision(True)
+
+    def fits_title(self, job: RawJob) -> bool:
+        return self.title_decision(job, job.title or "").keep
+
+    def prefilter(self, job: RawJob, title: str) -> Decision:
+        decision = self.title_decision(job, title)
+        if not decision.keep:
+            return decision
         place = self.place(job, use_description=False)
         if place is not None:
             return self._place_decision(job, title, place)

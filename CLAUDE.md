@@ -2,7 +2,7 @@
 
 This repo is public. Before any work, read this file, `STATUS.md` (where the build is; begin at "Start here") and `SPEC.md` (what to build). Commands are in `README.md`.
 
-M0 to M11 are built and live in test mode. Phase 2 (M13 to M21, then go-live) is approved: its goals, ground rules and milestones are in `SCOPE.md`. M13 to M17 are built and committed on the local branch `phase2`, waiting for the owner's checks and the release. Start at `STATUS.md`, "Start here (handover)": it says what is running, what the owner still owes and what to do next. Do not start the build again from M0, and do not rebuild M13 to M17.
+M0 to M11 are built and live in test mode. Phase 2 (M13 to M21, then go-live) is approved: its goals, ground rules and milestones are in `SCOPE.md`. M13 to M18, and M22 and M23 (added by the owner on 22 Dec: company boards at scale, and "can I be hired from Pakistan?"), are built and committed on the local branch `phase2`, waiting for the owner's checks and the release. Start at `STATUS.md`, "Start here (handover)": it says what is running, what the owner still owes and what to do next. Do not start the build again from M0, and do not rebuild what is built.
 
 - `SPEC.md` is the build spec and the source of truth. `SCOPE.md` (phase 2, approved 19 and 20 Dec 2026) wins where the two differ.
 - `CONTEXT.md` (private, never committed) holds the user's requirements, the job tracks, which CV goes with which track, the email templates, the facts that are safe to state, and the private details of the live system (accounts, the dashboard URL). Open the CV PDFs in `cvs/` only when you need what is in them.

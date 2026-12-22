@@ -143,10 +143,19 @@ class Source(ABC):
     kind: ClassVar[str] = "jobs"             # "leads": project leads (collector/pipeline/leads.py), not jobs
     requires_setting: ClassVar[str | None] = None  # runs only while this boolean setting is true
     back_off_when_throttled: ClassVar[bool] = False
+    runs_on: ClassVar[str] = "cloud"         # "home": only the home worker runs it (collector/home.py)
+    details_budget_seconds: ClassVar[float | None] = None   # time for fetch_details in one run; None: the default
+    first_cooldown_minutes: ClassVar[int | None] = None     # wait after the first refusal; None: the default
+    max_cooldown_minutes: ClassVar[int | None] = None       # the longest wait after repeated refusals
 
     def interval_minutes(self, now: datetime, configured: int) -> int:
         """How long to wait between runs. Override for schedules that vary."""
         return configured
+
+    def ready(self, settings: dict[str, Any], now: datetime) -> bool:
+        """A last check before a due source runs, on the settings table. Override
+        for a source that only fills in for another one (the LinkedIn fallback)."""
+        return True
 
     @abstractmethod
     def fetch(self, ctx: FetchContext) -> list[RawJob]:
@@ -167,7 +176,10 @@ class BoardClient(ABC):
     and extra={"ats": ats, "slug": slug, "job_id": job_id}.
     """
 
-    ats: ClassVar[str]  # "greenhouse" | "lever" | "ashby"
+    ats: ClassVar[str]  # "greenhouse" | "lever" | "ashby" | ...
+    # True when list_jobs asks the board for recent postings only, so an empty answer
+    # says "nothing new", not "no jobs": such a board is never left for a day or two.
+    lists_recent_only: ClassVar[bool] = False
 
     @abstractmethod
     def list_jobs(self, ctx: FetchContext, slug: str, company: str | None) -> list[RawJob]:

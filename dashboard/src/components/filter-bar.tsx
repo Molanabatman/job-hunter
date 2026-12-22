@@ -8,7 +8,8 @@ import { JobFilters as JobFilterControls } from "./job-filters";
 type SearchParams = Record<string, string | string[] | undefined>;
 
 /** The filters a list page uses: what the URL says, with the page's default age
- * (48 hours; 0 means no age filter, as on Ready to send). */
+ * (48 hours; 0 means no age filter, as on Ready to send). "locked" (show
+ * region-locked jobs) is an Apply by hand choice only. */
 export function resolveFilters(params: SearchParams, defaultAge: number = DEFAULT_AGE, manual = false) {
   const filters = parseFilters(params);
   if (manual) {
@@ -16,7 +17,7 @@ export function resolveFilters(params: SearchParams, defaultAge: number = DEFAUL
     const age = filters.age === 24 && remote ? 24 : DEFAULT_AGE;
     return { ...filters, remote, age };
   }
-  return { ...filters, age: filters.age ?? (defaultAge || undefined) };
+  return { ...filters, locked: undefined, age: filters.age ?? (defaultAge || undefined) };
 }
 
 /**
@@ -65,6 +66,7 @@ export async function FilterBar({
         track: filters.track ?? "",
         source: filters.source ?? "",
         age: filters.age ?? defaultAge,
+        locked: !!filters.locked,
       }}
       hasParams={hasFilterParams(params) || !!(params.after || params.before)}
       options={options}

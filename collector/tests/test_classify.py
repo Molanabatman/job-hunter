@@ -11,7 +11,7 @@ import pytest
 
 from collector.pipeline.classify import (
     BadAnswer, Classifier, Verdict, apply_verdict, clean_hook, email_in_text, fallback_decision,
-    first_name_in_text, parse_answer, reclassify, tier_for,
+    first_name_in_text, parse_answer, reclassify, tier_for, to_verdict,
 )
 from collector.pipeline.llm import LLMConfig, ModelChain, ProviderConfig
 from collector.pipeline.rules import Rules
@@ -492,3 +492,89 @@ def test_reclassify_does_nothing_without_a_provider():
     model = FakeModel(gemini=[answer_for])
     reclassify(store, classifier(model, store, env={}), set())
     assert model.calls == [] and store.jobs[0]["tags"] == ["unclassified"]
+
+
+# ---- open to Pakistan? ----
+
+def test_the_models_yes_opens_an_unclear_remote_job_to_pakistan():
+    d = apply_verdict(cand(job()), verdict(pakistan="yes"), RULES)
+    assert d.updates["tier"] == 1 and "pk_open" in d.updates["tags"]
+    assert d.updates["remote_scope"] == "unclear"
+
+
+def test_the_models_yes_lifts_a_job_the_location_filed_under_one_country():
+    c = cand(job(location="Remote, USA"), remote_scope="region", region_note="Remote, USA", tier=2,
+             tags=["remote", "region"])
+    d = apply_verdict(c, verdict(remote_scope="worldwide", pakistan="yes"), RULES)
+    assert d.updates["tier"] == 1 and d.updates["tags"] == ["remote", "pk_open"]
+    assert d.updates["region_note"] == "Remote, USA"            # the card still shows where it was filed
+
+
+def test_a_yes_does_not_count_when_the_post_asks_for_citizenship_or_clearance():
+    for flag in ("citizenship_required", "clearance_required"):
+        d = apply_verdict(cand(job()), verdict(pakistan="yes", flags=[flag]), RULES)
+        assert "pk_open" not in d.updates["tags"] and "citizenship" in d.updates["tags"]
+
+
+def test_the_models_no_limits_an_unclear_remote_job():
+    d = apply_verdict(cand(job()), verdict(remote_scope="region", region="US and Canada", pakistan="no"), RULES)
+    assert d.updates["tier"] == 2 and d.updates["remote_scope"] == "region"
+    assert d.updates["region_note"] == "US and Canada" and "region" in d.updates["tags"]
+    # The model may say no without naming the limit: still limited, with no note to show.
+    d = apply_verdict(cand(job()), verdict(remote_scope="unclear", pakistan="no"), RULES)
+    assert d.updates["tier"] == 2 and d.updates["remote_scope"] == "region" and d.updates["region_note"] is None
+
+
+def test_the_models_no_overrules_a_region_that_only_looked_open():
+    c = cand(job(location="Remote - APAC"), remote_scope="region", region_note="Remote - APAC",
+             tags=["remote", "pk_open"])
+    d = apply_verdict(c, verdict(remote_scope="region", region="Australia or Singapore", pakistan="no"), RULES)
+    assert d.updates["tier"] == 2 and d.updates["tags"] == ["remote", "region"]
+    # With no answer from the model, the rules' reading of the region stands.
+    d = apply_verdict(c, verdict(), RULES)
+    assert d.updates["tier"] == 1 and d.updates["tags"] == ["remote", "pk_open"]
+
+
+def test_an_anywhere_location_is_overruled_only_when_the_model_names_the_limit():
+    c = cand(job(location="Anywhere"), remote_scope="worldwide")
+    d = apply_verdict(c, verdict(remote_scope="unclear", pakistan="no"), RULES)
+    assert d.updates["tier"] == 1 and d.updates["remote_scope"] == "worldwide"
+    d = apply_verdict(c, verdict(remote_scope="region", region="Poland only", pakistan="no"), RULES)
+    assert d.updates["tier"] == 2 and d.updates["region_note"] == "Poland only"
+
+
+def test_the_models_own_region_text_is_read_for_pakistan():
+    d = apply_verdict(cand(job()), verdict(remote_scope="region", region="UTC+2 to UTC+7"), RULES)
+    assert d.updates["tier"] == 1 and "pk_open" in d.updates["tags"] and "region" not in d.updates["tags"]
+    d = apply_verdict(cand(job()), verdict(remote_scope="region", region="APAC"), RULES)
+    assert d.updates["tier"] == 1 and "pk_open" in d.updates["tags"]
+
+
+def test_a_job_in_pakistan_needs_no_open_tag():
+    c = cand(job(location="Remote, Pakistan"), remote_scope="region", region_note="Remote, Pakistan",
+             tags=["remote", "pakistan"])
+    d = apply_verdict(c, verdict(pakistan="yes"), RULES)
+    assert d.updates["tier"] == 1 and d.updates["tags"] == ["remote", "pakistan"]
+
+
+def test_an_onsite_job_never_gets_the_open_tag():
+    c = cand(job(location="Lahore", is_remote=False))
+    d = apply_verdict(c, verdict(remote_scope=None, pakistan="yes"), RULES)
+    assert "pk_open" not in d.updates["tags"]
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("yes", "yes"), ("No", "no"), (" unclear ", "unclear"), (True, "yes"), (False, "no"),
+    ("unknown", "unclear"), ("maybe", "unclear"), (None, "unclear"), (3, "unclear"),
+])
+def test_the_pakistan_answer_is_checked_and_a_missing_one_is_unclear(raw, expected):
+    obj = json.loads(answer_for(json.dumps({"posts": [{"id": "1"}]}), pakistan=raw))["posts"][0]
+    v = to_verdict(obj, job(), "Backend Engineer", ProviderConfig("gemini", "gemini", "flash-test", "GEMINI_API_KEY"))
+    assert v is not None and v.pakistan == expected
+
+
+def test_an_answer_without_the_pakistan_key_still_counts():
+    obj = json.loads(answer_for(json.dumps({"posts": [{"id": "1"}]})))["posts"][0]
+    assert "pakistan" not in obj
+    v = to_verdict(obj, job(), "Backend Engineer", ProviderConfig("gemini", "gemini", "flash-test", "GEMINI_API_KEY"))
+    assert v is not None and v.pakistan == "unclear"

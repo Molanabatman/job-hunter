@@ -499,3 +499,77 @@ test("the public API roles cannot call the lane functions", async () => {
     await db.exec("reset role");
   }
 });
+
+// ---- Home worker (migration 10) ----
+
+test("a home round can be recorded, and an unknown trigger is still refused", async () => {
+  const add = (trigger) => db.query("insert into runs (trigger) values ($1) returning id", [trigger]);
+  await assert.rejects(add("home"), { code: "23514" });
+  await db.exec(readFileSync(join(MIGRATIONS, "20261222000010_home_worker.sql"), "utf8"));
+  assert.equal((await add("home")).rows.length, 1);
+  for (const trigger of ["clock", "backup", "manual"]) assert.equal((await add(trigger)).rows.length, 1);
+  await assert.rejects(add("laptop"), { code: "23514" });
+});
+
+// ---- Company boards at scale (migration 11) ----
+
+test("boards of the new systems can be added, each with its own next poll time", async () => {
+  const add = (ats, slug, addedBy = "list") =>
+    db.query("insert into ats_boards (ats, slug, added_by) values ($1, $2, $3)", [ats, slug, addedBy]);
+  await assert.rejects(add("workable", "acme"), { code: "23514" });
+  await db.exec(`
+    insert into ats_boards (ats, slug, added_by, last_polled_at) values
+      ('greenhouse', 'polled', 'seed', now() - interval '3 hours'),
+      ('lever', 'never', 'auto', null);
+  `);
+  await db.exec(readFileSync(join(MIGRATIONS, "20261223000011_board_scale.sql"), "utf8"));
+
+  for (const ats of ["workable", "smartrecruiters", "recruitee", "breezy", "teamtailor", "ashby"]) await add(ats, "acme");
+  await assert.rejects(add("workday", "acme"), { code: "23514" });
+  await assert.rejects(add("ashby", "other", "guess"), { code: "23514" });
+
+  // Boards from before the change are due at once, the one polled longest ago first.
+  const due = await db.query(`
+    select slug from ats_boards where enabled and next_poll_at <= now() order by next_poll_at`);
+  assert.deepEqual(due.rows.slice(0, 2).map((r) => r.slug), ["never", "polled"]);
+  assert.equal(due.rows.length, 8);   // new boards are due from the moment they are added
+
+  const later = await db.query(`
+    update ats_boards set next_poll_at = now() + interval '1 day', jobs_open = 12, relevant_open = 2,
+      last_fresh_at = now(), last_match_at = now(), last_error = 'HTTPStatusError status=503'
+    where slug = 'polled' returning jobs_open, relevant_open`);
+  assert.deepEqual(later.rows, [{ jobs_open: 12, relevant_open: 2 }]);
+  const left = await db.query("select count(*)::int as n from ats_boards where enabled and next_poll_at <= now()");
+  assert.equal(left.rows[0].n, 7);
+});
+
+// ---- Open to Pakistan (migration 12) ----
+
+test("a remote job opened to Pakistan ranks with the worldwide jobs", async () => {
+  await db.exec(`
+    insert into jobs (source, source_id, fingerprint, url, title, tier, kind, is_remote, remote_scope, region_note, tags, country)
+    values
+      ('hn', 'apac', 'a', 'https://example.com', 'APAC role', 1, 'manual', true, 'region', 'Remote - APAC', '{remote,pk_open}', null),
+      ('hn', 'unclear_open', 'b', 'https://example.com', 'Open role', 1, 'manual', true, 'unclear', null, '{remote,pk_open}', null),
+      ('hn', 'us_only', 'c', 'https://example.com', 'US role', 2, 'manual', true, 'region', 'US only', '{remote,region}', null),
+      ('hn', 'unclear', 'd', 'https://example.com', 'Unclear role', 1, 'manual', true, 'unclear', null, '{remote}', null),
+      ('hn', 'open_but_citizens', 'e', 'https://example.com', 'Citizens role', 1, 'manual', true, 'unclear', null, '{remote,pk_open,citizenship}', null),
+      ('hn', 'worldwide', 'f', 'https://example.com', 'Worldwide role', 1, 'manual', true, 'worldwide', null, '{remote}', null);
+  `);
+  await db.exec(readFileSync(join(MIGRATIONS, "20261216000005_job_feed.sql"), "utf8"));
+  const priorities = async () => Object.fromEntries((await db.query(
+    "select source_id, feed_priority from manual_job_feed")).rows.map((r) => [r.source_id, r.feed_priority]));
+  assert.equal((await priorities()).apac, 2);                     // before: every region job is locked
+  await db.exec(readFileSync(join(MIGRATIONS, "20261223000012_open_to_pakistan.sql"), "utf8"));
+  assert.deepEqual(await priorities(), {
+    apac: 0, unclear_open: 0, worldwide: 0, unclear: 1, open_but_citizens: 1, us_only: 2,
+  });
+  // The Pakistan view still means "in Pakistan": an open remote job is not listed there.
+  const inPakistan = await db.query("select count(*)::int as n from manual_job_feed where feed_pakistan");
+  assert.equal(inPakistan.rows[0].n, 0);
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select * from manual_job_feed"), { code: "42501" });
+    await db.exec("reset role");
+  }
+});

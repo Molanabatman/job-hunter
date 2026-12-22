@@ -1,0 +1,56 @@
+{
+  "id": "744000900000001",
+  "name": "Remote | Backend Engineer (Python) ",
+  "uuid": "0b6f3c1e-7a2d-4e59-9c11-2f8a4d6e0a01",
+  "jobId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c01",
+  "jobAdId": "5d2e8f40-1c3b-4a7e-b6d9-8e0f1a2b3c01",
+  "defaultJobAd": true,
+  "refNumber": "REF100001X",
+  "company": {"name": "Example Works Group", "identifier": "ExampleWorks"},
+  "location": {
+    "city": "Lisboa",
+    "region": "Lisboa",
+    "country": "pt",
+    "address": "1 Example Street",
+    "remote": true,
+    "hybrid": false,
+    "latitude": "0.0000001",
+    "longitude": "0.0000001",
+    "fullLocation": "Lisboa, Lisboa, Portugal"
+  },
+  "customField": [
+    {"fieldId": "000000000000000000000001", "fieldLabel": "Contract type", "valueId": "00000000-0000-0000-0000-000000000001", "valueLabel": "Permanent"}
+  ],
+  "releasedDate": "2026-12-22T18:32:12.195Z",
+  "creator": {"name": "Robin Placeholder", "avatarUrl": "https://example.com/avatar/robin-placeholder.png"},
+  "postingUrl": "https://jobs.smartrecruiters.com/ExampleWorks/744000900000001-remote-backend-engineer-python-",
+  "applyUrl": "https://jobs.smartrecruiters.com/ExampleWorks/744000900000001-remote-backend-engineer-python-?oga=true",
+  "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/ExampleWorks/publication/0b6f3c1e-7a2d-4e59-9c11-2f8a4d6e0a01?dcr_ci=ExampleWorks",
+  "jobAd": {
+    "sections": {
+      "companyDescription": {
+        "title": "Company Description",
+        "text": "<p>Example Works Group builds route-planning software for small delivery firms &amp; co-ops.</p>"
+      },
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<ul><li>Design and ship the booking API;</li><li>Keep the nightly import fast&#xa0;and reliable;</li><li>Review code with a small team.</li></ul>"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<ul><li>5+ years of Python;</li><li>PostgreSQL;</li><li>You must live in Portugal.</li></ul>"
+      },
+      "additionalInformation": {
+        "title": "Additional Information",
+        "text": "<p><strong>What we offer: </strong></p><p>Fully remote work within Portugal | a yearly learning budget.</p><p>Questions? Write to <a href=\"mailto:jobs@example.com\">our team</a>.</p>"
+      }
+    }
+  },
+  "active": true,
+  "visibility": "PUBLIC",
+  "industry": {"id": "it_and_services", "label": "Information Technology And Services"},
+  "function": {"id": "information_technology", "label": "Information Technology"},
+  "experienceLevel": {"id": "mid_senior_level", "label": "Mid-Senior Level"},
+  "typeOfEmployment": {"id": "permanent", "label": "Full-time"},
+  "language": {"code": "en", "label": "English", "labelNative": "English (US)"}
+}

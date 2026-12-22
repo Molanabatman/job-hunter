@@ -67,6 +67,8 @@ export type JobFilters = {
   age?: number;
   track?: string;
   source?: string;
+  /** Apply by hand: also list remote jobs locked to a region (feed priority 2). Off by default. */
+  locked?: boolean;
 };
 
 /** Read filters from a page's searchParams, ignoring anything unexpected. */
@@ -86,6 +88,7 @@ export function parseFilters(params: Record<string, string | string[] | undefine
     age: (AGES as readonly number[]).includes(age) ? age : undefined,
     track: track && (TRACKS as readonly string[]).includes(track) ? track : undefined,
     source: source && /^[a-z0-9_-]{1,32}$/.test(source) ? source : undefined,
+    locked: one("locked") === "1" || undefined,
   };
 }
 
@@ -97,6 +100,8 @@ function manualFeedParams(f: JobFilters): Record<string, string> {
   if (f.track) p.track = `eq.${f.track}`;
   if (f.source) p.source = `eq.${f.source}`;
   if (f.age) p.feed_posted_at = `gte.${new Date(Date.now() - f.age * 3600_000).toISOString()}`;
+  // Region-locked jobs (priority 2) stay hidden unless asked for.
+  if (!f.locked) p.feed_priority = "lt.2";
   return p;
 }
 
@@ -121,10 +126,14 @@ function matches(job: Job, f: JobFilters): boolean {
   return true;
 }
 
+/** feed_priority as the manual_job_feed view works it out (migration 12): 0 = likely open
+ * to a Pakistan applicant, 1 = unclear, 2 = remote but locked to a region. */
 function asFeedJob(job: Job): FeedJob {
   const pakistan = job.country === "PK" || job.tags.includes("pakistan");
-  const restricted = job.is_remote && job.remote_scope === "region" && !pakistan;
-  const eligible = (pakistan || (job.is_remote && job.remote_scope === "worldwide")) && !job.tags.includes("citizenship");
+  const pkOpen = job.tags.includes("pk_open");   // the job's region or post takes Pakistan in
+  const restricted = job.is_remote && job.remote_scope === "region" && !pakistan && !pkOpen;
+  const eligible = (pakistan || (job.is_remote && (job.remote_scope === "worldwide" || pkOpen)))
+    && !job.tags.includes("citizenship");
   return {
     ...job,
     feed_priority: restricted ? 2 : eligible ? 0 : 1,
@@ -150,6 +159,7 @@ export async function listManualJobs(filters: JobFilters, boundary?: FeedBoundar
       const inView = filters.remote && filters.pakistan ? remote || pakistan : filters.pakistan ? pakistan : remote;
       return inView && job.status === "new" && job.kind === "manual" && matches(job, otherFilters);
     }).map(asFeedJob)
+      .filter((job) => filters.locked || job.feed_priority < 2)
       .filter((job) => !boundary || compareFeed(job, boundary.cursor) * (backwards ? -1 : 1) > 0)
       .sort((a, b) => compareFeed(a, b) * (backwards ? -1 : 1))
       .slice(0, limit + 1);
@@ -244,7 +254,7 @@ export type RunRow = {
   id: number;
   started_at: string;
   finished_at: string | null;
-  trigger: "clock" | "backup" | "manual" | null;
+  trigger: "clock" | "backup" | "manual" | "home" | null;
   stats: { totals?: { sources?: number; failed?: number; written?: number; unclassified?: number; leads?: number; alerted?: number } } | null;
 };
 
@@ -257,9 +267,38 @@ export type ClockStatus = {
   github_answers: { at: string; status: number | null; failed: boolean }[];
 } | null;
 
+/** The home worker's heartbeat: the settings row "home_worker", written by collector/home.py after each round. */
+export type HomeWorker = {
+  seen_at: string;           // the last round that started, whatever its result
+  ok_at: string | null;      // the last round LinkedIn answered in full, within a day
+  last: string;              // "ok", "refused", "cooldown", "not_due", "off"
+  rounds_24h: number;
+  requests_24h: number;
+  refused_24h: number;
+  written_24h: number;
+};
+
+/** A heartbeat row as stored, or null when it is missing or not in the expected shape. */
+export function readHomeWorker(value: unknown): HomeWorker | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.seen_at !== "string" || Number.isNaN(new Date(v.seen_at).getTime())) return null;
+  const count = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : 0);
+  return {
+    seen_at: v.seen_at,
+    ok_at: typeof v.ok_at === "string" && !Number.isNaN(new Date(v.ok_at).getTime()) ? v.ok_at : null,
+    last: typeof v.last === "string" ? v.last.slice(0, 20) : "unknown",
+    rounds_24h: count(v.rounds_24h),
+    requests_24h: count(v.requests_24h),
+    refused_24h: count(v.refused_24h),
+    written_24h: count(v.written_24h),
+  };
+}
+
 export type Health = {
   sources: SourceRow[];
-  runs: RunRow[];            // the last 3 hours, newest first
+  runs: RunRow[];            // the cloud collector's runs of the last 3 hours, newest first (home rounds left out)
+  homeWorker: HomeWorker | null;   // null until the home worker has reported once
   usage: UsageRow[];         // the last 2 days (AI requests per provider) and this month (Apify)
   clock: ClockStatus;
   banners: string[];
@@ -274,24 +313,29 @@ export async function health(at?: Date): Promise<Health> {
     const clock: ClockStatus = { has_token: true, has_repo: true, cron_runs: [], github_answers: [] };
     return {
       sources: f.FIXTURE_SOURCES, runs: f.FIXTURE_RUNS, usage: f.FIXTURE_USAGE, clock,
-      banners: healthBanners(f.FIXTURE_SOURCES, f.FIXTURE_RUNS, now), leadAlertsToday: 2,
+      homeWorker: f.FIXTURE_HOME_WORKER,
+      banners: healthBanners(f.FIXTURE_SOURCES, f.FIXTURE_RUNS, now, f.FIXTURE_HOME_WORKER), leadAlertsToday: 2,
     };
   }
   const since3h = new Date(now.getTime() - 3 * 3600_000).toISOString();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
   const twoDaysAgo = new Date(now.getTime() - 2 * 86400_000).toISOString().slice(0, 10);
-  const [sources, runs, usage, clock, leadAlertsToday] = await Promise.all([
+  const [sources, allRuns, usage, clock, leadAlertsToday, beat] = await Promise.all([
     db.select<SourceRow>("sources", { select: "*", order: "id.asc" }),
     db.select<RunRow>("runs", { select: "id,started_at,finished_at,trigger,stats", started_at: `gte.${since3h}`, order: "started_at.desc", limit: "100" }),
     db.select<UsageRow>("usage", { select: "day,key,amount", day: `gte.${monthStart < twoDaysAgo ? monthStart : twoDaysAgo}`, order: "day.desc,key.asc" }),
     db.rpc<ClockStatus>("clock_status").catch(() => null),   // missing until migration 4 is applied
     db.count("lead_events", { event: "eq.alerted", at: `gte.${karachiDayStart(now).toISOString()}` }).catch(() => null),
+    db.select<{ value: unknown }>("settings", { select: "value", key: "eq.home_worker" }).catch(() => []),
   ]);
-  return { sources, runs, usage, clock, banners: healthBanners(sources, runs, now), leadAlertsToday };
+  // Home rounds are logged in the same table. They must not hide a cloud collector that has stopped.
+  const runs = allRuns.filter((r) => r.trigger !== "home");
+  const homeWorker = readHomeWorker(beat[0]?.value);
+  return { sources, runs, usage, clock, homeWorker, banners: healthBanners(sources, runs, now, homeWorker), leadAlertsToday };
 }
 
 /** The Health banners (SPEC.md section 6). */
-export function healthBanners(sources: SourceRow[], runs: RunRow[], now: Date): string[] {
+export function healthBanners(sources: SourceRow[], runs: RunRow[], now: Date, homeWorker: HomeWorker | null = null): string[] {
   const banners: string[] = [];
   const ago = (iso: string | null) => (iso ? now.getTime() - new Date(iso).getTime() : Infinity);
   for (const s of sources) {
@@ -309,6 +353,13 @@ export function healthBanners(sources: SourceRow[], runs: RunRow[], now: Date): 
   const recent = runs.filter((r) => ago(r.started_at) <= 60 * 60_000);
   if (recent.length > 0 && !recent.some((r) => r.trigger === "clock") && recent.some((r) => r.trigger === "backup")) {
     banners.push("Only the backup cron is starting runs. The GitHub token in Supabase Vault may have expired.");
+  }
+  if (homeWorker) {
+    if (ago(homeWorker.seen_at) > 60 * 60_000) {
+      banners.push("The home LinkedIn worker has not run for an hour. The laptop may be off or asleep.");
+    } else if (ago(homeWorker.ok_at) > 2 * 3600_000) {
+      banners.push("LinkedIn has refused the home worker for more than 2 hours.");
+    }
   }
   return banners;
 }

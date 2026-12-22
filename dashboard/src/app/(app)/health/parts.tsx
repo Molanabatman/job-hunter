@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import type { ClockStatus, RunRow, SourceRow } from "@/lib/data";
+import type { ClockStatus, HomeWorker, RunRow, SourceRow } from "@/lib/data";
 import { ago, karachiTime, sourceLabel } from "@/lib/format";
 import {
   dollars,
   githubHint,
+  homeWorkerView,
   intervalLabel,
   shortDay,
   sortSources,
@@ -389,6 +390,42 @@ export function ClockSection({ clock, now }: { clock: ClockStatus; now: number }
             )}
           </div>
         </div>
+      </div>
+    </Section>
+  );
+}
+
+// ---- home worker ----
+
+/** The laptop worker that reads LinkedIn (SCOPE.md section 3). Shown once it has reported. */
+export function HomeWorkerSection({ worker, now }: { worker: HomeWorker | null; now: number }) {
+  if (!worker) return null;
+  const view = homeWorkerView(worker, now);
+  const share = view.refusedShare === null ? "-" : `${Math.round(view.refusedShare * 100)}%`;
+  return (
+    <Section title="Home worker (LinkedIn, from the laptop)">
+      <div className={`${CARD} p-3 text-sm`}>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2">
+          <dt className="text-muted">State</dt>
+          <dd>
+            <Pill tone={view.tone}>{view.state}</Pill>
+          </dd>
+          <dt className="text-muted">Last seen</dt>
+          <dd>
+            <span className="tabular-nums">{karachiTime(worker.seen_at)}</span>
+            <span className="ml-2 text-xs text-muted">{ago(worker.seen_at, now)}</span>
+          </dd>
+          <dt className="text-muted">Last good round</dt>
+          <dd>
+            <span className="tabular-nums">{worker.ok_at ? karachiTime(worker.ok_at) : "none in the last day"}</span>
+            {worker.ok_at ? <span className="ml-2 text-xs text-muted">{ago(worker.ok_at, now)}</span> : null}
+          </dd>
+          <dt className="text-muted">Last 24 hours</dt>
+          <dd className="tabular-nums">
+            {worker.rounds_24h} rounds · {worker.requests_24h} requests · {worker.refused_24h} refused ({share} of rounds) · {worker.written_24h} jobs saved
+          </dd>
+        </dl>
+        <p className="mt-2 text-xs text-muted">It pauses while the laptop sleeps and carries on by itself when it wakes.</p>
       </div>
     </Section>
   );

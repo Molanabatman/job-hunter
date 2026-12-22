@@ -54,12 +54,13 @@ function city(location: string | null): string | null {
   return first ? first : null;
 }
 
-type Tone = "neutral" | "strong" | "accent" | "warn" | "bad";
+type Tone = "neutral" | "strong" | "accent" | "good" | "warn" | "bad";
 
 const TONES: Record<Tone, string> = {
   neutral: "border border-line text-muted",
   strong: "bg-line/60 text-ink",
   accent: "bg-accent/10 text-accent",
+  good: "bg-good-bg text-good",
   warn: "bg-warn-bg text-warn",
   bad: "bg-bad-bg text-bad",
 };
@@ -86,8 +87,10 @@ export function JobCard({
   const pakistanCity = pakistan && !job.is_remote ? city(job.location) : null;
   const region = job.is_remote && job.remote_scope === "region"
     ? `Remote: ${job.region_note ?? "limited to a region"}` : null;
+  // The collector's pk_open tag: the region or the post takes Pakistan in, so the region is no problem here.
+  const pkOpen = job.is_remote && job.tags.includes("pk_open");
   const unclear = job.tags.includes("work_arrangement_unclear") ||
-    (job.is_remote && !pakistan && (!job.remote_scope || job.remote_scope === "unclear"));
+    (job.is_remote && !pakistan && !pkOpen && (!job.remote_scope || job.remote_scope === "unclear"));
 
   const type = jobTypeLabel(job.employment_type);
   const track = job.track ? TRACK_LABELS[job.track] : undefined;
@@ -108,7 +111,8 @@ export function JobCard({
       </div>
 
       <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
-        {region ? <Badge tone="warn">{region}</Badge> : null}
+        {pkOpen ? <Badge tone="good">Open to Pakistan</Badge> : null}
+        {region ? <Badge tone={pkOpen ? "neutral" : "warn"}>{region}</Badge> : null}
         {unclear ? <Badge tone="warn">Eligibility unclear</Badge> : null}
         {pakistanCity ? <Badge tone="strong">{pakistanCity}</Badge> : null}
         {type ? <Badge tone="neutral">{type}</Badge> : null}

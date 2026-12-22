@@ -109,6 +109,34 @@ title_exclude:
   - driver
   - accountant
 
+# Titles with one of these are dropped even when a strong word is in them. They are
+# not software jobs: "AI trainer" gigs rate or write answers for a model, and the
+# rest teach, annotate or edit. Delete a line to let that kind of title through.
+title_drop:
+  - ai trainer
+  - ai tutor
+  - ai evaluator
+  - ai rater
+  - ai annotator
+  - ai data trainer
+  - ai training specialist
+  - ai content
+  - ai writer
+  - llm trainer
+  - model trainer
+  - data annotator
+  - data annotation
+  - data labeling
+  - data labelling
+  - data labeler
+  - video editor
+  - ad editor
+  - ugc
+  - tutor
+  - mentor
+  - instructor
+  - lecturer
+
 # Free-text posts (Hacker News, X, Reddit) have no title: the body must hold a
 # role keyword (title_strong or title_weak) and one of these hiring phrases.
 hiring_phrases:

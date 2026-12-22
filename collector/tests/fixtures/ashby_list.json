@@ -118,6 +118,41 @@
       "applyUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000004/application",
       "descriptionHtml": "<p style=\"min-height:1.5em\">Reachable by direct link only.</p>",
       "descriptionPlain": "Reachable by direct link only."
+    },
+    {
+      "id": "11111111-aaaa-4bbb-8ccc-000000000005",
+      "title": "Warehouse Shift Lead",
+      "department": "Operations",
+      "team": "Warehouse",
+      "employmentType": "FullTime",
+      "location": "Toronto",
+      "secondaryLocations": [
+        {
+          "location": "Montreal",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Quebec",
+              "addressCountry": "Canada",
+              "addressLocality": "Montreal"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-12-12T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Ontario",
+          "addressCountry": "Canada",
+          "addressLocality": "Toronto"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000005",
+      "applyUrl": "https://jobs.ashbyhq.com/northwind-robotics/11111111-aaaa-4bbb-8ccc-000000000005/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">Run the early shift at our two sites.</p>",
+      "descriptionPlain": "Run the early shift at our two sites."
     }
   ]
 }

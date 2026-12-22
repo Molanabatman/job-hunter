@@ -8,14 +8,24 @@ from pathlib import Path
 
 import pytest
 
-from collector.sources.base import BoardClient
-from collector.sources.boards.ashby import fill_description, CLIENT, AshbyClient, parse_jobs, remote_flag
+from collector.sources.base import BoardClient, RawJob
+from collector.sources.boards.ashby import (
+    CLIENT,
+    AshbyClient,
+    country_of,
+    fill_description,
+    parse_jobs,
+    remote_flag,
+    workplace_of,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SLUG = "northwind-robotics"
 ID1 = "11111111-aaaa-4bbb-8ccc-000000000001"
 ID2 = "11111111-aaaa-4bbb-8ccc-000000000002"
 ID3 = "11111111-aaaa-4bbb-8ccc-000000000003"
+ID5 = "11111111-aaaa-4bbb-8ccc-000000000005"
+FIVE_KEYS = ["ats", "slug", "job_id", "country", "workplace"]
 
 
 def load(name):
@@ -34,6 +44,8 @@ def test_list_defers_description_conversion():
     filled = AshbyClient().job_details(None, job)
     assert filled.description and filled.details_needed is False
     assert "html" not in filled.extra and "plain" not in filled.extra
+    assert list(filled.extra) == FIVE_KEYS                  # country and workplace survive
+    assert filled.extra == {k: job.extra[k] for k in FIVE_KEYS}
 
 
 class FakeCtx:
@@ -55,13 +67,13 @@ def test_client_is_exported():
 
 def test_unlisted_job_is_skipped():
     jobs = parsed()
-    assert list(jobs) == [ID1, ID2, ID3]  # the isListed=false job is not returned
+    assert list(jobs) == [ID1, ID2, ID3, ID5]  # the isListed=false job is not returned
 
 
 def test_first_job_fields():
     job = parsed("Northwind Robotics")[ID1]
     assert job.source == "ats" and job.seen_key == f"ats:ashby:{SLUG}:{ID1}"
-    assert job.extra == {"ats": "ashby", "slug": SLUG, "job_id": ID1}
+    assert job.extra == {"ats": "ashby", "slug": SLUG, "job_id": ID1, "country": None, "workplace": "remote"}
     assert job.url == f"https://jobs.ashbyhq.com/{SLUG}/{ID1}"
     assert job.apply_url == f"https://jobs.ashbyhq.com/{SLUG}/{ID1}/application"
     assert job.title == "Senior Backend Engineer"
@@ -128,6 +140,71 @@ def test_remote_flag_rules():
     assert remote_flag({}) is None
 
 
+def test_country_and_workplace_of_each_fixture_job():
+    found = {job_id: (job.extra["country"], job.extra["workplace"]) for job_id, job in parsed().items()}
+    assert found == {
+        ID1: (None, "remote"),   # United States, Canada and Germany
+        ID2: ("US", "hybrid"),   # one location; isRemote is true here but workplace stays hybrid
+        ID3: ("DE", None),       # one location; no workplaceType
+        ID5: ("CA", "onsite"),   # two locations, both in Canada
+    }
+    assert parsed()[ID5].is_remote is False
+
+
+def place(location, country=None, address=None):
+    """One location as the API gives it; no country and no address means no address key."""
+    if country is not None:
+        address = {"postalAddress": {"addressCountry": country}}
+    return {"location": location} if address is None else {"location": location, "address": address}
+
+
+def job_at(main, *secondary):
+    return {"location": main["location"], "address": main.get("address"), "secondaryLocations": list(secondary)}
+
+
+@pytest.mark.parametrize(
+    "job, expected",
+    [
+        (job_at(place("Remote - US", "United States")), "US"),
+        (job_at(place("London", "United Kingdom"), place("Manchester", "UK")), "GB"),   # two names, one country
+        (job_at(place("Seoul", "South Korea")), "KR"),
+        (job_at(place("Remote - US", "United States"), place("Canada", "Canada")), None),
+        (job_at(place("NAMER and LatAm"), place("United States", "United States")), None),   # a place with no country
+        (job_at(place("United States", "United States"), place("Eastern US")), None),
+        (job_at(place("EMEA")), None),
+        (job_at(place("EMEA", address={})), None),
+        (job_at(place("Europe", "European Union")), None),          # not a country in the table
+        (job_at(place("Atlantis", "Atlantis")), None),              # unknown name: no guessing
+        (job_at(place("", None), place("Berlin", "Germany")), "DE"),   # an empty main entry names nothing
+        ({}, None),
+        ({"location": "Berlin", "address": {"postalAddress": None}, "secondaryLocations": None}, None),
+        ({"location": "Berlin", "address": {"postalAddress": {"addressCountry": "Germany"}},
+          "secondaryLocations": ["junk", None]}, "DE"),
+    ],
+)
+def test_country_of(job, expected):
+    assert country_of(job) == expected
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("Remote", "remote"),
+        ("Hybrid", "hybrid"),
+        ("OnSite", "onsite"),
+        ("On-Site", "onsite"),
+        ("ONSITE", "onsite"),
+        (None, None),
+        ("", None),
+        ("Flexible", None),
+        (True, None),
+    ],
+)
+def test_workplace_of(value, expected):
+    assert workplace_of({"workplaceType": value, "isRemote": True}) == expected
+    assert workplace_of({}) is None
+
+
 def test_entries_without_id_or_title_are_skipped():
     payload = {"jobs": [{"title": "No id"}, {"id": "x1"}, {"id": "x2", "title": "Ok"}]}
     assert [j.extra["job_id"] for j in parse_jobs(payload, "acme", None)] == ["x2"]
@@ -145,7 +222,7 @@ def test_list_jobs_makes_one_request_keyed_on_the_slug():
     ctx = FakeCtx(load("ashby_list.json"))
     jobs = AshbyClient().list_jobs(ctx, "Northwind Robotics", None)
     assert ctx.urls == ["https://api.ashbyhq.com/posting-api/job-board/Northwind%20Robotics"]
-    assert len(jobs) == 3
+    assert len(jobs) == 4
     assert jobs[0].source_id == f"ashby:Northwind Robotics:{ID1}"
     assert jobs[0].company == "Northwind Robotics"
 
@@ -213,3 +290,13 @@ def test_several_links_in_one_text():
 )
 def test_text_without_a_board_link_gives_nothing(text):
     assert slugs(text) == set()
+
+
+def test_filling_a_job_twice_keeps_its_description():
+    job = RawJob(source="ats", source_id="ashby:acme:1", url="https://example.com/1", title="Engineer",
+                 company="Acme", location=None, description="", posted_at=None, details_needed=True,
+                 extra={"ats": "ashby", "slug": "acme", "job_id": "1", "country": None, "workplace": None,
+                        "html": "<p>Build things.</p>", "plain": ""})
+    once = fill_description(job)
+    twice = fill_description(once)
+    assert once.description == "Build things." and twice == once

@@ -23,3 +23,13 @@ def all_sources() -> dict[str, Source]:
                 raise RuntimeError(f"duplicate source id: {cls.id}")
             found[cls.id] = cls()
     return found
+
+
+def cloud_sources() -> dict[str, Source]:
+    """The sources the scheduled cloud collector runs (collector/main.py)."""
+    return {sid: source for sid, source in all_sources().items() if source.runs_on == "cloud"}
+
+
+def home_sources() -> dict[str, Source]:
+    """The sources that only run on the owner's own machine (collector/home.py)."""
+    return {sid: source for sid, source in all_sources().items() if source.runs_on == "home"}

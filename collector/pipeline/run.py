@@ -135,10 +135,17 @@ def _cooling_down(row: dict[str, Any], now: datetime) -> bool:
     return until is not None and until > now
 
 
-def _cooldown_until(now: datetime, previous: dict[str, Any], response: httpx.Response) -> datetime:
+def _cooldown_until(now: datetime, previous: dict[str, Any], response: httpx.Response,
+                    source: Source | None = None) -> datetime:
+    """When a throttled source may run again: the first wait, doubled for each refusal in a row,
+    up to the longest wait. A source can set its own two limits (the home worker waits less)."""
+    first = timedelta(minutes=source.first_cooldown_minutes) if source and source.first_cooldown_minutes \
+        else FIRST_COOLDOWN
+    longest = timedelta(minutes=source.max_cooldown_minutes) if source and source.max_cooldown_minutes \
+        else MAX_COOLDOWN
     # An expired cooldown remains recorded until a successful run clears it.
     streak = int(previous.get("fail_streak") or 0) if previous.get("cooldown_until") else 0
-    until = now + min(FIRST_COOLDOWN * 2 ** min(streak, 4), MAX_COOLDOWN)
+    until = now + min(first * 2 ** min(streak, 6), longest)
     hint = response.headers.get("Retry-After", "").strip()
     try:
         retry_at = now + timedelta(seconds=int(hint)) if hint.isascii() and hint.isdecimal() else _as_time(hint)
@@ -239,7 +246,7 @@ def screen_source(
 
     # 4. Cheap rules, then full text for the survivors that need it, then the rest.
     survivors: list[tuple[RawJob, str, dict[str, Any]]] = []
-    ctx.deadline = time.monotonic() + DETAILS_BUDGET_SECONDS
+    ctx.deadline = time.monotonic() + (source.details_budget_seconds or DETAILS_BUDGET_SECONDS)
     for job in fresh:
         title = provisional_title(job)
         try:
@@ -411,7 +418,8 @@ def run_collector(
         if gated:  # e.g. the LinkedIn Apify fallback runs only while its Settings switch is on
             settings = store.settings()
             due = [sid for sid in due
-                   if sid not in gated or settings.get(sources[sid].requires_setting) is True]
+                   if sid not in gated or (settings.get(sources[sid].requires_setting) is True
+                                           and sources[sid].ready(settings, now))]
     run_id = store.start_run(trigger)
     log.info("run start: trigger=%s sources_due=%d", trigger, len(due))
 
@@ -434,7 +442,7 @@ def run_collector(
             if throttle:
                 if not previous.get("cooldown_until"):
                     values["fail_streak"] = 1
-                values["cooldown_until"] = _cooldown_until(now, previous, throttle.response)
+                values["cooldown_until"] = _cooldown_until(now, previous, throttle.response, sources[sid])
             store.update_source(sid, values)
         except Exception as store_exc:
             log.error("source=%s could not record failure: %s", sid, describe_error(store_exc))

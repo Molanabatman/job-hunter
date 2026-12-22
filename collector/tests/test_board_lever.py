@@ -11,28 +11,44 @@ from pathlib import Path
 import httpx
 import pytest
 
-from collector.sources.base import BoardClient, FetchContext
+from collector.sources.base import BoardClient, FetchContext, RawJob
 from collector.sources.boards import lever
 from collector.sources.boards.lever import (
     CLIENT,
+    RAW_KEYS,
     LeverClient,
     board_slugs_in,
     build_description,
+    country_of,
+    fill_description,
     location_text,
     parse_jobs,
     remote_flag,
+    workplace_of,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SLUG = "orchardlane"
+ID1 = "6f1d2a84-0b3c-4c53-9a77-1e5d0c9b7a01"
+ID2 = "0a9b8c77-52de-4e1f-8f3a-77d2b6c4e002"
+ID3 = "c3e5f6a1-9d40-4b2e-a1c8-5b0e7d3f9003"
+ID4 = "d4f7a8b2-6e51-4c3d-b2d9-6c1f8e4a0004"
+ID5 = "e5a8b9c3-7f62-4d4e-83ea-7d2a9f5b1005"
+FIVE_KEYS = ["ats", "slug", "job_id", "country", "workplace"]
 
 
 def load():
     return json.loads((FIXTURES / "lever_list.json").read_text(encoding="utf-8"))
 
 
-def parsed(company="Orchard Lane Software"):
+def listed(company="Orchard Lane Software"):
+    """Jobs as list_jobs gives them: no description yet."""
     return parse_jobs(load(), SLUG, company)
+
+
+def parsed(company="Orchard Lane Software"):
+    """Jobs with descriptions filled in, as the pipeline sees them after details."""
+    return [fill_description(j) for j in listed(company)]
 
 
 def by_id(jobs):
@@ -61,8 +77,9 @@ def test_every_posting_becomes_a_job():
         "Field Operations Coordinator",
         "Customer Support Specialist",
         "Software Engineering Intern",
+        "Partner Manager",
     ]
-    assert len({j.seen_key for j in jobs}) == 4
+    assert len({j.seen_key for j in jobs}) == 5
 
 
 def test_remote_posting_fields():
@@ -70,7 +87,10 @@ def test_remote_posting_fields():
     assert job.source == "ats"
     assert job.source_id == "lever:orchardlane:6f1d2a84-0b3c-4c53-9a77-1e5d0c9b7a01"
     assert job.seen_key == "ats:lever:orchardlane:6f1d2a84-0b3c-4c53-9a77-1e5d0c9b7a01"
-    assert job.extra == {"ats": "lever", "slug": SLUG, "job_id": "6f1d2a84-0b3c-4c53-9a77-1e5d0c9b7a01"}
+    assert job.extra == {
+        "ats": "lever", "slug": SLUG, "job_id": "6f1d2a84-0b3c-4c53-9a77-1e5d0c9b7a01",
+        "country": "US", "workplace": "remote",
+    }
     assert job.url == "https://jobs.lever.co/orchardlane/6f1d2a84-0b3c-4c53-9a77-1e5d0c9b7a01"
     assert job.apply_url == job.url + "/apply"
     assert job.company == "Orchard Lane Software"
@@ -188,10 +208,11 @@ def test_postings_without_id_or_title_are_skipped_and_odd_fields_tolerated():
     odd.update({"createdAt": None, "categories": "nope", "hostedUrl": None, "lists": [None, {"text": "Only heading"}]})
     jobs = parse_jobs([broken, untitled, "junk", odd], SLUG, None)
     assert len(jobs) == 1
-    job = jobs[0]
+    job = fill_description(jobs[0])
     assert job.posted_at is None and job.location is None and job.employment_type is None
     assert job.url == "https://jobs.lever.co/orchardlane/" + odd["id"]   # built when hostedUrl is missing
     assert "Only heading" in job.description
+    assert job.description == build_description(odd)
 
 
 def test_empty_board_is_an_empty_list():
@@ -216,10 +237,10 @@ def test_list_jobs_makes_one_request_to_the_postings_api():
 
     ctx = make_ctx(handler)
     jobs = LeverClient().list_jobs(ctx, SLUG, "Orchard Lane Software")
-    assert len(jobs) == 4
+    assert len(jobs) == 5
     assert ctx.requests == 1 and len(seen) == 1
     assert str(seen[0].url) == "https://api.lever.co/v0/postings/orchardlane?mode=json"
-    assert all(j.details_needed is False and j.description for j in jobs)
+    assert all(j.details_needed is True and j.description == "" for j in jobs)   # built later, no request
 
 
 def test_list_jobs_404_propagates_without_trying_the_eu_host():
@@ -243,9 +264,137 @@ def test_list_jobs_empty_board():
     assert ctx.requests == 1
 
 
-def test_job_details_leaves_the_job_alone():
-    job = parsed()[0]
-    assert LeverClient().job_details(None, job) is job
+def test_job_details_fills_the_description_without_a_request():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(500)
+
+    ctx = make_ctx(handler)
+    raw = load()
+    for job, posting in zip(listed(), raw):
+        done = LeverClient().job_details(ctx, job)
+        assert done.description == build_description(posting)   # the same text the list used to carry
+        assert done.details_needed is False
+        assert list(done.extra) == FIVE_KEYS
+    assert ctx.requests == 0 and seen == []
+
+
+# ---- lazy description ------------------------------------------------------
+
+
+def test_list_keeps_only_the_raw_description_strings():
+    job = by_id(listed())[ID1]
+    assert job.description == "" and job.details_needed is True
+    assert list(job.extra) == FIVE_KEYS + list(RAW_KEYS)
+    posting = load()[0]
+    assert job.extra["raw_description"] == posting["description"]
+    assert job.extra["raw_description_plain"] == posting["descriptionPlain"]
+    assert job.extra["raw_additional"] == posting["additional"]
+    assert job.extra["raw_salary_plain"] == posting["salaryDescriptionPlain"]
+    assert job.extra["raw_lists"] == [{"text": s["text"], "content": s["content"]} for s in posting["lists"]]
+    raw_values = [job.extra[k] for k in RAW_KEYS if k != "raw_lists"]
+    assert all(isinstance(v, str) for v in raw_values)   # strings only, never the whole posting
+    assert all(isinstance(v, str) for s in job.extra["raw_lists"] for v in s.values())
+
+
+def test_fill_description_gives_the_old_text_and_five_extra_keys():
+    raw = load()
+    jobs = listed()
+    filled = [fill_description(j) for j in jobs]
+    for job, done, posting in zip(jobs, filled, raw):
+        assert done.description == build_description(posting) and done.description
+        assert done.details_needed is False
+        assert list(done.extra) == FIVE_KEYS
+        assert done.extra == {k: job.extra[k] for k in FIVE_KEYS}
+        assert done.seen_key == job.seen_key and done.location == job.location and done.is_remote == job.is_remote
+        assert job.description == "" and job.details_needed is True    # the input is not changed
+        assert set(RAW_KEYS) <= set(job.extra)
+
+
+def test_fill_description_is_harmless_without_raw_keys():
+    done = fill_description(by_id(listed())[ID1])
+    again = fill_description(done)
+    assert again.description == done.description and again.extra == done.extra
+    assert again.details_needed is False
+    bare = RawJob(source="ats", source_id="lever:acme:x1", url="https://jobs.lever.co/acme/x1", title="T",
+                  company="acme", location=None, description="Kept text", posted_at=None,
+                  details_needed=True, extra={"ats": "lever", "slug": "acme", "job_id": "x1"})
+    out = fill_description(bare)
+    assert out.description == "Kept text" and out.details_needed is False
+    assert out.extra == {"ats": "lever", "slug": "acme", "job_id": "x1"}
+
+
+def test_odd_raw_fields_build_what_the_posting_would_have():
+    posting = {"id": "x1", "text": "T", "description": 5, "descriptionPlain": "Plain intro",
+               "lists": "not a list", "additional": None, "additionalPlain": ["x"]}
+    job = parse_jobs([posting], SLUG, None)[0]
+    assert job.extra["raw_lists"] == [] and job.extra["raw_description"] == ""
+    assert fill_description(job).description == build_description(posting) == "Plain intro"
+
+
+# ---- country and workplace -------------------------------------------------
+
+
+def test_country_and_workplace_of_each_fixture_posting():
+    jobs = by_id(parsed())
+    found = {job_id: (job.extra["country"], job.extra["workplace"]) for job_id, job in jobs.items()}
+    assert found == {
+        ID1: ("US", "remote"),   # one location, country US
+        ID2: (None, "onsite"),   # Berlin, München, Amsterdam: one code cannot cover them all
+        ID3: (None, None),       # two locations; workplaceType "unspecified"
+        ID4: ("US", "hybrid"),   # one location
+        ID5: (None, "hybrid"),   # country null on the board
+    }
+
+
+@pytest.mark.parametrize(
+    "posting, locations, expected",
+    [
+        ({"country": "US"}, ["Remote - US"], "US"),
+        ({"country": "gb"}, ["London"], "GB"),
+        ({"country": " DE "}, [], "DE"),                        # no location text: the field alone
+        ({"country": "US"}, ["Anywhere", "Global Remote"], None),   # several locations
+        ({"country": "GB"}, ["London", "Paris"], None),
+        ({"country": None}, ["Germany"], None),
+        ({}, ["Oslo"], None),
+        ({"country": ""}, ["Oslo"], None),
+        ({"country": "USA"}, ["Oslo"], None),                   # not an alpha-2 code
+        ({"country": "U"}, ["Oslo"], None),
+        ({"country": "1A"}, ["Oslo"], None),
+        ({"country": 7}, ["Oslo"], None),
+    ],
+)
+def test_country_of(posting, locations, expected):
+    assert country_of(posting, locations) == expected
+
+
+def test_country_counts_locations_after_removing_repeats():
+    posting = copy.deepcopy(load()[0])
+    posting["categories"]["allLocations"] = ["Remote - US", "remote - us"]
+    assert parse_jobs([posting], SLUG, None)[0].extra["country"] == "US"
+    posting["categories"]["allLocations"] = ["Remote - US", "Toronto"]
+    assert parse_jobs([posting], SLUG, None)[0].extra["country"] is None
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("remote", "remote"),
+        ("hybrid", "hybrid"),
+        ("onsite", "onsite"),
+        ("on-site", "onsite"),           # the docs' spelling
+        ("Remote", "remote"),
+        ("unspecified", None),
+        ("flexible", None),
+        ("", None),
+        (None, None),
+        (3, None),
+    ],
+)
+def test_workplace_of(value, expected):
+    assert workplace_of(value) == expected
 
 
 # ---- board_slugs_in --------------------------------------------------------

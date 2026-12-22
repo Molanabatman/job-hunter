@@ -53,6 +53,11 @@ Run these from the repo root, unless a line says otherwise.
 | The LinkedIn phrase test: show the plan and cost (add `--go` to run it, about $0.19 on the third Apify account) | `.venv/Scripts/python scripts/linkedin_phrases.py` |
 | Measure the Upwork search: show the plan and cost (add `--go` to run it, about $0.0013) | `.venv/Scripts/python scripts/upwork_estimate.py` |
 | The two-day Upwork read, saving only to `private/upwork_read/` (add `--go --hours 48` to run it, about $0.13; `--report` shows what it found) | `.venv/Scripts/python scripts/upwork_read.py` |
+| One round of the home LinkedIn worker, saving nothing to the database | `.venv/Scripts/python -m collector.home --pilot` (`--report` shows what the rounds found) |
+| Put the home worker in Windows Task Scheduler (pilot mode; leave `--pilot` out after the release) | `.venv/Scripts/python scripts/home_worker.py install --pilot` (`status` shows it, `remove` stops it) |
+| Count the boards in the open board list, adding nothing | `.venv/Scripts/python scripts/import_boards.py --dry-run` |
+| Try the company boards at full size on this PC, saving nothing to the database | `.venv/Scripts/python scripts/import_boards.py --local private/boards_pilot/store.json`, then `.venv/Scripts/python scripts/boards_pilot.py --rounds 12` and `--report` |
+| Add the open board list to the database (needs migration 11) | `.venv/Scripts/python scripts/import_boards.py` |
 | Full run, saving nothing | `.venv/Scripts/python -m collector.main --dry-run` |
 | Success rate per source | `.venv/Scripts/python scripts/source_report.py --days 3` |
 | Preview draft recovery for jobs from the last 48 hours | `.venv/Scripts/python scripts/backfill_drafts.py --dry-run` |

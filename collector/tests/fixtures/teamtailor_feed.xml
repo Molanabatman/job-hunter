@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations">
+  <channel>
+    <title>Brightfjord Analytics</title>
+    <description>Current job openings</description>
+    <link>https://brightfjord.teamtailor.com/jobs</link>
+    <item>
+      <title>Senior Python Developer</title>
+      <description>&lt;figure&gt;&lt;lite-youtube videoid="AbCdEfGh123" title="Play: Video" posterquality="sddefault"&gt;&lt;/lite-youtube&gt;&lt;/figure&gt;&lt;p&gt;Brightfjord Analytics builds forecasting tools for small ferry operators &amp;amp; harbour co-ops.&lt;/p&gt;&lt;h2&gt;About the role&lt;/h2&gt;&lt;p&gt;You will own the booking API and the nightly data sync.&lt;/p&gt;&lt;h2&gt;What you'll do&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;Design and ship API endpoints in Python&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p&gt;Keep the nightly sync fast &amp;amp; reliable&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;h2&gt;Who you are&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;5+ years of Python&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Questions? Write to &lt;a href="mailto:jobs@example.com"&gt;our team&lt;/a&gt;.&lt;/p&gt;</description>
+      <pubDate>Fri, 18 Dec 2026 10:07:01 +0100</pubDate>
+      <link>https://brightfjord.teamtailor.com/jobs/7012345-senior-python-developer</link>
+      <remoteStatus>fully</remoteStatus>
+      <guid>3f2b9c41-7d6e-4a8b-9c1d-2e5f6a7b8c01</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name/>
+          <tt:address/>
+          <tt:zip/>
+          <tt:city>Lisbon</tt:city>
+          <tt:country>Portugal</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Engineering</tt:department>
+      <tt:role>Backend Developer</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Customer Success Manager | Nordics</title>
+      <description>&lt;p&gt;Help ferry operators across the Nordics get the most out of Brightfjord.&lt;/p&gt;</description>
+      <pubDate>Tue, 15 Dec 2026 16:44:07 +0100</pubDate>
+      <link>https://brightfjord.teamtailor.com/jobs/7011002-customer-success-manager-nordics</link>
+      <remoteStatus>hybrid</remoteStatus>
+      <guid>9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c02</guid>
+      <company_name>Brightfjord Nordic</company_name>
+      <company_uuid>Xy12AbCdEfG</company_uuid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Oslo, Norway</tt:name>
+          <tt:address/>
+          <tt:zip>0150</tt:zip>
+          <tt:city>Oslo</tt:city>
+          <tt:country>Norway</tt:country>
+        </tt:location>
+        <tt:location>
+          <tt:name>Stockholm</tt:name>
+          <tt:address>Exempelvägen 12</tt:address>
+          <tt:zip>111 22</tt:zip>
+          <tt:city>Stockholm</tt:city>
+          <tt:country>Sweden</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Customer Success</tt:department>
+      <tt:role/>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Warehouse Team Lead &amp; Trainer</title>
+      <description>&lt;p&gt;Lead the morning shift at our Gothenburg hub.&lt;/p&gt;</description>
+      <pubDate>Wed, 09 Dec 2026 09:55:40 +0100</pubDate>
+      <link>https://brightfjord.teamtailor.com/jobs/7009870-warehouse-team-lead-trainer</link>
+      <remoteStatus>onsite</remoteStatus>
+      <guid>c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e03</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Gothenburg Hub</tt:name>
+          <tt:address>Exempelgatan 4</tt:address>
+          <tt:zip>418 78</tt:zip>
+          <tt:city>Göteborg</tt:city>
+          <tt:country>Sweden</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Operations</tt:department>
+      <tt:role>Team Lead</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Data Analyst</title>
+      <description>&lt;p&gt;Turn booking data into weekly forecasts.&lt;/p&gt;</description>
+      <pubDate>Mon, 30 Nov 2026 10:42:12 +0100</pubDate>
+      <link>https://brightfjord.teamtailor.com/jobs/7005511-data-analyst</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f04</guid>
+      <tt:locations>
+      </tt:locations>
+      <tt:department/>
+      <tt:role/>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Support Engineer (Americas)</title>
+      <description>&lt;p&gt;Answer technical questions from customers in the Americas.&lt;/p&gt;</description>
+      <pubDate>Fri, 18 Dec 2026 16:08:55 -0500</pubDate>
+      <link>https://careers.example.com/jobs/7012999-support-engineer-americas</link>
+      <remoteStatus>fully</remoteStatus>
+      <guid>e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a05</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name/>
+          <tt:address>Canada</tt:address>
+          <tt:zip/>
+          <tt:city>Canada</tt:city>
+          <tt:country>Canada</tt:country>
+        </tt:location>
+        <tt:location>
+          <tt:name>Remote within Texas</tt:name>
+          <tt:address/>
+          <tt:zip/>
+          <tt:city>Texas</tt:city>
+          <tt:country>United States</tt:country>
+        </tt:location>
+        <tt:location>
+          <tt:name/>
+          <tt:address/>
+          <tt:zip/>
+          <tt:city>Mexico City</tt:city>
+          <tt:country>Mexico</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Support</tt:department>
+      <tt:role>Support Engineer</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Frontend Developer</title>
+      <description>&lt;p&gt;Build the booking screens our customers use every day.&lt;/p&gt;</description>
+      <pubDate>Tue, 24 Nov 2026 12:00:00 +0100</pubDate>
+      <link>https://brightfjord.teamtailor.com/jobs/7004410-frontend-developer</link>
+      <remoteStatus>fully</remoteStatus>
+      <guid>f6a7b8c9-d0e1-4f2a-9b3c-4d5e6f7a8b06</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name/>
+          <tt:address/>
+          <tt:zip/>
+          <tt:city>Toronto</tt:city>
+          <tt:country>Canada</tt:country>
+        </tt:location>
+        <tt:location>
+          <tt:name/>
+          <tt:address/>
+          <tt:zip/>
+          <tt:city>Vancouver</tt:city>
+          <tt:country>Canada</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Engineering</tt:department>
+      <tt:role>Frontend Developer</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Marketing  Intern</title>
+      <description>&lt;p&gt;Six months with our marketing team.&lt;/p&gt;</description>
+      <pubDate>Thu, 12 Nov 2026 13:57:12 +0100</pubDate>
+      <link>https://brightfjord.teamtailor.com/jobs/7001234-marketing-intern</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>a7b8c9d0-e1f2-4a3b-8c4d-5e6f7a8b9c07</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Remote</tt:name>
+          <tt:address/>
+          <tt:zip/>
+          <tt:city>Berlin</tt:city>
+          <tt:country>Germany</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Marketing</tt:department>
+      <tt:role/>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Field Technician</title>
+      <description>&lt;p&gt;Install sensors on harbour equipment.&lt;/p&gt;</description>
+      <pubDate>Wed, 01 Apr 2026 08:30:00 +0200</pubDate>
+      <link>https://brightfjord.teamtailor.com/jobs/6890001-field-technician</link>
+      <remoteStatus>onsite</remoteStatus>
+      <guid>b8c9d0e1-f2a3-4b4c-9d5e-6f7a8b9c0d08</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name/>
+          <tt:address/>
+          <tt:zip/>
+          <tt:city>Port Example</tt:city>
+          <tt:country>Freedonia</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Operations</tt:department>
+      <tt:role/>
+      <tt:division/>
+    </item>
+  </channel>
+</rss>

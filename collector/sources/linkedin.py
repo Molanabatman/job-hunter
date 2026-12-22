@@ -30,10 +30,16 @@ Checked against the live service on 14 Dec 2026 (2 requests, then stopped on a 4
   fixtures for it are made up in that layout. The first real detail page may
   show a difference: a page without the description raises ValueError, which the
   pipeline logs as a rejected job (details_ValueError).
-* Not seen live: the exact body of an empty result. It is assumed to be blank
-  (nothing but a doctype and whitespace). Anything else that has no job cards
-  raises ValueError instead of being read as "no jobs", so a login wall, a
-  challenge page or new markup shows up as a failed run.
+* Not seen live on the guest endpoint: the exact body of an empty result. It is
+  assumed to be blank (nothing but a doctype and whitespace). Anything else that
+  has no job cards raises ValueError instead of being read as "no jobs", so a
+  login wall, a challenge page or new markup shows up as a failed run.
+* The public search page (https://www.linkedin.com/jobs/search, used by the home
+  worker, collector/sources/linkedin_home.py), checked live on 22 Dec 2026 from a
+  home connection: the same job cards and class names, up to 60 on a page, and
+  f_TPR is honoured. An empty result is a full page (status 200) whose message
+  sits in elements with "no-results..." classes; parse_search reads that as "no
+  jobs". A job page asked through the guest endpoint parsed with parse_detail.
 
 Request plan per run (config/linkedin.yaml): one page for each of 4 keyword
 groups in each of 2 places (worldwide remote, Pakistan) = 8 searches, newest
@@ -182,6 +188,7 @@ class _CardParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.cards: list[dict[str, str]] = []
+        self.no_results = False   # the public search page's own "no match" block was seen
         self._card: dict[str, str] | None = None
         self._field: str | None = None
         self._tag = ""
@@ -199,13 +206,15 @@ class _CardParser(HTMLParser):
             self.cards.append(self._card)
             self._field = None
             return
+        classes = (attributes.get("class") or "").split()
+        if any(name.startswith("no-results") for name in classes):
+            self.no_results = True
         if self._card is None:
             return
         if self._field is not None:
             if tag == self._tag:
                 self._depth += 1
             return
-        classes = (attributes.get("class") or "").split()
         if tag == "h3" and "base-search-card__title" in classes:
             self._begin("title", tag)
         elif tag == "h4" and "base-search-card__subtitle" in classes:
@@ -266,7 +275,7 @@ def parse_search(markup: str, *, now: datetime, remote: bool | None = None) -> l
     jobs = [job for card in parser.cards if (job := _card_job(card, now, remote))]
     if parser.cards and not jobs:
         raise ValueError("unrecognised LinkedIn search page: cards without titles")
-    if not parser.cards and not _is_blank_page(markup):
+    if not parser.cards and not (parser.no_results or _is_blank_page(markup)):
         raise ValueError("unrecognised LinkedIn search page: no job cards")
     return jobs
 

@@ -13,6 +13,7 @@ import argparse
 import logging
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -22,7 +23,7 @@ from collector.config import MissingSetting, load_dotenv
 from collector.log import describe_error, setup_logging, withheld_count
 from collector.pipeline.run import Pipeline, run_collector
 from collector.pipeline.store import MemoryStore, Store, SupabaseStore
-from collector.sources.registry import all_sources
+from collector.sources.registry import cloud_sources
 
 log = logging.getLogger("collector.main")
 
@@ -33,7 +34,8 @@ SEED_FILE = Path(__file__).resolve().parent.parent / "config" / "ats_seed.yaml"
 MODEL_BUDGET_SECONDS = 150.0   # all model calls in one run, so the 8-minute job always finishes
 
 
-def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alerts: bool = True) -> Pipeline:
+def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alerts: bool = True,
+                   model_budget_from_first_call: bool = False) -> Pipeline:
     """Rules, the AI model step and board auto-grow. Without use_model (or without
     keys) every job is saved with a keyword track and the "unclassified" tag.
     Lead sources get the AI lead check on the same model chain, and phone alerts
@@ -50,7 +52,8 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alert
     if use_model:
         quotas = store.settings().get("llm_daily_quotas")
         chain = ModelChain(cfg, store, quotas=quotas if isinstance(quotas, dict) else None,
-                           budget_seconds=MODEL_BUDGET_SECONDS)
+                           budget_seconds=MODEL_BUDGET_SECONDS,
+                           budget_from_first_call=model_budget_from_first_call)
     classifier = Classifier(chain, rules, cfg)
     pipeline.classify = classifier
 
@@ -108,9 +111,12 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alert
 
     boards = sources.get("ats")
     if boards is not None:
-        from collector.sources.ats import auto_grow
+        from collector.sources.ats import auto_grow, mark_matched
+
+        boards.relevant = rules.fits_title   # titles that cannot pass never leave the source
 
         def grow(jobs):
+            mark_matched(store, jobs, datetime.now(timezone.utc))
             added = auto_grow(store, boards, jobs)
             if added:
                 log.info("company boards added automatically: %d", added)
@@ -165,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
 
         store, sources = MemoryStore(), {"fixture": FixtureSource()}
     else:
-        sources = all_sources()
+        sources = cloud_sources()   # home-only sources (LinkedIn from the laptop) run in collector/home.py
         if args.dry_run:
             store = memory_store_with_seed_boards()
         else:

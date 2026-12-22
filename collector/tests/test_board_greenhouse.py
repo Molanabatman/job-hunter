@@ -65,7 +65,9 @@ def test_list_job_fields():
     assert job.source == "ats"
     assert job.source_id == "greenhouse:quillfeather:4100001001"
     assert job.seen_key == "ats:greenhouse:quillfeather:4100001001"
-    assert job.extra == {"ats": "greenhouse", "slug": "quillfeather", "job_id": "4100001001"}
+    assert job.extra == {
+        "ats": "greenhouse", "slug": "quillfeather", "job_id": "4100001001", "country": None, "workplace": None,
+    }
     assert job.url == "https://job-boards.greenhouse.io/quillfeather/jobs/4100001001"
     assert job.apply_url == job.url
     assert job.title == "Senior Backend Engineer (Python)"
@@ -115,6 +117,21 @@ def test_company_domain_url_is_kept_and_hybrid_is_not_remote():
 def test_missing_location_is_none():
     job = jobs_by_id()["4100001004"]
     assert job.location is None and job.is_remote is None
+
+
+def test_country_and_workplace_are_never_read_from_location_text():
+    # "Remote - US" (one country), "London, United Kingdom; Remote, Ireland; ..." (several),
+    # "Hybrid - Berlin" and no location at all: the API has no structured field for either.
+    for job in jobs_by_id().values():
+        assert list(job.extra) == ["ats", "slug", "job_id", "country", "workplace"]
+        assert job.extra["country"] is None and job.extra["workplace"] is None
+
+
+def test_unknown_list_fields_do_not_set_country_or_workplace():
+    payload = {"jobs": [{"id": 9, "title": "Tester", "location": {"name": "Remote - US"},
+                         "country": "US", "workplace_type": "remote", "offices": [{"location": "United States"}]}]}
+    job = parse_job_list(payload, "acme", None)[0]
+    assert job.extra["country"] is None and job.extra["workplace"] is None
 
 
 def test_missing_url_falls_back_to_the_public_board_page():
@@ -187,6 +204,18 @@ def test_apply_job_details_fills_description_and_clears_flag():
     assert done.seen_key == job.seen_key and done.url == job.url and done.title == job.title
     assert done.posted_at == job.posted_at
     assert job.description == "" and job.details_needed is True   # the input is not changed
+
+
+def test_apply_job_details_keeps_five_extra_keys_and_ignores_offices():
+    # The detail's offices are free text (here "United States"); they never set a country.
+    detail = load("greenhouse_job.json")
+    assert detail["offices"][0]["location"] == "United States"
+    done = apply_job_details(jobs_by_id()["4100001001"], detail)
+    assert done.extra == {
+        "ats": "greenhouse", "slug": "quillfeather", "job_id": "4100001001", "country": None, "workplace": None,
+    }
+    several = dict(detail, offices=[{"name": "Ireland", "location": None}, {"name": "EMEA", "location": "Dubai"}])
+    assert apply_job_details(jobs_by_id()["4100001002"], several).extra["country"] is None
 
 
 def test_apply_job_details_fills_a_missing_time_from_the_detail():

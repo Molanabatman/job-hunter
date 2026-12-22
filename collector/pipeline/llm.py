@@ -186,13 +186,17 @@ class ModelChain:
         quotas: dict[str, int] | None = None,
         budget_seconds: float = 180.0,
         env: dict[str, str] | None = None,
+        budget_from_first_call: bool = False,
     ) -> None:
         self.config = config
         self.store = store
         self.now = now or datetime.now(timezone.utc)
         self.client = client or httpx.Client(timeout=config.timeout_seconds)
         self._owns_client = client is None
-        self.deadline = time.monotonic() + budget_seconds
+        # The budget normally runs from the start of the run. The home worker spends minutes
+        # on slow, paced requests before the model step, so there it starts at the first use.
+        self._budget_seconds = budget_seconds
+        self.deadline: float | None = None if budget_from_first_call else time.monotonic() + budget_seconds
         env = os.environ if env is None else env
         self.keys = {p.name: env.get(p.key_env, "").strip() for p in config.providers}
         self.quota = {p.name: int((quotas or {}).get(p.name, p.daily_requests)) for p in config.providers}
@@ -242,6 +246,8 @@ class ModelChain:
             self.client.close()
 
     def remaining(self) -> float:
+        if self.deadline is None:
+            self.deadline = time.monotonic() + self._budget_seconds
         return self.deadline - time.monotonic()
 
     def available(self, exclude: set[str] | frozenset[str] = frozenset()) -> bool:

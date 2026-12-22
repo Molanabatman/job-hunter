@@ -1,0 +1,69 @@
+# The home LinkedIn worker's plan (SCOPE.md section 3, M18). Public: nothing personal here.
+#
+# It runs on the owner's own laptop, logged out, on LinkedIn's public job search page
+# (https://www.linkedin.com/jobs/search). From a home connection that page answers a slow
+# reader; from a data centre it does not. One round = the "always" searches, then the next
+# few "rotate" searches, then the job pages of the jobs that passed the title rule, one at a
+# time. Every request waits pace_seconds after the one before, and the round stops at the
+# first refusal (HTTP 429 or 999, or a sign-in wall).
+#
+# Checked live on 22 Dec 2026 (6 requests): a page holds up to 60 jobs, newest first; the
+# "posted within" filter is honoured; a keyword that matches nothing is ignored (the page
+# then shows the place's newest jobs), so job titles are always filtered here, by the rules.
+
+# Seconds between two requests: a random wait in this range. Never set the low end under 12.
+pace_seconds: [12, 20]
+
+# Job pages read in one round. The rest wait in the backlog for the next rounds.
+max_details_per_round: 10
+
+# A job that waits for its page is dropped after this many hours, and the backlog never
+# holds more than backlog_max jobs (the best searches and the newest jobs stay).
+backlog_max_age_hours: 12
+backlog_max: 80
+
+# How many "rotate" searches one round makes. Round 1 takes the first ones, round 2 the next.
+rotate_per_round: 2
+
+# Each search: name, location, remote_only (LinkedIn's own Remote filter), keywords (may be
+# empty; OR and "quoted phrases" work), window_hours (posted within; one page only, so a
+# wide window on a busy search just shows the newest 60), priority (1 = job pages read first).
+always:
+  - name: pakistan_remote
+    location: Pakistan
+    remote_only: true
+    keywords: ""
+    window_hours: 2
+    priority: 1
+
+rotate:
+  - name: pakistan_software
+    location: Pakistan
+    remote_only: false
+    keywords: 'developer OR engineer OR programmer OR "software"'
+    window_hours: 3
+    priority: 2
+  - name: worldwide_ai
+    location: Worldwide
+    remote_only: true
+    keywords: '"AI engineer" OR "LLM engineer" OR "generative AI" OR "machine learning engineer" OR "ML engineer" OR "computer vision engineer"'
+    window_hours: 2
+    priority: 3
+  - name: worldwide_backend
+    location: Worldwide
+    remote_only: true
+    keywords: '"backend developer" OR "backend engineer" OR "python developer" OR "node.js developer" OR "java developer" OR "kotlin developer"'
+    window_hours: 2
+    priority: 3
+  - name: worldwide_frontend
+    location: Worldwide
+    remote_only: true
+    keywords: '"frontend developer" OR "frontend engineer" OR "react developer" OR "next.js developer" OR "full stack developer" OR "full stack engineer" OR "MERN stack"'
+    window_hours: 2
+    priority: 3
+  - name: worldwide_automation
+    location: Worldwide
+    remote_only: true
+    keywords: '"automation engineer" OR n8n OR zapier OR RPA OR "SEO specialist" OR "shopify developer" OR "wordpress developer"'
+    window_hours: 3
+    priority: 3

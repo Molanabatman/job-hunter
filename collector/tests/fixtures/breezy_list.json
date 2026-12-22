@@ -1,0 +1,237 @@
+[
+  {
+    "id": "a1b2c3d4e5f6",
+    "friendly_id": "a1b2c3d4e5f6-senior-python-developer",
+    "name": "Senior Python Developer",
+    "url": "https://lumenkettle.breezy.hr/p/a1b2c3d4e5f6-senior-python-developer",
+    "published_date": "2026-12-21T09:15:30.123Z",
+    "type": {"id": "fullTime", "name": "Full-Time"},
+    "location": {
+      "id": "0a1b2c3d4e01",
+      "country": {"name": "Canada", "id": "CA"},
+      "primary": true,
+      "is_remote": true,
+      "remote_details": {"value": "remote-location", "label": "Fully remote, within chosen location(s)"},
+      "name": "Canada"
+    },
+    "department": "Engineering",
+    "salary": "$120,000 \u2013 $150,000 / year",
+    "company": {"name": "Lumen Kettle Studio", "logo_url": null, "friendly_id": "lumenkettle", "isMultipleLocationsEnabled": true},
+    "locations": [
+      {
+        "id": "0a1b2c3d4e02",
+        "country": {"name": "Canada", "id": "CA"},
+        "state": {"id": "ON", "name": "Ontario"},
+        "city": "Toronto",
+        "primary": false,
+        "is_remote": true,
+        "remote_details": {"value": "remote-location", "label": "Fully remote, within chosen location(s)"},
+        "name": "Toronto, ON"
+      },
+      {
+        "id": "0a1b2c3d4e01",
+        "country": {"name": "Canada", "id": "CA"},
+        "primary": true,
+        "is_remote": true,
+        "remote_details": {"value": "remote-location", "label": "Fully remote, within chosen location(s)"},
+        "name": "Canada"
+      }
+    ],
+    "description": "<p style=\"\"><b><strong>THE ROLE</strong></b></p><p style=\"\"><span style=\"\">Lumen Kettle Studio builds timer apps for tea shops &amp; small caf\u00e9s. You will own the booking API.</span></p><p style=\"\"><b><strong>WHAT YOU WILL DO</strong></b></p><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>Design and ship API endpoints</span></li><li value=\"2\" class=\"editor-listitem editor-nested-listitem\" dir=\"ltr\"><ul class=\"editor-list-ul\"><li value=\"1\" class=\"editor-listitem\" dir=\"ltr\"><span>Keep the nightly sync fast</span></li></ul></li><li value=\"2\" class=\"editor-listitem\" dir=\"ltr\"><span>Review pull requests</span></li></ul><p style=\"\"><br></p><p style=\"\"><span style=\"\">Questions? Write to <a href=\"mailto:jobs@example.com\">our team</a>.</span></p>"
+  },
+  {
+    "id": "b2c3d4e5f6a7",
+    "friendly_id": "b2c3d4e5f6a7-customer-support-associate",
+    "name": "Customer Support Associate",
+    "url": "https://lumenkettle.breezy.hr/p/b2c3d4e5f6a7-customer-support-associate",
+    "published_date": "2026-12-20T23:59:59.000Z",
+    "type": {"id": "partTime", "name": "Part-Time"},
+    "location": {
+      "country": {"name": "Philippines", "id": "PH"},
+      "city": "Manila",
+      "primary": true,
+      "is_remote": true,
+      "remote_details": {"value": "remote", "label": "Fully remote, no location restrictions"},
+      "name": "Manila, PH",
+      "id": "0a1b2c3d4e03"
+    },
+    "department": null,
+    "salary": "",
+    "company": {"name": "Lumen Kettle Studio", "logo_url": null, "friendly_id": "lumenkettle", "isMultipleLocationsEnabled": true},
+    "locations": [
+      {
+        "country": {"name": "Philippines", "id": "PH"},
+        "city": "Manila",
+        "primary": true,
+        "is_remote": true,
+        "remote_details": {"value": "remote", "label": "Fully remote, no location restrictions"},
+        "name": "Manila, PH",
+        "id": "0a1b2c3d4e03"
+      }
+    ],
+    "description": "<p>Answer customer questions by chat and email.</p><p>We reply to every application within a week.</p>"
+  },
+  {
+    "id": "c3d4e5f6a7b8c9",
+    "friendly_id": "c3d4e5f6a7b8c9-product-designer",
+    "name": "Product Designer",
+    "url": "https://lumenkettle.breezy.hr/p/c3d4e5f6a7b8c9-product-designer",
+    "published_date": "2026-12-19T14:00:00.000Z",
+    "type": {"id": "fullTime", "name": "Tempo integral"},
+    "location": {
+      "id": "0a1b2c3d4e04",
+      "country": {"name": "Portugal", "id": "PT"},
+      "primary": true,
+      "is_remote": true,
+      "name": "Portugal",
+      "remote_details": {"value": "hybrid", "label": "H\u00edbrido (parcialmente remoto, parcialmente presencial)"}
+    },
+    "department": "Design",
+    "salary": "\u20ac45,000 \u2013 \u20ac60,000 / Anual",
+    "company": {"name": "Lumen Kettle Studio", "logo_url": null, "friendly_id": "lumenkettle", "isMultipleLocationsEnabled": true},
+    "locations": [
+      {
+        "id": "0a1b2c3d4e05",
+        "country": {"name": "Portugal", "id": "PT"},
+        "city": "Lisbon",
+        "primary": false,
+        "is_remote": true,
+        "remote_details": {"value": "hybrid", "label": "H\u00edbrido (parcialmente remoto, parcialmente presencial)"},
+        "name": "Lisbon, PT"
+      },
+      {
+        "id": "0a1b2c3d4e06",
+        "country": {"name": "Portugal", "id": "PT"},
+        "city": "Porto",
+        "primary": false,
+        "is_remote": true,
+        "remote_details": {"value": "hybrid", "label": "H\u00edbrido (parcialmente remoto, parcialmente presencial)"},
+        "name": "Porto, PT"
+      },
+      {
+        "id": "0a1b2c3d4e04",
+        "country": {"name": "Portugal", "id": "PT"},
+        "primary": true,
+        "is_remote": true,
+        "remote_details": {"value": "hybrid", "label": "H\u00edbrido (parcialmente remoto, parcialmente presencial)"},
+        "name": "Portugal"
+      }
+    ],
+    "description": "<p style=\"\"><span style=\"\">Shape the look of our kettle apps. Two days a week in one of our studios.</span></p>"
+  },
+  {
+    "id": "d4e5f6a7b8c9",
+    "friendly_id": "d4e5f6a7b8c9-field-service-technician",
+    "name": "Field Service Technician",
+    "url": "https://lumenkettle.breezy.hr/p/d4e5f6a7b8c9-field-service-technician",
+    "published_date": "2026-11-02T08:00:00.000Z",
+    "type": {"id": "fullTime", "name": "Full-Time"},
+    "location": {
+      "country": {"name": "United States", "id": "US"},
+      "state": {"id": "TX", "name": "Texas"},
+      "city": "Austin",
+      "primary": true,
+      "is_remote": false,
+      "streetAddress": {
+        "location": "100 Example Way, Austin, TX 78701",
+        "components": [
+          {"long_name": "100", "short_name": "100", "types": ["street_number"]},
+          {"long_name": "Example Way", "short_name": "Example Way", "types": ["route"]},
+          {"long_name": "Austin", "short_name": "Austin", "types": ["locality", "political"]},
+          {"long_name": "United States", "short_name": "US", "types": ["country", "political"]}
+        ]
+      },
+      "name": "Austin, TX",
+      "id": "0a1b2c3d4e07"
+    },
+    "department": "Operations",
+    "salary": "$25 \u2013 $32 / hour",
+    "company": {"name": "Lumen Kettle Studio", "logo_url": null, "friendly_id": "lumenkettle", "isMultipleLocationsEnabled": true},
+    "locations": [
+      {
+        "country": {"name": "United States", "id": "US"},
+        "state": {"id": "TX", "name": "Texas"},
+        "city": "Austin",
+        "primary": true,
+        "is_remote": false,
+        "name": "Austin, TX",
+        "id": "0a1b2c3d4e07",
+        "job_id": "d4e5f6a7b8c9-0f1e2d3c4b5a69788796a5b4c3d2",
+        "isOtherSelected": false
+      }
+    ],
+    "description": "<p>Install and service kettles at partner caf\u00e9s around Austin.</p>"
+  },
+  {
+    "id": "e5f6a7b8c9d0",
+    "friendly_id": "e5f6a7b8c9d0-data-analyst",
+    "name": "Data Analyst",
+    "url": "https://lumenkettle.breezy.hr/p/e5f6a7b8c9d0-data-analyst",
+    "published_date": "2026-12-01T10:30:00.000Z",
+    "type": {"id": "contract", "name": "Contract"},
+    "location": {
+      "country": {"name": "Germany", "id": "DE"},
+      "city": "Munich",
+      "primary": true,
+      "is_remote": false,
+      "name": "Munich, DE",
+      "id": "0a1b2c3d4e08"
+    },
+    "department": "",
+    "salary": "",
+    "company": {"name": "Lumen Kettle Studio", "logo_url": null, "friendly_id": "lumenkettle", "isMultipleLocationsEnabled": true},
+    "locations": [
+      {
+        "country": {"name": "Germany", "id": "DE"},
+        "city": "Munich",
+        "primary": true,
+        "is_remote": false,
+        "name": "Munich, DE",
+        "id": "0a1b2c3d4e08"
+      },
+      {
+        "country": {"name": "United Kingdom", "id": "GB"},
+        "city": "Southampton",
+        "primary": false,
+        "is_remote": false,
+        "name": "Southampton, GB",
+        "id": "0a1b2c3d4e09"
+      }
+    ],
+    "description": "<p>Build weekly sales reports for our studios.</p>"
+  },
+  {
+    "id": "f6a7b8c9d0e1",
+    "friendly_id": "f6a7b8c9d0e1-electrical-engineer",
+    "name": "Electrical Engineer",
+    "url": "https://lumenkettle.breezy.hr/p/f6a7b8c9d0e1-electrical-engineer",
+    "published_date": "2026-10-14T14:39:34.017Z",
+    "type": {"id": "other", "name": "Other"},
+    "location": {
+      "country": {"name": "Estados Unidos", "id": "US"},
+      "state": {"id": "PA", "name": "Pennsylvania"},
+      "city": "Pittsburgh",
+      "primary": true,
+      "is_remote": false,
+      "remote_details": {"value": "hybrid", "label": "H\u00edbrido (parcialmente remoto, parcialmente presencial)"},
+      "name": "Pittsburgh, PA",
+      "id": "0a1b2c3d4e10"
+    },
+    "department": "",
+    "salary": "",
+    "company": {"name": "Lumen Kettle Studio", "logo_url": null, "friendly_id": "lumenkettle", "isMultipleLocationsEnabled": true},
+    "locations": [
+      {
+        "country": {"name": "Estados Unidos", "id": "US"},
+        "state": {"id": "PA", "name": "Pennsylvania"},
+        "city": "Pittsburgh",
+        "primary": true,
+        "is_remote": false,
+        "remote_details": {"value": "hybrid", "label": "H\u00edbrido (parcialmente remoto, parcialmente presencial)"},
+        "name": "Pittsburgh, PA",
+        "id": "0a1b2c3d4e10"
+      }
+    ],
+    "description": "<p>Design heating elements for the next kettle.</p>"
+  }
+]

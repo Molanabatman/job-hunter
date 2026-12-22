@@ -1,5 +1,5 @@
 import "server-only";
-import type { Draft, Job, Lead, RunRow, SourceRow, UsageRow } from "./data";
+import type { Draft, HomeWorker, Job, Lead, RunRow, SourceRow, UsageRow } from "./data";
 
 // Made-up data for building pages without the database: `DASHBOARD_FIXTURES=1 npm run dev`.
 // Never used in production builds (see FIXTURES in data.ts). All names and
@@ -69,6 +69,13 @@ export const FIXTURE_JOBS: Job[] = [
     title: "Engineering role with unconfirmed eligibility", source: "linkedin_apify", location: "Paris, France",
     is_remote: false, remote_scope: null, tags: ["work_arrangement_unclear"], tier: 3,
   }),
+  // Remote in a region that takes Pakistan in (pk_open): ranked with the worldwide jobs.
+  // Job 4 above is the same track but locked to the EU, so it is hidden by default.
+  job(18, {
+    title: "Workflow Automation Engineer", company: "Coralbay Works", track: "automation", source: "jobicy",
+    remote_scope: "region", region_note: "Remote - APAC", location: "Remote - APAC", tags: ["remote", "region", "pk_open"],
+    posted_at: ago(50), first_seen_at: ago(45),
+  }),
   ...Array.from({ length: 23 }, (_, index) => job(100 + index, {
     title: `Remote Developer ${index + 1}`,
     employment_type: "full-time",
@@ -97,6 +104,10 @@ export const FIXTURE_RUNS: RunRow[] = Array.from({ length: 30 }, (_, i) => ({
   trigger: i % 3 === 2 ? "backup" : "clock",
   stats: { totals: { sources: 3 + (i % 4), failed: i % 7 === 0 ? 1 : 0, written: i % 5, unclassified: 0, leads: i % 3 === 0 ? 1 : 0, alerted: 0 } },
 }));
+
+export const FIXTURE_HOME_WORKER: HomeWorker = {
+  seen_at: ago(4), ok_at: ago(4), last: "ok", rounds_24h: 96, requests_24h: 1010, refused_24h: 7, written_24h: 41,
+};
 
 const today = new Date().toISOString().slice(0, 10);
 export const FIXTURE_USAGE: UsageRow[] = [

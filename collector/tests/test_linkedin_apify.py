@@ -314,3 +314,21 @@ def test_it_does_not_run_while_the_fallback_setting_is_off():
     summary = run_collector(on, {"linkedin_apify": LinkedInApify()}, "manual", now=NOW, client=client)
     assert summary["totals"]["sources"] == 1 and summary["totals"]["failed"] == 0
     assert len(fake.started) == 1
+
+
+def test_it_waits_while_the_home_worker_is_doing_the_job():
+    """With the switch on, the fallback runs only after two hours without a good home round."""
+    def sources_run(beat):
+        fake = FakeActor([item()])
+        client = httpx.Client(transport=httpx.MockTransport(fake))
+        store = MemoryStore(settings={"linkedin_apify_fallback": True, "home_worker": beat})
+        summary = run_collector(store, {"linkedin_apify": LinkedInApify()}, "manual", now=NOW, client=client)
+        return summary["totals"]["sources"], len(fake.started)
+
+    ago = lambda minutes: (NOW - timedelta(minutes=minutes)).isoformat(timespec="seconds")
+    assert sources_run({"seen_at": ago(5), "ok_at": ago(5)}) == (0, 0)        # worker fine: no Apify run
+    assert sources_run({"seen_at": ago(119), "ok_at": ago(119)}) == (0, 0)
+    assert sources_run({"seen_at": ago(121), "ok_at": ago(121)}) == (1, 1)    # laptop off for two hours
+    assert sources_run({"seen_at": ago(5), "ok_at": ago(180)}) == (1, 1)      # awake, but refused for hours
+    assert sources_run({"seen_at": ago(5), "ok_at": None}) == (1, 1)          # no good round in a day
+    assert sources_run("damaged") == (1, 1)                                    # unreadable: the switch decides

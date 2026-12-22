@@ -223,19 +223,12 @@ def test_normalising():
     assert provisional_title(free) == "Acme | Senior Dev | Remote"
 
 
-# ---- company boards ----
+# ---- company boards (the source itself is tested in test_ats.py) ----
 
 class FakeBoards(BoardClient):
     ats = "greenhouse"
 
-    def __init__(self, broken=()):
-        self.broken = set(broken)
-        self.calls: list[str] = []
-
     def list_jobs(self, ctx, slug, company):
-        self.calls.append(slug)
-        if slug in self.broken:
-            raise httpx.HTTPStatusError("404", request=None, response=httpx.Response(404))
         return [job(source="ats", sid=f"greenhouse:{slug}:1", company=company or slug, hours_old=2),
                 job(source="ats", sid=f"greenhouse:{slug}:2", company=company or slug, hours_old=300,
                     title="Old Role")]
@@ -250,25 +243,12 @@ def boards_source(client):
     return src
 
 
-def test_boards_are_polled_oldest_first_and_old_jobs_dropped():
+def test_board_jobs_go_through_the_pipeline_and_old_ones_never_leave_the_source():
     store = MemoryStore()
     store.add_boards([{"ats": "greenhouse", "slug": s, "company": None, "added_by": "seed"} for s in ("one", "two")])
-    client = FakeBoards()
-    stats = run(store, boards_source(client))["sources"]["ats"]
-    assert sorted(client.calls) == ["one", "two"]
+    stats = run(store, boards_source(FakeBoards()))["sources"]["ats"]
     assert stats["fetched"] == 2 and stats["written"] == 2  # the 300-hour-old jobs never left the source
     assert all(b["last_polled_at"] == NOW for b in store.boards.values())
-
-
-def test_a_board_that_keeps_failing_is_disabled():
-    store = MemoryStore()
-    store.add_boards([{"ats": "greenhouse", "slug": "gone", "company": None, "added_by": "auto"}])
-    client = FakeBoards(broken={"gone"})
-    src = boards_source(client)
-    for i in range(3):
-        run(store, src, now=NOW + timedelta(minutes=5 * i))
-    board = store.boards[("greenhouse", "gone")]
-    assert board["fail_streak"] == 3 and board["enabled"] is False
 
 
 def test_auto_grow_adds_linked_boards_once():

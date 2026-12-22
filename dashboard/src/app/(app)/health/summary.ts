@@ -1,4 +1,4 @@
-import type { RunRow, SourceRow, UsageRow } from "@/lib/data";
+import type { HomeWorker, RunRow, SourceRow, UsageRow } from "@/lib/data";
 
 // Pure helpers for the Health page: they turn the rows from health() into what
 // the page shows. No data access here, so nothing in this file needs a login.
@@ -50,6 +50,7 @@ export function triggerLabel(trigger: RunRow["trigger"]): string {
   if (trigger === "clock") return "Clock";
   if (trigger === "backup") return "Backup cron";
   if (trigger === "manual") return "Manual";
+  if (trigger === "home") return "Home worker";
   return "Unknown";
 }
 
@@ -75,6 +76,20 @@ export function summariseRuns(runs: RunRow[], now: number): RunSummary {
     minutesSinceLast === null || minutesSinceLast > 20 ? "bad" : minutesSinceLast > 12 ? "warn" : "good";
   const hourTone: Tone = hour.total === 0 ? "bad" : hour.clock === 0 && hour.backup > 0 ? "warn" : "good";
   return { last, minutesSinceLast, lastTone, hour, hourTone };
+}
+
+// ---- home worker ----
+
+export type HomeWorkerView = { tone: Tone; state: string; refusedShare: number | null };
+
+/** What the heartbeat means: seen lately or not, and how many of the last day's rounds LinkedIn refused. */
+export function homeWorkerView(w: HomeWorker, now: number): HomeWorkerView {
+  const since = (iso: string | null) => (iso ? now - new Date(iso).getTime() : Infinity);
+  const refusedShare = w.rounds_24h > 0 ? w.refused_24h / w.rounds_24h : null;
+  if (since(w.seen_at) > HOUR) return { tone: "bad", state: "Not running", refusedShare };
+  if (since(w.ok_at) > 2 * HOUR) return { tone: "bad", state: "Refused by LinkedIn", refusedShare };
+  if (w.last === "refused" || w.last === "cooldown") return { tone: "warn", state: "Waiting after a refusal", refusedShare };
+  return { tone: "good", state: "Running", refusedShare };
 }
 
 // ---- usage ----

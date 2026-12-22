@@ -1,12 +1,13 @@
 // Filter state shared by the server (filter bar, pages) and the client filter
 // controls. Plain functions only: no server-only imports, so both sides can use it.
 // The URL names match parseFilters in src/lib/data.ts: remote=1, pakistan=1,
-// type, age, track, source.
+// type, age, track, source, and locked=1 (Apply by hand only: also show
+// region-locked jobs).
 
 /** The age filter when the URL and the saved choice say nothing: the last 48 hours (SPEC.md section 4, freshness). */
 export const DEFAULT_AGE = 48;
 
-export const FILTER_KEYS = ["remote", "pakistan", "type", "age", "track", "source"] as const;
+export const FILTER_KEYS = ["remote", "pakistan", "type", "age", "track", "source", "locked"] as const;
 
 export type Option = { value: string; label: string };
 
@@ -29,6 +30,8 @@ export type FilterState = {
   track: string;
   source: string;
   age: number;
+  /** Apply by hand: region-locked jobs are listed too. */
+  locked: boolean;
 };
 
 /** True when the page URL carries any filter key at all (valid or not). */
@@ -45,6 +48,7 @@ export function toQuery(state: FilterState, { defaultAge, manual }: Pick<FilterO
   if (state.track) p.set("track", state.track);
   if (state.source) p.set("source", state.source);
   if (state.age !== defaultAge && !(manual && state.pakistan && !state.remote)) p.set("age", String(state.age));
+  if (state.locked && manual) p.set("locked", "1");
   return p.toString();
 }
 
@@ -67,5 +71,6 @@ export function sanitizeQuery(raw: string | null, options: FilterOptions): strin
     track: has(options.tracks, from.get("track")) ? from.get("track")! : "",
     source: has(options.sources, from.get("source")) ? from.get("source")! : "",
     age: from.has("age") && options.ages.includes(age) ? age : options.defaultAge,
+    locked: options.manual && from.get("locked") === "1",
   }, options);
 }

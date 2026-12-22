@@ -1,19 +1,24 @@
 # Status
 
-Last updated 22 Dec 2026.
+Last updated 23 Dec 2026.
 
 ## Start here (handover)
 
 **A new session reads, in this order:** this section; "Waiting for the owner" below; `CLAUDE.md` (the rules); `SCOPE.md` (phase 2; it wins over `SPEC.md`). Private details are in `CONTEXT.md`, section "Handover, 22 Dec 2026". Do not plan or build M13 to M17 again: they are done.
 
-**Where things stand (22 Dec 2026):**
+**Where things stand (23 Dec 2026):**
+
+- **Owner's direction, 22 Dec:** remote jobs first, project leads later. Build order agreed the same day: the home LinkedIn worker (M18), then company boards at scale (M22), then the "can I be hired from Pakistan?" judgment (M23). After those: a fit score against the CV and a faster apply page, then health alerts. The work may stay local until more is done.
+- **M18, M22 and M23 are built and tested on `phase2`** (sections below). Two pilots are running on the owner's laptop and save nothing to the database: the home worker (a Task Scheduler task, pilot mode) and a six-hour read of the full board list.
 
 - M0 to M11 are built and live in test mode. The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
 - Phase 2 (`SCOPE.md`, approved 19 and 20 Dec): remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Milestones M13 to M21 are in `SCOPE.md` section 6.
 - **M13 to M17 are built, tested and committed on the local branch `phase2`.** Nothing is pushed, migrated or deployed: the release hold stays until the owner says "release". The release is prepared (below).
 - **How the owner wants to work (20 Dec):** keep building without stopping at each milestone's check; collect every check, approval and decision into one short message at the end. The owner is busy with job interviews: short, plain words.
 - **Paid tests:** the owner approved the four planned paid tests on 20 Dec and they ran the same day (about $0.11 of free credit; results under "Tests run on 20 Dec"). The monthly costs of the paid sources are **not** approved yet: ask at the release.
-- **Running now:** the two-day Upwork read (`scripts/upwork_read.py --go --hours 48`), a background Python process on the owner's laptop, started 20 Dec 15:20 UTC. The laptop slept for part of the time, so it was at pass 73 of 96 on 22 Dec 15:33 UTC; it ends after pass 96 if the laptop stays awake. Its files are in `private/upwork_read/` (never committed). If it stopped (restart), run the same command again with a smaller `--hours`: the actor keeps the feed position, and the files append.
+- **Running now (1):** the home worker pilot: Task Scheduler task "JobHunter home worker", a round about every 12 minutes while the owner is logged on. Check it with `scripts/home_worker.py status` and `python -m collector.home --report`; stop it with `scripts/home_worker.py remove`. Files in `private/home_worker/`.
+- **Running now (2):** the boards pilot (`scripts/boards_pilot.py --rounds 72`, started 22 Dec 19:40 UTC, a background process: it ends with the session or the laptop's sleep). `scripts/boards_pilot.py --report` shows the numbers; run more rounds with the same command. Files in `private/boards_pilot/`.
+- **Running now (3):** the two-day Upwork read (`scripts/upwork_read.py --go --hours 48`), a background Python process on the owner's laptop, started 20 Dec 15:20 UTC. The laptop slept for part of the time, so it was at pass 73 of 96 on 22 Dec 15:33 UTC; it ends after pass 96 if the laptop stays awake. Its files are in `private/upwork_read/` (never committed). If it stopped (restart), run the same command again with a smaller `--hours`: the actor keeps the feed position, and the files append.
 - **The read so far (22 Dec, 73 passes, $0.07):** 47 posts read, 30 passed the hard filter (dropped: location 9, budget 6, applicants 2), 29 leads, 26 of them at 60 or more. 7 posts named their business, but with no search key none could be looked up; 1 linked its site, and the brief refused to read it ("not_allowed": a redirect to another host, a non-public address or a port; check whether that was right). All 29 ended "bid only". Cost about $1.05 a month at this rate, inside the $2 cap. See the problem note "The M17 check needs more than a two-day read".
 - **The last message to the owner (20 Dec)** listed everything under "Waiting for the owner". No answer yet.
 
@@ -22,16 +27,46 @@ Last updated 22 Dec 2026.
 1. When the read ends: `scripts/upwork_read.py --report`, put the numbers here and tell the owner in a few lines.
 2. As the owner's inputs arrive, act on them (list below). Projects file complete: `scripts/load_projects.py --check`, `scripts/gig_kit.py`, `scripts/upwork_read.py --redraft 8`, and `scripts/try_leads.py wordpress_jobs --drafts 10` for the M15 check. Tavily key in `.env`: propose the longer Upwork read in the problem note (needs the owner's yes for its cost).
 3. On "release": the steps under "The M13 to M17 release", then switch on only the paid sources the owner approves.
-4. Then M18 onward, as `SCOPE.md` section 6 lists them.
+4. M18: read the pilot's report after 48 hours (`python -m collector.home --report`) and put the numbers here. The target is under 20% of requests refused. If LinkedIn refuses more, lower the load in `config/linkedin_home.yaml` (fewer rotating searches, fewer job pages a round) before anything else.
+5. M22: read `scripts/boards_pilot.py --report`; tune the poll times in `collector/sources/ats.py` if the polls a day do not fit a run every 5 minutes.
+6. Next builds, in the owner's order: a fit score against the CV with a faster apply page (description, salary, search on the card); then health alerts (a source that finds nothing, a drop in volume, the worker's heartbeat on the phone); then M19 to M21.
 
 | Part | State now |
 |---|---|
 | Clock | Supabase starts `collect.yml` every 5 minutes; `backup-clock.yml` is configured. |
-| Database | Supabase, Singapore. Migrations 1 to 5 applied; migrations 6 to 9 are ready locally (dry run on 20 Dec lists exactly those four). |
+| Database | Supabase, Singapore. Migrations 1 to 5 applied; migrations 6 to 12 are ready locally (10: home rounds in the runs table; 11: board poll times and five more board systems; 12: the feed ranks jobs open to Pakistan first). |
 | Dashboard | Live on Vercel (Hobby plan, Singapore). The URL is in the private `CONTEXT.md`. Releases use the direct upload in README, "Deploy the dashboard". |
 | Email | `SEND_MODE=test`. **The M9 check passed on 19 Dec:** a test-mode send from the live dashboard reached the owner's inbox with the CV attached. |
 | Off for now | X and Reddit (source switches) and the LinkedIn Apify fallback (Settings switch). |
 | Live settings | Daily cap 40 until the M13 release sets 50, gap 58 seconds, Apify cap $5. The send pause switch is off. |
+
+### M18: the home LinkedIn worker (built 22 Dec, pilot running)
+
+- **What it is.** `python -m collector.home` runs one round on the owner's laptop: LinkedIn's public job search, logged out, with the project's honest User-Agent, no cookies, 12 to 20 seconds between requests. It stops at the first refusal and waits longer after each one (12 minutes, doubling, up to 3 hours). `scripts/home_worker.py install` puts it in Windows Task Scheduler: a round about every 12 minutes, no admin rights, no stored password, no window, never two rounds at once. It does not wake the laptop; a missed round starts when the laptop is back.
+- **What a round reads.** One Pakistan remote search every round and two of five rotating searches (`config/linkedin_home.yaml`), then up to 10 job pages. Jobs that passed the title rule but got no page wait in a small backlog (80 at most, 12 hours at most), Pakistan first. Copies of one post in several cities share one page read.
+- **Pilot mode** (`--pilot`, the mode installed now) saves to a local file, never the database. Live mode writes to the database and needs the release (migration 10).
+- **Heartbeat.** After each round the worker writes the settings row `home_worker` (last seen, last good round, a day's counts). The Health page shows it and warns when the worker has not run for an hour or has been refused for two hours. The LinkedIn Apify fallback, when its switch is on, now runs only after two hours without a good home round.
+- **Live checks, 22 Dec, from the owner's connection.** A probe of 6 requests: all answered. Round 1: 3 searches and 8 job pages, 11 requests, none refused, 6 jobs kept. Rounds 2 and 3, 13 and 26 minutes later: refused (HTTP 429) at the third and at the second request. So LinkedIn limits a home connection too; the pilot measures how much. Each refused round stopped at once and kept what it had found.
+- **Still open:** the 48-hour numbers; the restart and sleep-wake checks (the owner's); switching the cloud `linkedin` source off at the release.
+
+### M22: company boards at scale (built 23 Dec, pilot running)
+
+- **Why.** 228 hand-picked boards gave about 4 saved jobs a day. An open public list (github.com/kalil0321/ats-scrapers, data under CC0) names about 41,600 boards on the eight systems below. `scripts/import_boards.py` adds them; the list is downloaded on each run and never copied into this repo.
+- **Five new board clients:** Workable, SmartRecruiters, Recruitee, Breezy and Teamtailor, next to Greenhouse, Lever and Ashby. Each was built against the live public API. All eight now give the board's own country and workplace fields where the system has them (Greenhouse has neither).
+- **Each board earns its own pace** (`collector/sources/ats.py`): 15 minutes after it gave a saved job, 45 minutes while it posts fitting jobs, 3 hours with fitting titles but nothing new, a day with no fitting title, two days when empty. SmartRecruiters lists only recent postings, so its boards wait 6 hours at most.
+- **Polite and hard to break.** At most 3 requests at once and 4 a second to one board system. A system that answers "too many requests" is left alone for the rest of the run. A board is switched off only after three "gone" answers hours apart. When most of one system's boards fail in the same run, no board is blamed.
+- **Only fitting, fresh jobs leave the source.** The title rule runs inside the source, and descriptions are converted to text only for jobs that pass it.
+- **First live rounds, 22 Dec (laptop, nothing saved to the database):** 1,103 boards answered in three rounds of about 30 seconds each, 25 were gone (2%), none refused. Of 13,604 postings listed, 1,461 had a fitting title, 63 were also under 48 hours old, and 7 passed the place rule.
+- **Not done:** Lever's EU boards (72 in the list) and boards on a company's own domain are left out. Workday, BambooHR, Personio and Rippling have no client yet.
+
+### M23: "can I be hired from Pakistan?" (built 23 Dec)
+
+- **The problem.** Of 906 remote jobs in the database on 22 Dec, 858 were locked to a region and 29 were worldwide. A job limited to "APAC" or to "UTC+1 to UTC+6" counted as locked, and a post filed under one country but open to all counted as locked too.
+- **The rules** (`collector/geo.py`) read the stated region and time-zone range: Asia, South Asia, APAC, a range that includes UTC+5 and the like take Pakistan in; a country or region list without it does not; anything else is left open. A board's own "on-site" or "hybrid" field now beats remote words in the location.
+- **The AI step** answers one more question for each post: can a person living in Pakistan, with no other work permit, be hired for this role? "yes" only when the post says so; "no" when the post limits who may apply. A "no" outranks a location that only looked open. A missing answer changes nothing.
+- **Result on the job:** the tag `pk_open`, tier 1, and first place in the feed with the worldwide jobs (migration 12). The Apply-by-hand page hides region-locked jobs unless "Show region-locked" is on.
+- **Titles that are not software jobs** ("AI trainer", "AI evaluator", tutor, mentor, video editor and the like) are dropped by a new list, `title_drop` in `config/rules.yaml`. Delete a line to let that kind through.
+- **Not measured yet:** how often the model's "yes" is right. Check 20 `pk_open` jobs by hand after the release.
 
 ### M13: finish pending work
 
@@ -55,7 +90,7 @@ Before it, from the owner: the M14 to M17 checks, and the GitHub secrets `APIFY_
 
 Steps, in order, once the owner says go:
 
-1. Apply migrations 6 to 9 (`scripts/db_push.py`). They go first: the new collector needs the leads tables.
+1. Apply migrations 6 to 9 (`scripts/db_push.py`). They go first: the new collector needs the leads tables. If M18, M22 and M23 go out in the same release, migrations 10 to 12 go with them (the dry run must then list 6 to 12), followed by `scripts/import_boards.py` for the board list, `scripts/home_worker.py install` (without `--pilot`) and switching the cloud `linkedin` source off on Health.
 2. Live settings: Remotive, Working Nomads and Remote OK off; Glassdoor on; daily cap 50.
 3. Fast-forward `main` to `phase2` and push. The collector picks it up within 5 minutes. New lead sources are added on its first run: the free ones (WordPress jobs, Freelancer.com, PeoplePerHour) start on, the paid ones (Reddit, Facebook groups, LinkedIn posts, Upwork) start off.
 4. Deploy the dashboard (README, "Deploy the dashboard").
@@ -94,6 +129,7 @@ The owner asked on 20 Dec to keep building and to collect every check, approval 
 - **M17 search key (free):** sign up at tavily.com (free plan: 1,000 searches a month, no card), copy the API key, put it in `.env` as `TAVILY_API_KEY`. Read the problem note "The free web search's use policy" first. Without the key the lane still runs, on the sites and cross-posts the posts themselves give.
 - **M17 two-day read:** running on the owner's laptop since 20 Dec 15:20 UTC; slowed by laptop sleep (pass 73 of 96 on 22 Dec). Keep the laptop on and the lid open until it ends. Then `scripts/upwork_read.py --report`. Drafts wait for the projects file: once it is complete, `scripts/upwork_read.py --redraft 8`, then `--report` again.
 - **M17 watcher cost:** every 30 minutes on the third account, with the tightened search: about $1 to $1.83 a month (measured about $1.05 in the read), hard cap $2. Approve it, then switch `upwork` on (Health).
+- **M18 check:** leave the laptop on and plugged in for 48 hours with the pilot task running; then one restart and one sleep and wake (the worker must carry on by itself). To run with the lid closed: Control Panel, Power Options, "Choose what closing the lid does", "When I close the lid: Do nothing" for "Plugged in".
 - **M17 check:** from the read's report: the cost fits the cap; of 20 posts marked "named business", at least 15 show the right business and a working public contact route (open each one); 5 drafts read well. The two-day read cannot reach 20 (problem note "The M17 check needs more than a two-day read").
 - **Housekeeping:** copy the changed `.env`, `CONTEXT.md` and the new `private/projects.yaml` to the private repo and push it (it also has one local commit, not pushed). At release: GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY`, `TAVILY_API_KEY`; migrations 6 to 9 and `scripts/load_projects.py`.
 - **Apify accounts, 22 Dec:** live account $0.03 used of $5 (cycle to 11 Jan); second $2.77 of $5 (to 13 Jan); third $1.76 of $5 (to 13 Jan). On the third, the read takes a few cents more. Facebook groups ($3) and the Upwork watcher ($2) together need the full $5, so in this first cycle whichever runs out first stops; from 14 Jan both fit. The account's own total is checked before every run, so nothing is billed.
@@ -159,7 +195,10 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 | M15 First-message drafts and the gig kit | Built on `phase2`. Real drafts and the gig kit wait for the owner's projects file. | Pending (asked at the end) |
 | M16 More lead sources | Built on `phase2`. Freelancer.com and PeoplePerHour read live; LinkedIn phrase test run on 20 Dec; Facebook groups waits for its cost approval. | Pending (asked at the end) |
 | M17 The Upwork lane | Built on `phase2`. Search tightened to fit the cap (20 Dec); the two-day read is near its end (results in "Start here"). The search key is still to come. | Pending (asked at the end) |
-| M18 to M21 | Not started. See `SCOPE.md`. | |
+| M18 Home LinkedIn worker | Built on `phase2`. The 48-hour pilot is running on the laptop (pilot mode, nothing saved to the database). | Pending: the pilot's numbers; a restart and a sleep-wake both resume |
+| M19 to M21 | Not started. See `SCOPE.md`. Workable (part of M20) is done in M22. | |
+| M22 Company boards at scale | Built on `phase2`: five new board clients, a poll time per board, the importer. A six-hour pilot of the full list is running. | Pending: the pilot's numbers |
+| M23 Open to Pakistan | Built on `phase2`: region and time-zone reading, the AI step's answer, the feed ranking and the "Show region-locked" switch. | Pending: 20 `pk_open` jobs checked by hand after the release |
 
 ## Live sources, 15 to 18 Dec
 
@@ -374,6 +413,35 @@ These choices explain how the current code differs from the original spec. The o
 - **Outside-contact drafts** add a subject (at most 9 words, never "Re:" or "Fwd:") and an opening line saying the owner saw the post (at most 20 words). The line does not name the site the post was on; the owner can add it. Bid-only drafts leave the project link out, as on other marketplaces.
 - **Dashboard.** A "Bid only" tab, fewest applicants first; New no longer lists bid-only leads. Upwork cards say "applicants".
 - **Owner's scripts.** `scripts/upwork_estimate.py` (the actor's estimate mode: posts a day and cost, one row) and `scripts/upwork_read.py` (the two-day read; results only in `private/upwork_read/`). `try_leads.py upwork` reads the test feed.
+
+### The home worker (M18)
+
+- The worker's jobs are saved with the source `linkedin`, so the cloud LinkedIn source and the worker share one "seen" list and never show a job twice. The worker's own row in the sources table is `linkedin_home`.
+- It uses LinkedIn's public search page, not the guest search API the cloud source used: on 22 Dec the page answered from the owner's connection and gives the same cards. Job pages come from the guest job-page address, because the public job page answered 429 at once.
+- A search page with no cards counts as "nothing found" only when it holds LinkedIn's own "no results" block or is blank; any other card-less page is an error, so a changed page layout cannot pass as a quiet hour.
+- A redirect to a login or sign-up wall counts as a refusal, like HTTP 429 and 999.
+- A round's AI time budget starts at its first AI call, not at the round's start: the paced requests take minutes first. (Found in the first live round, where no job was classified.)
+- Rounds are recorded in the runs table with the trigger `home` (migration 10). The Health page leaves them out of its collector counts, so a stopped cloud collector still shows.
+- Source classes can now say where they run (`runs_on`), how long their detail reads may take and how their cooldown grows; the cloud collector loads only cloud sources.
+- The database test "the daily cap from settings is enforced" fails when run in the first 5 minutes after midnight in Karachi (its "sent 5 minutes ago" rows fall on the day before). Run it again; the code is right.
+
+### Company boards at scale (M22)
+
+- Slugs are cleaned on import: lower case where the system ignores case or uses lower case only; anything that is not a plain slug is left out, so a list entry can never point a request at another host. Ashby names with a space are kept (87 boards).
+- New boards get their first poll at a random time in the next hours (6 by default), so an import does not land on the board systems at once.
+- A board that gave a saved job is polled again 15 minutes later and stays "hot" for 3 days.
+- A failure that is not "gone" never switches a board off: a board system changing its API would otherwise switch off every board on it. Such a board waits 30 minutes, doubling, up to a day.
+- SmartRecruiters: the client always asks for the last 48 hours. An unknown company there answers "no jobs", not 404, so wrong slugs are never switched off; they cost one small request every 6 hours.
+- `title_decision` in the rules is the one title check, used by the pipeline and inside the boards source.
+- The country table moved to `collector/geo.py`; a board's country code is passed to the AI step as "filed under", a hint and not a limit (Lever and Recruitee file region-wide posts under one country).
+
+### Open to Pakistan (M23)
+
+- `pk_open` is a tag, not a column: no change to the jobs table. The Pakistan view of the feed still means "in Pakistan".
+- "EMEA", "MENA", "Southeast Asia", "East Asia" and "Central Asia" do not take Pakistan in; "Asia", "South Asia", "APAC", "AMEA" and "MENAP" do. A single time zone ("EST hours") says nothing either way; a range must include UTC+5.
+- The model's "yes" does not count when the post asks for citizenship or a clearance.
+- An "Anywhere" location is overruled by the model's "no" only when the model also names the limit.
+- Jobs saved before this change keep their old tags; they leave the 48-hour view by themselves.
 
 ### Dashboard
 

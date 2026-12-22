@@ -35,8 +35,9 @@ class Store(Protocol):
     def start_run(self, trigger: str) -> int | None: ...
     def finish_run(self, run_id: int | None, stats: dict[str, Any]) -> None: ...
     def settings(self) -> dict[str, Any]: ...
+    def set_setting(self, key: str, value: Any) -> None: ...
     def blocklist(self) -> list[dict[str, str]]: ...
-    def boards_due(self, limit: int) -> list[dict[str, Any]]: ...
+    def boards_due(self, limit: int, now: datetime | None = None) -> list[dict[str, Any]]: ...
     def board_slugs(self) -> set[tuple[str, str]]: ...
     def update_boards(self, rows: list[dict[str, Any]]) -> None: ...
     def add_boards(self, rows: list[dict[str, Any]]) -> None: ...
@@ -161,15 +162,22 @@ class SupabaseStore:
     def settings(self) -> dict[str, Any]:
         return {row["key"]: row["value"] for row in self.db.select("settings", {"select": "key,value"})}
 
+    def set_setting(self, key: str, value: Any) -> None:
+        """Write one settings row (the home worker's heartbeat). The value is stored as JSON."""
+        self.db.insert("settings", {"key": key, "value": value}, on_conflict="key", duplicates="merge")
+
     def blocklist(self) -> list[dict[str, str]]:
         return self.db.select("blocklist", {"select": "kind,value"})
 
-    def boards_due(self, limit: int) -> list[dict[str, Any]]:
+    def boards_due(self, limit: int, now: datetime | None = None) -> list[dict[str, Any]]:
+        """The enabled boards whose next poll time has passed, the longest overdue first (migration 11)."""
+        now = now or datetime.now(timezone.utc)
         return self.db.select("ats_boards", {
-            "select": "ats,slug,company,fail_streak",
+            "select": "ats,slug,company,fail_streak,last_polled_at,jobs_open,relevant_open,last_fresh_at,last_match_at",
             "enabled": "is.true",
-            "order": "last_polled_at.asc.nullsfirst",
-            "limit": str(limit),
+            "next_poll_at": f"lte.{_iso(now)}",
+            "order": "next_poll_at.asc",
+            "limit": str(min(limit, 1000)),   # the API returns at most 1,000 rows a request
         })
 
     def board_slugs(self) -> set[tuple[str, str]]:
@@ -185,6 +193,7 @@ class SupabaseStore:
 
     def add_boards(self, rows: list[dict[str, Any]]) -> None:
         if rows:
+            rows = [{k: _iso(v) for k, v in row.items()} for row in rows]
             self.db.insert("ats_boards", rows, on_conflict="ats,slug", duplicates="ignore")
 
     def usage(self, days: list[date], prefix: str) -> dict[tuple[str, str], float]:
@@ -401,13 +410,19 @@ class MemoryStore:
     def settings(self) -> dict[str, Any]:
         return dict(self._settings)
 
+    def set_setting(self, key: str, value: Any) -> None:
+        self._settings[key] = value
+
     def blocklist(self) -> list[dict[str, str]]:
         return list(self._blocklist)
 
-    def boards_due(self, limit: int) -> list[dict[str, Any]]:
-        enabled = [b for b in self.boards.values() if b.get("enabled", True)]
-        enabled.sort(key=lambda b: (b.get("last_polled_at") is not None, b.get("last_polled_at") or ""))
-        return [dict(b) for b in enabled[:limit]]
+    def boards_due(self, limit: int, now: datetime | None = None) -> list[dict[str, Any]]:
+        now = now or self.clock()
+        start = datetime.min.replace(tzinfo=timezone.utc)   # no poll time yet: due at once, first in line
+        due = [b for b in self.boards.values()
+               if b.get("enabled", True) and (b.get("next_poll_at") or start) <= now]
+        due.sort(key=lambda b: (b.get("next_poll_at") or start, b.get("last_polled_at") or start))
+        return [dict(b) for b in due[:limit]]
 
     def board_slugs(self) -> set[tuple[str, str]]:
         return set(self.boards)

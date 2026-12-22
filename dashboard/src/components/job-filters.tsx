@@ -104,6 +104,21 @@ export function JobFilters({
           value={String(shown.age)}
           onChange={(v) => apply({ age: options.ages.includes(Number(v)) ? Number(v) : options.defaultAge })}
         />}
+        {/* Apply by hand only: remote jobs locked to a region (US only, EU only...) are hidden until this is on. */}
+        {options.manual ? (
+          <button
+            type="button"
+            aria-pressed={shown.locked}
+            onClick={() => apply({ locked: !shown.locked })}
+            className={`min-h-10 rounded-lg border px-2 text-sm ${
+              shown.locked
+                ? "border-accent bg-accent font-medium text-accent-ink"
+                : "border-line bg-card text-ink hover:bg-line/60"
+            }`}
+          >
+            Show region-locked
+          </button>
+        ) : null}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <SelectField
@@ -132,7 +147,7 @@ export function JobFilters({
             type="button"
             disabled={!filtered}
             onClick={() =>
-              apply({ remote: options.manual, pakistan: false, type: "", track: "", source: "", age: options.defaultAge })
+              apply({ remote: options.manual, pakistan: false, type: "", track: "", source: "", age: options.defaultAge, locked: false })
             }
             className="min-h-10 w-full rounded-lg border border-line px-3 text-sm text-muted enabled:hover:bg-line/60 enabled:hover:text-ink disabled:opacity-50"
           >

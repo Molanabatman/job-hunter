@@ -1,0 +1,163 @@
+{
+  "name": "Larkspur Analytics",
+  "description": "<p><strong>Larkspur Analytics</strong> builds forecasting tools for small farms and growers' co-ops.</p>",
+  "jobs": [
+    {
+      "title": "Senior Python Engineer - Remote (EMEA)",
+      "shortcode": "3F2A9C71B0",
+      "code": "",
+      "employment_type": "Full-time",
+      "telecommuting": true,
+      "department": "Engineering",
+      "url": "https://apply.workable.com/j/3F2A9C71B0",
+      "shortlink": "https://apply.workable.com/j/3F2A9C71B0",
+      "application_url": "https://apply.workable.com/j/3F2A9C71B0/apply",
+      "published_on": "2026-12-20",
+      "created_at": "2026-12-18",
+      "country": "Portugal",
+      "city": "",
+      "state": "",
+      "education": "",
+      "experience": "Mid-Senior level",
+      "function": "Engineering",
+      "industry": "Computer Software",
+      "locations": [
+        {
+          "country": "Portugal",
+          "countryCode": "PT",
+          "city": "",
+          "region": null,
+          "hidden": true
+        }
+      ],
+      "description": "<p></p><p><strong>About Larkspur Analytics</strong></p><p>We build forecasting tools for small farms &amp; growers&#39; co-ops.</p><p><strong>What you&#39;ll do</strong></p><ul><li>Design and ship API endpoints</li><li>Keep the nightly import fast&nbsp;and reliable</li></ul><p><strong>Requirements</strong></p><ul><li>5+ years of Python</li><li>Clear written English</li></ul><p><strong>Benefits</strong></p><p>Fully remote within EMEA. Questions? Write to <a href=\"mailto:jobs@example.com\">our hiring team</a>.</p>"
+    },
+    {
+      "title": "Office Coordinator",
+      "shortcode": "A81C44D2E9",
+      "code": null,
+      "employment_type": "Contract",
+      "telecommuting": false,
+      "department": "Operations",
+      "url": "https://apply.workable.com/j/A81C44D2E9",
+      "shortlink": "https://apply.workable.com/j/A81C44D2E9",
+      "application_url": "https://apply.workable.com/j/A81C44D2E9/apply",
+      "published_on": "2026-12-08",
+      "created_at": "2025-04-22",
+      "country": "Greece",
+      "city": "Athens",
+      "state": "Attica",
+      "education": null,
+      "experience": "Associate",
+      "function": "Administrative",
+      "industry": "Computer Software",
+      "locations": [
+        {
+          "country": "Greece",
+          "countryCode": "GR",
+          "city": "Athens",
+          "region": "Attica",
+          "hidden": false
+        }
+      ],
+      "description": "<p>You keep our Athens office running: visitors, supplies and the weekly team lunch.</p>"
+    },
+    {
+      "title": "Customer Success Associate",
+      "shortcode": "5D07E3B8C2",
+      "code": "CS-104",
+      "employment_type": "Part-time",
+      "telecommuting": false,
+      "department": "Customer Success",
+      "url": "https://apply.workable.com/j/5D07E3B8C2",
+      "shortlink": "https://apply.workable.com/j/5D07E3B8C2",
+      "application_url": "https://apply.workable.com/j/5D07E3B8C2/apply",
+      "published_on": "2026-12-15",
+      "created_at": "2026-12-11",
+      "country": "United States",
+      "city": "New York",
+      "state": "New York",
+      "education": "",
+      "experience": "Entry level",
+      "function": "Customer Service",
+      "industry": "Computer Software",
+      "locations": [
+        {
+          "country": "United States",
+          "countryCode": "US",
+          "city": "New York",
+          "region": "New York",
+          "hidden": false
+        }
+      ],
+      "description": "<p>Help growers get started with Larkspur. Three days a week.</p>"
+    },
+    {
+      "title": "Data Analyst",
+      "shortcode": "C94B1E0F67",
+      "code": "",
+      "employment_type": "",
+      "telecommuting": true,
+      "department": "Data",
+      "url": "https://apply.workable.com/j/C94B1E0F67",
+      "shortlink": "https://apply.workable.com/j/C94B1E0F67",
+      "application_url": "https://apply.workable.com/j/C94B1E0F67/apply",
+      "published_on": "2026-12-14",
+      "created_at": "2026-12-14",
+      "country": "Pakistan",
+      "city": "",
+      "state": "",
+      "education": "",
+      "experience": "",
+      "function": "Analyst",
+      "industry": "Computer Software",
+      "locations": [
+        {
+          "country": "Pakistan",
+          "countryCode": "PK",
+          "city": "",
+          "region": null,
+          "hidden": false
+        }
+      ],
+      "description": "<p>Build weekly yield reports in SQL and Python.</p>"
+    },
+    {
+      "title": "Seasonal Field Technician",
+      "shortcode": "7E6F2A9D14",
+      "code": "FT-2027",
+      "employment_type": "Temporary",
+      "telecommuting": false,
+      "department": "Field",
+      "url": "https://apply.workable.com/j/7E6F2A9D14",
+      "shortlink": "https://apply.workable.com/j/7E6F2A9D14",
+      "application_url": "https://apply.workable.com/j/7E6F2A9D14/apply",
+      "published_on": "2026-11-30",
+      "created_at": "2026-11-20",
+      "country": "Spain",
+      "city": "Madrid",
+      "state": "Community of Madrid",
+      "education": "",
+      "experience": "Not Applicable",
+      "function": "Other",
+      "industry": "Farming",
+      "locations": [
+        {
+          "country": "Spain",
+          "countryCode": "ES",
+          "city": "Madrid",
+          "region": "Community of Madrid",
+          "hidden": false
+        },
+        {
+          "country": "Spain",
+          "countryCode": "ES",
+          "city": "Barcelona",
+          "region": "Catalonia",
+          "hidden": false
+        }
+      ],
+      "description": "<p>Install soil sensors on partner farms from March to June.</p>"
+    }
+  ]
+}

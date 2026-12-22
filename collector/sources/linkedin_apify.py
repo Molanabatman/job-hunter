@@ -26,7 +26,7 @@ from collector.sources.linkedin import (
     window_seconds,
 )
 from collector.sources.linkedin import load_config as load_search_config
-from collector.text import html_to_text
+from collector.text import html_to_text, parse_time
 
 log = logging.getLogger("collector.linkedin_apify")
 
@@ -177,6 +177,10 @@ def parse_items(items: list[Any], *, now: datetime, include_unclear: bool = True
     return jobs
 
 
+HEARTBEAT_KEY = "home_worker"        # the settings row collector/home.py writes after each round
+HOME_SILENCE = timedelta(hours=2)
+
+
 # ---- the source -----------------------------------------------------------------------
 
 
@@ -187,6 +191,16 @@ class LinkedInApify(Source):
     timeout_seconds = 240.0
     default_enabled = True                       # the Settings switch is the on/off
     requires_setting = "linkedin_apify_fallback"
+
+    def ready(self, settings: dict[str, Any], now: datetime) -> bool:
+        """The fallback is for when the home worker is away (SCOPE.md section 3): it runs only
+        when the worker's heartbeat shows no good round for HOME_SILENCE. With no heartbeat at
+        all (no home worker set up), the Settings switch alone decides, as before."""
+        beat = settings.get(HEARTBEAT_KEY)
+        if not isinstance(beat, dict):
+            return True
+        good = parse_time(beat.get("ok_at")) if beat.get("ok_at") else None
+        return good is None or now - good >= HOME_SILENCE
 
     def fetch(self, ctx: FetchContext) -> list[RawJob]:
         config = load_config()

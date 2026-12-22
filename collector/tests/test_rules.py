@@ -481,7 +481,14 @@ REMOTE_LOCATIONS = [
     ("Remote (EMEA)", None, "region", 2, ["remote", "region"], "Remote (EMEA)"),
     ("Remote - Germany", None, "region", 2, ["remote", "region"], "Remote - Germany"),
     ("Remote, Canada", None, "region", 2, ["remote", "region"], "Remote, Canada"),
-    ("Remote - Asia", None, "region", 2, ["remote", "region"], "Remote - Asia"),
+    ("Remote - Southeast Asia", None, "region", 2, ["remote", "region"], "Remote - Southeast Asia"),
+    ("Remote (UTC-8 to UTC+2)", None, "region", 2, ["remote", "region"], "Remote (UTC-8 to UTC+2)"),
+    # A region or time-zone range that takes Pakistan in ranks with the worldwide jobs.
+    ("Remote - Asia", None, "region", 1, ["remote", "pk_open"], "Remote - Asia"),
+    ("Remote - APAC", None, "region", 1, ["remote", "pk_open"], "Remote - APAC"),
+    ("Remote, EMEA and Asia Pacific", None, "region", 1, ["remote", "pk_open"], "Remote, EMEA and Asia Pacific"),
+    ("Remote (UTC+1 to UTC+6)", None, "region", 1, ["remote", "pk_open"], "Remote (UTC+1 to UTC+6)"),
+    ("Remote, within 4 hours of CET", None, "region", 1, ["remote", "pk_open"], "Remote, within 4 hours of CET"),
 ]
 
 
@@ -1078,3 +1085,51 @@ def test_the_rules_plug_into_a_collector_run_and_count_rejections_by_reason():
     by_company = {row["company"]: row for row in store.jobs}
     assert by_company["Epsilon Works"]["tags"] == ["remote", "region"]
     assert by_company["Theta Works"]["country"] == "PK"
+
+
+# ================================================= the boards' own fields, title kinds
+
+@pytest.mark.parametrize("workplace", ["onsite", "hybrid"])
+def test_a_board_that_says_onsite_or_hybrid_is_not_remote_whatever_the_location_says(rules, workplace):
+    j = job(location="Remote friendly - Berlin", is_remote=None, extra={"workplace": workplace, "country": "DE"})
+    assert pre(rules, j).reason == "place"
+    in_pakistan = job(location="Lahore (remote days)", extra={"workplace": workplace, "country": "PK"})
+    d = pre(rules, in_pakistan)
+    assert d.keep and d.updates["is_remote"] is False and d.updates["country"] == "PK"
+
+
+def test_a_boards_remote_field_alone_leaves_the_scope_open(rules):
+    d = pre(rules, job(location=None, is_remote=True, extra={"workplace": "remote", "country": "NL"}))
+    assert d.keep and d.updates["remote_scope"] == "unclear" and d.updates["tier"] == 1
+
+
+def test_a_boards_country_code_for_pakistan_counts_as_pakistan(rules):
+    d = pre(rules, job(location="Remote", is_remote=True, extra={"workplace": "remote", "country": "PK"}))
+    assert d.keep and "pakistan" in d.updates["tags"] and d.updates["tier"] == 1
+
+
+@pytest.mark.parametrize("title", [
+    "AI Trainer (Physical Sciences)", "Python Coding AI Trainer", "Freelance AI Trainer - Civil Engineers",
+    "AI Evaluator - Music Theory", "AI Tutor, Python", "Data Annotator (AI)", "AI UGC Ad Editor",
+    "Generative AI Video Editor", "Technical Mentor - Android Developer", "Python Instructor",
+    "Machine Learning Data Labeling Specialist",
+])
+def test_titles_that_are_not_software_jobs_are_dropped_even_with_a_strong_word(rules, title):
+    d = pre(rules, job(title=title, location="Remote"))
+    assert not d.keep and d.reason == "title_kind"
+
+
+@pytest.mark.parametrize("title", [
+    "AI Engineer", "AI Platform Engineer", "Machine Learning Engineer, Training Infrastructure",
+    "Backend Developer",
+    "Software Engineer, Model Training", "Developer Advocate",
+])
+def test_real_engineering_titles_near_those_words_still_pass(rules, title):
+    assert pre(rules, job(title=title, location="Remote")).keep
+
+
+def test_the_title_checks_are_one_rule_for_the_pipeline_and_the_boards_source(rules):
+    assert rules.fits_title(job(title="Backend Engineer"))
+    assert not rules.fits_title(job(title="Head Chef"))
+    assert not rules.fits_title(job(title="AI Trainer"))
+    assert not rules.fits_title(job(title="Director of Engineering"))
