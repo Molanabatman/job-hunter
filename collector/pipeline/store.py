@@ -31,6 +31,7 @@ class Store(Protocol):
     def jobs_by_fingerprint(self, fingerprints: list[str]) -> dict[str, dict[str, Any]]: ...
     def recent_job_ids(self, source: str, since: datetime, limit: int) -> list[str]: ...
     def newest_job_at(self) -> str | None: ...
+    def database_mb(self) -> int | None: ...
     def insert_jobs(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
     def update_job(self, job_id: str, values: dict[str, Any]) -> None: ...
     def start_run(self, trigger: str) -> int | None: ...
@@ -142,6 +143,11 @@ class SupabaseStore:
         """When the newest job was saved (the health watch); None for an empty table."""
         rows = self.db.select("jobs", {"select": "first_seen_at", "order": "first_seen_at.desc", "limit": "1"})
         return rows[0]["first_seen_at"] if rows else None
+
+    def database_mb(self) -> int | None:
+        """The database's size in MB (migration 14), for the health watch."""
+        value = self.db.rpc("database_mb")
+        return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
     def insert_jobs(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The rows actually inserted (id, source, source_id); duplicates are skipped."""
@@ -392,6 +398,9 @@ class MemoryStore:
     def newest_job_at(self) -> Any:
         times = [_iso(job["first_seen_at"]) for job in self.jobs if job.get("first_seen_at")]
         return max(times) if times else None
+
+    def database_mb(self) -> int | None:
+        return None
 
     def insert_jobs(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         existing = {(j["source"], j["source_id"]) for j in self.jobs}

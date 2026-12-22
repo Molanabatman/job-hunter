@@ -8,7 +8,8 @@ sends one ntfy message (collector/alerts.py) naming the new ones:
 - a source that runs without error but has found nothing for a day, when it used to
   (its feed or page has probably changed);
 - the home LinkedIn worker silent, or refused by LinkedIn, for 6 hours;
-- no job at all saved for 12 hours.
+- no job at all saved for 12 hours;
+- the database near the free plan's 500 MB (past it Supabase makes it read-only).
 
 A problem is reported once when it starts and again every 3 days while it lasts. The
 settings row "health_alerts" remembers what was reported; a problem that goes away is
@@ -43,6 +44,8 @@ WORKER_AFTER = timedelta(hours=6)
 WORKER_FORGET = timedelta(days=3)     # a worker silent this long was switched off on purpose
 NO_JOBS_AFTER = timedelta(hours=12)
 REPEAT_AFTER = timedelta(days=3)
+DATABASE_LIMIT_MB = 500               # Supabase free plan
+DATABASE_WARN_MB = 400
 MAX_LINES = 8
 
 
@@ -118,6 +121,12 @@ def job_problems(newest_job_at: Any, now: datetime) -> list[Problem]:
     return [Problem("no_jobs", f"No new job has been saved for {_hours(now - newest)}.")]
 
 
+def database_problems(megabytes: Any) -> list[Problem]:
+    if isinstance(megabytes, bool) or not isinstance(megabytes, (int, float)) or megabytes < DATABASE_WARN_MB:
+        return []
+    return [Problem("database", f"The database is at {int(megabytes)} MB of its {DATABASE_LIMIT_MB} MB free limit.")]
+
+
 def due(problems: list[Problem], reported: Any, now: datetime) -> tuple[list[Problem], dict[str, str]]:
     """(the problems to report now, the new "reported" record). A problem that is gone
     leaves the record; one already reported waits REPEAT_AFTER."""
@@ -160,7 +169,8 @@ class HealthWatch:
             settings = self.store.settings()
             problems = (source_problems(self.store.load_sources(), now)
                         + worker_problems(settings.get(HEARTBEAT_KEY), now)
-                        + job_problems(self.store.newest_job_at(), now))
+                        + job_problems(self.store.newest_job_at(), now)
+                        + database_problems(self._database_mb()))
             send, record = due(problems, settings.get(ALERTS_KEY), now)
             before = settings.get(ALERTS_KEY) if isinstance(settings.get(ALERTS_KEY), dict) else {}
             if send and not self._publish(send):
@@ -172,6 +182,12 @@ class HealthWatch:
             return 0
         log.info("health watch: problems=%d reported=%d", len(problems), len(send))
         return len(send)
+
+    def _database_mb(self) -> Any:
+        try:
+            return self.store.database_mb()
+        except Exception:        # before migration 14 the function is missing: the other checks still run
+            return None
 
     def _publish(self, problems: list[Problem]) -> bool:
         owns = self.client is None

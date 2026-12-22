@@ -601,3 +601,42 @@ test("a job can carry its skills, pay and fit, and the feed shows them", async (
     await db.exec("reset role");
   }
 });
+
+// ---- Keeping the database small (migration 14) ----
+
+test("the nightly clean-up drops old unseen rows and keeps what the owner acted on", async () => {
+  await db.exec(readFileSync(join(MIGRATIONS, "20261223000014_keep_small.sql"), "utf8"));
+  const add = (id, days, status, kind = "manual") => db.query(
+    `insert into jobs (source, source_id, fingerprint, url, title, tier, kind, status, description, first_seen_at)
+     values ('hn', $1, $1, 'https://example.com', 'Engineer', 1, $4, $3, 'The post text.', now() - make_interval(days => $2))`,
+    [id, days, status, kind]);
+  await add("fresh", 2, "new");
+  await add("three_weeks", 22, "new");
+  await add("skipped_old", 30, "skipped");
+  await add("applied_old", 90, "applied");
+  await add("never_opened", 46, "new");
+  await add("email_old", 46, "new", "email");
+  await db.exec(`
+    insert into seen (key, first_seen_at) values ('hn:old', now() - interval '46 days'), ('hn:new', now());
+    insert into runs (trigger, started_at) values ('clock', now() - interval '31 days'), ('clock', now());
+  `);
+  const result = (await db.query("select prune_old_rows() as r")).rows[0].r;
+  assert.deepEqual(result, { seen: 1, runs: 1, job_texts: 4, jobs: 1 });   // the deleted job lost its text first
+  const left = (await db.query("select source_id, description is not null as has_text from jobs order by source_id")).rows;
+  assert.deepEqual(left, [
+    { source_id: "applied_old", has_text: true },      // acted on: kept whole
+    { source_id: "email_old", has_text: false },       // a job with a draft is never deleted here
+    { source_id: "fresh", has_text: true },
+    { source_id: "skipped_old", has_text: false },
+    { source_id: "three_weeks", has_text: false },
+  ]);
+  assert.deepEqual((await db.query("select prune_old_rows() as r")).rows[0].r, { seen: 0, runs: 0, job_texts: 0, jobs: 0 });
+  const mb = (await db.query("select database_mb() as mb")).rows[0].mb;
+  assert.ok(Number.isInteger(mb) && mb >= 0);
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select prune_old_rows()"), { code: "42501" });
+    await assert.rejects(db.query("select database_mb()"), { code: "42501" });
+    await db.exec("reset role");
+  }
+});

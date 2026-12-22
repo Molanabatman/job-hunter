@@ -7,8 +7,8 @@ from datetime import datetime, timedelta, timezone
 
 from collector.alerts import AlertError
 from collector.pipeline.store import MemoryStore
-from collector.watch import (ALERTS_KEY, HealthWatch, Problem, due, job_problems, message, source_problems,
-                             worker_problems)
+from collector.watch import (ALERTS_KEY, HealthWatch, Problem, database_problems, due, job_problems, message,
+                             source_problems, worker_problems)
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
 
@@ -188,3 +188,27 @@ def test_no_job_for_half_a_day_and_a_silent_worker_are_in_the_message():
         "The home LinkedIn worker has been silent for 8 hours. Is the laptop on?",
         "No new job has been saved for 14 hours.",
     ]
+
+
+def test_a_database_near_its_limit_is_reported():
+    assert database_problems(None) == [] and database_problems(399) == [] and database_problems(True) == []
+    assert database_problems(412)[0].text == "The database is at 412 MB of its 500 MB free limit."
+
+
+def test_a_missing_size_function_does_not_switch_the_other_checks_off():
+    class NoFunction(MemoryStore):
+        def database_mb(self):
+            raise RuntimeError("function not found")
+
+    store = NoFunction()
+    store.sources = {"indeed": {"id": "indeed", **row(fail_streak=4, last_ok_at=ago(hours=3))}}
+    ntfy = FakeNtfy()
+    assert HealthWatch(store, ntfy).check(NOW) == 1
+
+    class Full(MemoryStore):
+        def database_mb(self):
+            return 455
+
+    ntfy = FakeNtfy()
+    assert HealthWatch(Full(), ntfy).check(NOW) == 1
+    assert ntfy.sent[0]["message"] == "The database is at 455 MB of its 500 MB free limit."

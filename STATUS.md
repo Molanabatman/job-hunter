@@ -36,7 +36,7 @@ Last updated 23 Dec 2026.
 | Part | State now |
 |---|---|
 | Clock | Supabase starts `collect.yml` every 5 minutes; `backup-clock.yml` is configured. |
-| Database | Supabase, Singapore. Migrations 1 to 5 applied; migrations 6 to 13 are ready locally (10: home rounds in the runs table; 11: board poll times and five more board systems; 12: the feed ranks jobs open to Pakistan first; 13: skills, pay and fit on a job). |
+| Database | Supabase, Singapore. Migrations 1 to 5 applied; migrations 6 to 14 are ready locally (10: home rounds in the runs table; 11: board poll times and five more board systems; 12: the feed ranks jobs open to Pakistan first; 13: skills, pay and fit on a job; 14: a stricter nightly clean-up and the database's size). |
 | Dashboard | Live on Vercel (Hobby plan, Singapore). The URL is in the private `CONTEXT.md`. Releases use the direct upload in README, "Deploy the dashboard". |
 | Email | `SEND_MODE=test`. **The M9 check passed on 19 Dec:** a test-mode send from the live dashboard reached the owner's inbox with the CV attached. |
 | Off for now | X and Reddit (source switches) and the LinkedIn Apify fallback (Settings switch). |
@@ -86,6 +86,7 @@ Last updated 23 Dec 2026.
 - New problems go to the phone in one ntfy message (the same topic as the lead alerts), with a link to the Health page. A problem is reported once, then every 3 days while it lasts; when it goes away it is forgotten. The settings row `health_alerts` keeps the record.
 - It needs nothing new: `NTFY_TOPIC` and `DASHBOARD_URL` as for M14. Without them it does nothing.
 - The collector cannot report its own death: the Health page banner and the backup cron cover that.
+- **The database's size** is watched too (migration 14): at 400 MB of the free plan's 500 MB the phone gets a message. The same migration makes the nightly clean-up stricter, because the company boards save several times more jobs a day: a job never acted on loses its text after 21 days (was 60) and is deleted after 45; jobs sent, applied to, replied to or skipped are kept. This is the clean-up item of M20, done early.
 
 ### M13: finish pending work
 
@@ -109,7 +110,7 @@ Before it, from the owner: the M14 to M17 checks, and the GitHub secrets `APIFY_
 
 Steps, in order, once the owner says go:
 
-1. Apply migrations 6 to 9 (`scripts/db_push.py`). They go first: the new collector needs the leads tables. If M18 and M22 to M25 go out in the same release, migrations 10 to 13 go with them (the dry run must then list 6 to 13; migration 13 must be in before the new collector runs), followed by `scripts/load_profile.py` for the fit score, `scripts/import_boards.py` for the board list, `scripts/home_worker.py install` (without `--pilot`) and switching the cloud `linkedin` source off on Health.
+1. Apply migrations 6 to 9 (`scripts/db_push.py`). They go first: the new collector needs the leads tables. If M18 and M22 to M25 go out in the same release, migrations 10 to 14 go with them (the dry run must then list 6 to 14; migration 13 must be in before the new collector runs), followed by `scripts/load_profile.py` for the fit score, `scripts/import_boards.py` for the board list, `scripts/home_worker.py install` (without `--pilot`) and switching the cloud `linkedin` source off on Health.
 2. Live settings: Remotive, Working Nomads and Remote OK off; Glassdoor on; daily cap 50.
 3. Fast-forward `main` to `phase2` and push. The collector picks it up within 5 minutes. New lead sources are added on its first run: the free ones (WordPress jobs, Freelancer.com, PeoplePerHour) start on, the paid ones (Reddit, Facebook groups, LinkedIn posts, Upwork) start off.
 4. Deploy the dashboard (README, "Deploy the dashboard").
@@ -218,7 +219,7 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 | M16 More lead sources | Built on `phase2`. Freelancer.com and PeoplePerHour read live; LinkedIn phrase test run on 20 Dec; Facebook groups waits for its cost approval. | Pending (asked at the end) |
 | M17 The Upwork lane | Built on `phase2`. Search tightened to fit the cap (20 Dec); the two-day read is near its end (results in "Start here"). The search key is still to come. | Pending (asked at the end) |
 | M18 Home LinkedIn worker | Built on `phase2`. The 48-hour pilot is running on the laptop (pilot mode, nothing saved to the database). | Pending: the pilot's numbers; a restart and a sleep-wake both resume |
-| M19 to M21 | Not started. See `SCOPE.md`. Workable (part of M20) is done in M22. | |
+| M19 to M21 | Not started. See `SCOPE.md`. Workable (part of M20) is done in M22; the database clean-up (part of M20) is done in M25. | |
 | M22 Company boards at scale | Built on `phase2`: five new board clients, a poll time per board, the importer. A six-hour pilot of the full list is running. | Pending: the pilot's numbers |
 | M23 Open to Pakistan | Built on `phase2`: region and time-zone reading, the AI step's answer, the feed ranking and the "Show region-locked" switch. | Pending: 20 `pk_open` jobs checked by hand after the release |
 | M24 Fit score | Built on `phase2`: skills and pay from the AI step, the score against the private profile, the card, the fit filter and the search box. Migration 13. | Pending: the owner checks the profile file; 10 cards checked after the release |
