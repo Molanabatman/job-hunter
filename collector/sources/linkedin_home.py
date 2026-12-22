@@ -47,6 +47,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
+import re
 import random
 import time
 from dataclasses import dataclass, field
@@ -272,6 +273,21 @@ class HomeState:
 # ---- the source -------------------------------------------------------------
 
 
+# Job pages are the scarce thing here: LinkedIn allows this connection only a few requests
+# an hour. A "Senior ..." title can only pass with its page (the rules keep it when the post
+# asks for few years), and it rarely does, so such jobs get their page after all the others.
+_SENIOR_TITLE = re.compile(
+    r"\b(?:senior|sr|staff|principal|lead|head|director|manager|architect|vp|chief)\b", re.IGNORECASE)
+SENIOR_LAST = 10
+
+
+def _rank(priority: int, title: str | None) -> int:
+    """The order job pages are read in: the search's priority, senior titles after the rest."""
+    if priority < SENIOR_LAST and _SENIOR_TITLE.search(title or ""):
+        return priority + SENIOR_LAST
+    return priority
+
+
 def _blocked(response: httpx.Response) -> httpx.HTTPStatusError:
     return httpx.HTTPStatusError("sign-in wall", request=response.request, response=response)
 
@@ -368,7 +384,8 @@ class LinkedInHome(Source):
             self.metrics["searches_ok"] += 1
             self.metrics["cards"] += len(page)
             for job in page:
-                self._priority[job.source_id] = min(search.priority, self._priority.get(job.source_id, 99))
+                self._priority[job.source_id] = min(_rank(search.priority, job.title),
+                                                    self._priority.get(job.source_id, 99))
                 old = found.get(job.source_id)
                 if old is None:
                     found[job.source_id] = job
@@ -381,7 +398,7 @@ class LinkedInHome(Source):
         for waiting in self.state.waiting.values():
             if waiting.job_id not in found:
                 found[waiting.job_id] = waiting.to_job()
-                self._priority[waiting.job_id] = waiting.priority
+                self._priority[waiting.job_id] = _rank(waiting.priority, waiting.title)
         jobs = sorted(found.values(), key=lambda j: (
             self._priority.get(j.source_id, 99), -(j.posted_at or ctx.now).timestamp()))
         log.info("linkedin_home: searches=%d ok=%d cards=%d unique=%d waiting=%d",

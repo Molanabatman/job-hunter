@@ -227,8 +227,13 @@ def test_jobs_come_back_best_search_first_then_newest(tmp_path):
     ]}), encoding="utf-8")
     jobs = source.fetch(ctx)
     assert jobs[0].source_id == "9"                               # the waiting job came from a better search
-    rest = [j.posted_at for j in jobs[1:]]
-    assert rest == sorted(rest, reverse=True)
+    from collector.sources.linkedin_home import _rank
+
+    senior = [_rank(2, j.title) > 2 for j in jobs[1:]]
+    assert senior == sorted(senior) and any(senior) and not all(senior)   # senior titles come after the rest
+    for group in (False, True):                                           # and each group is newest first
+        times = [j.posted_at for j, s in zip(jobs[1:], senior) if s is group]
+        assert times == sorted(times, reverse=True)
     assert source.state.round_number == 5
 
 
@@ -450,3 +455,15 @@ def test_a_refusal_keeps_the_worker_off_for_one_round_then_longer(tmp_path):
         assert run_round(store, worker(), client, at)["totals"]["failed"] == 0
         assert store.sources["linkedin_home"]["cooldown_until"] is None
         assert store.sources["linkedin_home"]["fail_streak"] == 0
+
+
+def test_senior_titles_get_their_job_page_after_all_the_others():
+    from collector.sources.linkedin_home import SENIOR_LAST, _rank
+
+    assert _rank(1, "Backend Developer") == 1 and _rank(3, None) == 3
+    for title in ("Senior Backend Developer", "Sr. ML Engineer", "Staff Engineer", "Engineering Manager", "Lead Developer"):
+        assert _rank(1, title) == 1 + SENIOR_LAST
+    assert _rank(1, "Leading-edge Developer") == 1                      # whole words only
+    assert _rank(_rank(2, "Senior Developer"), "Senior Developer") == 2 + SENIOR_LAST   # never added twice
+    # a senior job from the best search still waits behind a plain job from the last one
+    assert _rank(1, "Senior AI Engineer") > _rank(3, "AI Engineer")

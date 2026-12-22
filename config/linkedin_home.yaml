@@ -15,15 +15,18 @@
 pace_seconds: [12, 20]
 
 # Job pages read in one round. The rest wait in the backlog for the next rounds.
-max_details_per_round: 10
+# Lowered from 10 on 22 Dec 2026: in the first pilot hour LinkedIn refused 3 of 4 rounds once
+# about 12 requests had been made within half an hour. A round is now 2 searches and at
+# most 3 job pages: about 25 requests an hour.
+max_details_per_round: 3
 
 # A job that waits for its page is dropped after this many hours, and the backlog never
 # holds more than backlog_max jobs (the best searches and the newest jobs stay).
 backlog_max_age_hours: 12
 backlog_max: 80
 
-# How many "rotate" searches one round makes. Round 1 takes the first ones, round 2 the next.
-rotate_per_round: 2
+# How many "rotate" searches one round makes. Round 1 takes the first one, round 2 the next.
+rotate_per_round: 1
 
 # Each search: name, location, remote_only (LinkedIn's own Remote filter), keywords (may be
 # empty; OR and "quoted phrases" work), window_hours (posted within; one page only, so a
