@@ -168,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     rules = Rules.load([])
     source = CompanyBoards()
-    source.relevant = rules.fits_title
+    source.relevant = rules.fits_listing
     pipeline = Pipeline(prefilter=rules.prefilter, postfilter=rules.postfilter,
                         after_write=lambda jobs: mark_matched(store, jobs, datetime.now(timezone.utc)))
     DATA.mkdir(parents=True, exist_ok=True)

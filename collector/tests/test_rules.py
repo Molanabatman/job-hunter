@@ -944,6 +944,35 @@ def test_other_emails_are_not_blocked(blocking, text):
     assert not is_blocked(blocking, description=f"{ENGLISH} {text}")
 
 
+@pytest.mark.parametrize("company", ["Jobgether", "JOBGETHER", "Jobgether Inc."])
+def test_a_built_in_reposter_is_dropped_without_any_blocklist(rules, company):
+    """config/rules.yaml, company_drop: it reposts other employers' jobs under its own name."""
+    assert rules.blocked(job(company=company))
+    assert pre(rules, job(company=company, is_remote=True)).reason == "blocklist"
+
+
+def test_the_built_in_list_adds_to_the_owners_blocklist(blocking):
+    assert is_blocked(blocking, company="Jobgether")
+    assert is_blocked(blocking, company="Acme")
+
+
+def test_a_config_without_the_built_in_list_still_loads(tmp_path):
+    import yaml
+    from collector.pipeline.rules import CONFIG
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    config.pop("company_drop")
+    path = tmp_path / "rules.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    assert not Rules.load(None, path).blocked(job(company="Jobgether"))
+
+
+def test_a_blocked_company_is_dropped_before_its_detail_page_is_read(blocking):
+    """The pre-filter runs before fetch_details, so a blocked company costs no request."""
+    waiting = job(company="Acme Labs Ltd", is_remote=True, description="", details_needed=True)
+    assert pre(blocking, waiting).reason == "blocklist"
+    assert pre(blocking, job(company="Fictional Co", is_remote=True, description="", details_needed=True)).keep
+
+
 def test_an_empty_blocklist_blocks_nothing(rules):
     assert not rules.blocked(job(company="Acme", url="https://blocked.example/1", description="hr@blocked.example"))
     assert not Rules.load(None).blocked(job(company="Acme"))
@@ -1000,17 +1029,30 @@ def test_postfilter_keeps_a_job_that_is_not_blocked(blocking):
     assert d.keep and d.updates["tier"] == 1
 
 
-def test_prefilter_does_not_look_at_the_blocklist(blocking):
-    assert blocking.prefilter(job(is_remote=True, company="Acme"), "Backend Engineer").keep
+def test_prefilter_looks_at_the_company_name_only(blocking):
+    """The name comes with the listing. A blocked link or address waits for the full post."""
+    assert pre(blocking, job(is_remote=True, company="Acme")).reason == "blocklist"
+    other = job(is_remote=True, url="https://blocked.example/1", description="hr@blocked.example")
+    assert pre(blocking, other).keep
+    assert blocking.postfilter(other, other.title).reason == "blocklist"
+
+
+def test_a_listing_fits_when_the_title_fits_and_the_company_is_not_blocked(blocking):
+    assert blocking.fits_listing(job("Backend Engineer", company="Fictional Co"))
+    assert not blocking.fits_listing(job("Backend Engineer", company="Acme"))
+    assert not blocking.fits_listing(job("Sales Manager", company="Fictional Co"))
 
 
 # ============================================================ reasons and order
 
 def test_the_first_failing_rule_gives_the_reason(blocking):
-    # Every rule fails here: title, seniority, place, language, blocklist.
+    # Every rule fails here: title, seniority, blocked company, place, language.
     bad = dict(company="Acme", location="Berlin", description=GERMAN)
     assert pre(blocking, job("Sales Staff Manager", **bad)).reason == "title"
     assert pre(blocking, job("Staff Python Developer", **bad)).reason == "seniority"
+    assert pre(blocking, job("Python Developer", **bad)).reason == "blocklist"
+    # A blocked link is only checked on the full post, so it comes last.
+    bad = dict(company="Fictional Co", url="https://blocked.example/1", location="Berlin", description=GERMAN)
     assert pre(blocking, job("Python Developer", **bad)).reason == "place"
     assert blocking.postfilter(job("Python Developer", **bad), "Python Developer").reason == "place"
     bad["location"] = "Remote"
@@ -1113,6 +1155,7 @@ def test_a_boards_country_code_for_pakistan_counts_as_pakistan(rules):
     "AI Evaluator - Music Theory", "AI Tutor, Python", "Data Annotator (AI)", "AI UGC Ad Editor",
     "Generative AI Video Editor", "Technical Mentor - Android Developer", "Python Instructor",
     "Machine Learning Data Labeling Specialist",
+    "Fitness Trainer, AI Expert", "Weld Inspector, AI Expert", "Materials Scientist, AI Expert",
 ])
 def test_titles_that_are_not_software_jobs_are_dropped_even_with_a_strong_word(rules, title):
     d = pre(rules, job(title=title, location="Remote"))
@@ -1125,6 +1168,20 @@ def test_titles_that_are_not_software_jobs_are_dropped_even_with_a_strong_word(r
     "Software Engineer, Model Training", "Developer Advocate",
 ])
 def test_real_engineering_titles_near_those_words_still_pass(rules, title):
+    assert pre(rules, job(title=title, location="Remote")).keep
+
+
+@pytest.mark.parametrize("title", [
+    "CEO - AI Finance", "CEO Office - AI Neobank App", "COO, AI Platform", "Founder in Residence (AI)",
+    "Co-Founder (AI Startup)", "Technical Cofounder - Python",
+])
+def test_company_heads_are_dropped_as_too_senior(rules, title):
+    d = pre(rules, job(title=title, location="Remote"))
+    assert not d.keep and d.reason == "seniority"
+
+
+@pytest.mark.parametrize("title", ["Founding Engineer", "Founding Full Stack Engineer", "Software Engineer (Founders team)"])
+def test_founding_engineers_are_not_company_heads(rules, title):
     assert pre(rules, job(title=title, location="Remote")).keep
 
 

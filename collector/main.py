@@ -125,7 +125,7 @@ def build_pipeline(store: Store, sources: dict, *, use_model: bool = True, alert
     if boards is not None:
         from collector.sources.ats import auto_grow, mark_matched
 
-        boards.relevant = rules.fits_title   # titles that cannot pass never leave the source
+        boards.relevant = rules.fits_listing   # posts that cannot pass never leave the source
 
         def grow(jobs):
             mark_matched(store, jobs, datetime.now(timezone.utc))

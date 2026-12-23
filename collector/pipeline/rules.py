@@ -94,6 +94,8 @@ class Rules:
         self.fallback_track = c.get("fallback_track", "fullstack")
         blocklist = blocklist or []
         self.block_companies = [norm_company(b["value"]) for b in blocklist if b["kind"] == "company"]
+        # Built-in: companies that repost other employers' jobs (config, company_drop).
+        self.block_companies += [norm_company(str(name)) for name in (c.get("company_drop") or [])]
         self.block_companies = [c for c in self.block_companies if c]
         self.block_domains = [b["value"].strip().lower().lstrip("@.") for b in blocklist if b["kind"] == "domain"]
         self.block_emails = {b["value"].strip().lower() for b in blocklist if b["kind"] == "email"}
@@ -167,11 +169,15 @@ class Rules:
         # ("Stack: Python, Django, ...") has few stop words in any language.
         return not (other >= 3 and other > scores["en"])
 
-    def blocked(self, job: RawJob) -> bool:
+    def company_blocked(self, job: RawJob) -> bool:
+        """The company name alone: known from the listing, before any detail page is read."""
         company = norm_company(job.company or (job.description.split("\n", 1)[0] if job.free_text else ""))
-        for blocked in self.block_companies:
-            if re.search(rf"(?<![a-z0-9]){re.escape(blocked)}(?![a-z0-9])", company):
-                return True
+        return any(re.search(rf"(?<![a-z0-9]){re.escape(blocked)}(?![a-z0-9])", company)
+                   for blocked in self.block_companies)
+
+    def blocked(self, job: RawJob) -> bool:
+        if self.company_blocked(job):
+            return True
         emails = {e.lower() for e in EMAIL_RE.findall(job.description or "")}
         if emails & self.block_emails:
             return True
@@ -241,10 +247,17 @@ class Rules:
     def fits_title(self, job: RawJob) -> bool:
         return self.title_decision(job, job.title or "").keep
 
+    def fits_listing(self, job: RawJob) -> bool:
+        """What a listing alone can rule out: the title, and a blocked company. A board
+        whose posts all fail here counts as holding nothing for us and is read once a day."""
+        return self.fits_title(job) and not self.company_blocked(job)
+
     def prefilter(self, job: RawJob, title: str) -> Decision:
         decision = self.title_decision(job, title)
         if not decision.keep:
             return decision
+        if self.company_blocked(job):   # before the detail page: a blocked company costs no request
+            return Decision(False, "blocklist")
         place = self.place(job, use_description=False)
         if place is not None:
             return self._place_decision(job, title, place)

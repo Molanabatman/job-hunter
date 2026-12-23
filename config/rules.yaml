@@ -120,6 +120,7 @@ title_drop:
   - ai annotator
   - ai data trainer
   - ai training specialist
+  - ai expert            # "Fitness Trainer, AI Expert": a subject expert who rates a model's answers
   - ai content
   - ai writer
   - llm trainer
@@ -136,6 +137,14 @@ title_drop:
   - mentor
   - instructor
   - lecturer
+
+# Companies whose posts are dropped everywhere. They repost other employers' jobs under
+# their own name, so the real employer and the real apply link are hidden (SCOPE.md
+# section 3 already skips Jobgether as a source; its own board put 92 such posts into
+# one run of the boards pilot on 23 Dec 2026). The owner's blocklist in the database
+# adds to this list. Delete a line to let that company through.
+company_drop:
+  - Jobgether
 
 # Free-text posts (Hacker News, X, Reddit) have no title: the body must hold a
 # role keyword (title_strong or title_weak) and one of these hiring phrases.
@@ -178,6 +187,11 @@ seniority_drop:
   - architect
   - chief
   - cto
+  - ceo
+  - coo
+  - founder
+  - co-founder
+  - cofounder
   - distinguished
 senior_words:
   - senior
