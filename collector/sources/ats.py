@@ -44,8 +44,7 @@ from collector.text import parse_time
 log = logging.getLogger("collector.ats")
 
 BOARDS_PER_RUN = 600          # the most boards one run takes on; time usually ends it earlier
-WORKERS = 12                  # boards read at once, over all systems
-PER_SYSTEM = 3                # requests at once to one board system
+PER_SYSTEM = 3                # requests at once to one board system (a client may set its own)
 SYSTEM_GAP_SECONDS = 0.25     # at least this long between two request starts to one system
 GONE_LIMIT = 3                # "gone" answers in a row before a board is switched off
 FRESH = timedelta(hours=48)
@@ -57,10 +56,11 @@ GONE_STATUSES = frozenset({404, 410})
 # Minutes until a board's next poll, by what it has shown.
 POLL_HOT = 15                 # gave a saved job in the last HOT_DAYS
 POLL_ACTIVE = 45              # gave a saved job, or posted a fitting job, lately
-POLL_QUIET = 180              # has fitting titles open, none of them new
+POLL_QUIET = 6 * 60           # has fitting titles open, none of them new
 POLL_UNFIT = 24 * 60          # has jobs, none with a fitting title
 POLL_EMPTY = 48 * 60          # no jobs at all
-POLL_RECENT_ONLY = 6 * 60     # the longest wait for a system that lists only recent postings
+POLL_RECENT_ONLY = 24 * 60    # the longest wait for a system that lists only recent postings (its
+                              # window is 48 hours, so a daily poll misses nothing)
 HOT_DAYS = 3
 MATCH_DAYS = 30
 FRESH_DAYS = 7
@@ -99,24 +99,11 @@ def failure_wait_minutes(streak: int) -> int:
     return min(ERROR_WAIT * 2 ** max(0, min(streak, 8) - 1), ERROR_WAIT_MAX)
 
 
-def interleave(boards: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The same boards, taking turns by board system (each system's own order kept), so a
-    long row of one system's boards does not hold every worker while the others wait."""
-    rows: dict[str, list[dict[str, Any]]] = {}
-    for board in boards:
-        rows.setdefault(board["ats"], []).append(board)
-    out: list[dict[str, Any]] = []
-    queues = list(rows.values())
-    for i in range(max((len(q) for q in queues), default=0)):
-        out.extend(q[i] for q in queues if i < len(q))
-    return out
-
-
 class _Pace:
-    """Lets one board system have a few requests at once, started a short gap apart."""
+    """How one board system is asked: a few requests at once, started a short gap apart."""
 
     def __init__(self, at_once: int, gap: float) -> None:
-        self.slots = threading.BoundedSemaphore(at_once)
+        self.at_once = max(1, at_once)
         self.gap = gap
         self.lock = threading.Lock()
         self.next_start = 0.0
@@ -155,7 +142,7 @@ class CompanyBoards(Source):
         self.relevant: Callable[[RawJob], bool] | None = None
         self.jitter: Callable[[], float] = lambda: random.uniform(0.9, 1.1)
         self.boards_per_run = BOARDS_PER_RUN
-        self.workers = WORKERS
+        self.per_system = PER_SYSTEM
         self.system_gap = SYSTEM_GAP_SECONDS
         self.stuck_grace = STUCK_GRACE_SECONDS
         self.last_counts: Counter[str] = Counter()   # the last run's counts, for tools and tests
@@ -170,29 +157,30 @@ class CompanyBoards(Source):
 
     def _poll_board(self, ctx: FetchContext, board: dict[str, Any], pace: _Pace) -> _Result:
         client = self.clients[board["ats"]]
-        with pace.slots:
-            if pace.stopped.is_set():
-                return _Result(board, "waiting")
-            if ctx.remaining() < MIN_SECONDS_LEFT:
-                return _Result(board, "late")
-            pace.wait_turn()
-            # Its own counters: several boards are read at once, and one system's
-            # "too many requests" must not look like the whole source's.
-            own = copy.copy(ctx)
-            own.requests, own.throttle = 0, None
-            own.max_response_bytes = MAX_BOARD_BYTES
-            try:
-                found = client.list_jobs(own, board["slug"], board.get("company"))
-            except SourceTimeout:
-                return _Result(board, "late", requests=own.requests)
-            except Exception as exc:  # one bad board never stops the others
-                error = describe_error(exc)
-                status = getattr(getattr(exc, "response", None), "status_code", None)
-                if own.throttle is not None:
-                    pace.stopped.set()
-                    return _Result(board, "throttled", requests=own.requests, error=error)
-                outcome = "gone" if status in GONE_STATUSES else "error"
-                return _Result(board, outcome, requests=own.requests, error=error)
+        if pace.stopped.is_set():
+            return _Result(board, "waiting")
+        if ctx.remaining() < MIN_SECONDS_LEFT:
+            return _Result(board, "late")
+        pace.wait_turn()
+        if ctx.remaining() < MIN_SECONDS_LEFT:        # a slow system's turn can come late
+            return _Result(board, "late")
+        # Its own counters: several boards are read at once, and one system's
+        # "too many requests" must not look like the whole source's.
+        own = copy.copy(ctx)
+        own.requests, own.throttle = 0, None
+        own.max_response_bytes = MAX_BOARD_BYTES
+        try:
+            found = client.list_jobs(own, board["slug"], board.get("company"))
+        except SourceTimeout:
+            return _Result(board, "late", requests=own.requests)
+        except Exception as exc:  # one bad board never stops the others
+            error = describe_error(exc)
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if own.throttle is not None:
+                pace.stopped.set()
+                return _Result(board, "throttled", requests=own.requests, error=error)
+            outcome = "gone" if status in GONE_STATUSES else "error"
+            return _Result(board, outcome, requests=own.requests, error=error)
         relevant = [job for job in found if self.relevant(job)] if self.relevant else list(found)
         cutoff = ctx.now - FRESH
         fresh = [job for job in relevant if job.posted_at is None or job.posted_at >= cutoff]
@@ -244,8 +232,8 @@ class CompanyBoards(Source):
 
     def fetch(self, ctx: FetchContext) -> list[RawJob]:
         store = ctx.state["store"]
-        boards = interleave([b for b in store.boards_due(self.boards_per_run, ctx.now) if b["ats"] in self.clients])
-        paces = {ats: _Pace(PER_SYSTEM, self.system_gap) for ats in {b["ats"] for b in boards}}
+        boards = self._due(store, ctx.now)
+        paces = {ats: self._pace(ats) for ats in {b["ats"] for b in boards}}
         results: list[_Result] = []
         try:
             results = self._poll_all(ctx, boards, paces)
@@ -253,23 +241,47 @@ class CompanyBoards(Source):
             jobs = self._record(store, ctx, results, len(boards))
         return jobs
 
-    def _poll_all(self, ctx: FetchContext, boards: list[dict[str, Any]], paces: dict[str, _Pace]) -> list[_Result]:
-        """Poll the boards on a few threads and wait no longer than the source's own time.
+    def _due(self, store, now: datetime) -> list[dict[str, Any]]:
+        """The boards this run takes on, the longest overdue first. A system with its own
+        limit (max_per_run) is asked for separately, so the boards it cannot get to never
+        fill the places of the other systems."""
+        limits = {ats: int(client.max_per_run) for ats, client in sorted(self.clients.items())
+                  if getattr(client, "max_per_run", None)}
+        boards: list[dict[str, Any]] = []
+        for ats, limit in limits.items():
+            boards += store.boards_due(min(limit, self.boards_per_run), now, only=[ats])
+        room = self.boards_per_run - len(boards)
+        if room > 0:
+            boards += store.boards_due(room, now, skip=sorted(limits))
+        return [b for b in boards if b["ats"] in self.clients]
 
-        One board must never hold up a run. A poll that has not ended a few seconds after
-        the deadline is given up and its board is "stuck". The threads are daemon threads:
-        one that is still busy cannot keep the collector from ending."""
+    def _pace(self, ats: str) -> _Pace:
+        client = self.clients[ats]
+        gap = getattr(client, "gap_seconds", None)
+        return _Pace(getattr(client, "at_once", None) or self.per_system, self.system_gap if gap is None else gap)
+
+    def _poll_all(self, ctx: FetchContext, boards: list[dict[str, Any]], paces: dict[str, _Pace]) -> list[_Result]:
+        """Poll the boards, each system on its own few threads, and wait no longer than the
+        source's own time.
+
+        A system has its own threads so that a slow one (one request at a time, seconds
+        apart) never keeps the others waiting. One board must never hold up a run: a poll
+        that has not ended a few seconds after the deadline is given up and its board is
+        "stuck". The threads are daemon threads: one that is still busy cannot keep the
+        collector from ending."""
+        if not boards:
+            return []
         results: list[_Result | None] = [None] * len(boards)
         started: set[int] = set()
-        todo: queue.SimpleQueue[int] = queue.SimpleQueue()
-        for i in range(len(boards)):
-            todo.put(i)
+        queues: dict[str, queue.SimpleQueue[int]] = {}
+        for i, board in enumerate(boards):               # each system keeps the order it was given
+            queues.setdefault(board["ats"], queue.SimpleQueue()).put(i)
         lock = threading.Lock()
         all_done = threading.Event()
         over = threading.Event()
         left = [len(boards)]
 
-        def work() -> None:
+        def work(todo: "queue.SimpleQueue[int]", pace: _Pace) -> None:
             while not over.is_set():
                 try:
                     i = todo.get_nowait()
@@ -277,17 +289,16 @@ class CompanyBoards(Source):
                     return
                 with lock:
                     started.add(i)
-                result = self._poll(ctx, boards[i], paces[boards[i]["ats"]])
+                result = self._poll(ctx, boards[i], pace)
                 with lock:
                     results[i] = result
                     left[0] -= 1
                     if left[0] == 0:
                         all_done.set()
 
-        if not boards:
-            return []
-        for n in range(min(self.workers, len(boards))):
-            threading.Thread(target=work, name=f"board_{n}", daemon=True).start()
+        for ats, todo in queues.items():
+            for n in range(min(paces[ats].at_once, todo.qsize())):
+                threading.Thread(target=work, args=(todo, paces[ats]), name=f"board_{ats}_{n}", daemon=True).start()
         all_done.wait(timeout=max(0.0, ctx.remaining()) + self.stuck_grace)
         over.set()
         with lock:

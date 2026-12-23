@@ -213,6 +213,13 @@ class BoardClient(ABC):
     # True when list_jobs asks the board for recent postings only, so an empty answer
     # says "nothing new", not "no jobs": such a board is never left for a day or two.
     lists_recent_only: ClassVar[bool] = False
+    # How this system is asked: requests at once, and the least time between two request
+    # starts. None means the source's own defaults. Set for a system that limits callers tightly.
+    at_once: ClassVar[int | None] = None
+    gap_seconds: ClassVar[float | None] = None
+    # The most boards of this system one run asks. Such a system gets its own queue of due
+    # boards, so its backlog never takes the other systems' places. None: no limit of its own.
+    max_per_run: ClassVar[int | None] = None
 
     @abstractmethod
     def list_jobs(self, ctx: FetchContext, slug: str, company: str | None) -> list[RawJob]:

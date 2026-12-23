@@ -116,7 +116,7 @@ def test_only_due_boards_are_polled_the_longest_overdue_first():
     boards(store, "alpha", "off", enabled=False)
     client = Fake("alpha")
     src = source(client)
-    src.workers = 1                                               # one at a time, to see the order
+    src.per_system = 1                                            # one at a time, to see the order
     fetch(src, store)
     assert client.calls == ["new", "late", "just"]
 
@@ -282,7 +282,7 @@ def test_a_system_that_says_too_many_requests_is_left_alone_for_the_run():
     busy = Fake("alpha", default=http_error(429))
     other = Fake("beta", default=[job("beta", "x", 1)])
     src = source(busy, other)
-    src.workers = 1
+    src.per_system = 1
     jobs, _ = fetch(src, store)
     assert len(busy.calls) == 1                                    # the first refusal ends it
     assert len(other.calls) == 2 and len(jobs) == 2                # the other system carries on
@@ -384,11 +384,38 @@ def test_a_system_that_lists_only_recent_postings_is_never_left_for_days():
     assert minutes_until_next(store, "recent", "busy") == ats.POLL_ACTIVE      # a shorter wait is kept
 
 
-def test_board_systems_take_turns_in_a_run():
-    rows = [{"ats": a, "slug": s} for a, s in (
-        ("alpha", "a1"), ("alpha", "a2"), ("alpha", "a3"), ("beta", "b1"), ("alpha", "a4"), ("gamma", "g1"), ("beta", "b2"))]
-    assert [b["slug"] for b in ats.interleave(rows)] == ["a1", "b1", "g1", "a2", "b2", "a3", "a4"]
-    assert ats.interleave([]) == []
+def test_a_slow_system_does_not_keep_the_others_waiting():
+    """A system asked one board at a time, seconds apart, has its own thread: the other
+    systems' boards are all read meanwhile."""
+    store = MemoryStore()
+    boards(store, "slow", *(f"s{i}" for i in range(4)))
+    boards(store, "quick", *(f"q{i}" for i in range(30)))
+    slow = Fake("slow", default=[job("slow", "x", 1)])
+    slow.at_once, slow.gap_seconds = 1, 0.15
+    quick = Fake("quick")
+    seen_by_quick: list[int] = []
+    original = quick.list_jobs
+
+    def watching(ctx, slug, company):
+        seen_by_quick.append(len(slow.calls))
+        return original(ctx, slug, company)
+
+    quick.list_jobs = watching
+    src = source(slow, quick)
+    started = ats.time.monotonic()
+    jobs, _ = fetch(src, store)
+    took = ats.time.monotonic() - started
+    assert len(slow.calls) == 4 and len(quick.calls) == 30 and len(jobs) == 4
+    assert took >= 0.4                                   # three gaps of 0.15 s between the slow system's four boards
+    assert max(seen_by_quick) < 4                        # the quick system was done before the slow one
+
+
+def test_a_client_can_set_its_own_pace():
+    src = CompanyBoards()
+    workable = src._pace("workable")
+    assert (workable.at_once, workable.gap) == (1, 1.0) and src.clients["workable"].max_per_run == 30
+    greenhouse = src._pace("greenhouse")
+    assert (greenhouse.at_once, greenhouse.gap) == (ats.PER_SYSTEM, ats.SYSTEM_GAP_SECONDS)
 
 
 # ---- a board whose poll never ends -------------------------------------------
@@ -442,10 +469,38 @@ def test_boards_not_started_when_time_runs_out_stay_due(monkeypatch):
     boards(store, "alpha", "after", next_poll_at=NOW - timedelta(hours=1))
     client = Hanging("alpha", default=[job("alpha", "x", 1)])
     src = source(client)
-    src.workers, src.stuck_grace = 1, 0.1                                # one thread: "after" never starts
+    src.per_system, src.stuck_grace = 1, 0.1                             # one thread: "after" never starts
     try:
         fetch(src, store, seconds=0.5)
         assert src.last_counts["stuck"] == 1 and src.last_counts["late"] == 1
         assert store.boards[("alpha", "after")]["next_poll_at"] == NOW - timedelta(hours=1)   # untouched
     finally:
         client.release.set()
+
+
+def test_a_system_with_its_own_limit_never_takes_the_other_systems_places():
+    store = MemoryStore()
+    boards(store, "tight", *(f"t{i:02d}" for i in range(40)), next_poll_at=NOW - timedelta(days=2))   # a long backlog
+    boards(store, "open", *(f"o{i:02d}" for i in range(20)), next_poll_at=NOW - timedelta(minutes=5))
+    tight, open_ = Fake("tight"), Fake("open")
+    tight.max_per_run = 5
+    src = source(tight, open_)
+    src.boards_per_run = 12
+    fetch(src, store)
+    assert len(tight.calls) == 5 and len(open_.calls) == 7        # 5 of its own, the other 7 places stay free
+    assert src.last_counts["due"] == 12
+    # The boards it could not get to are untouched: still due, the longest overdue first next run.
+    untouched = [b for (system, _), b in store.boards.items() if system == "tight" and "last_polled_at" not in b]
+    assert len(untouched) == 35 and all(b["next_poll_at"] == NOW - timedelta(days=2) for b in untouched)
+
+
+def test_the_store_lists_due_boards_of_chosen_systems():
+    store = MemoryStore()
+    boards(store, "alpha", "a1", "a2")
+    boards(store, "beta", "b1")
+    names = lambda rows: sorted(b["slug"] for b in rows)
+    assert names(store.boards_due(10, NOW)) == ["a1", "a2", "b1"]
+    assert names(store.boards_due(10, NOW, only=["beta"])) == ["b1"]
+    assert names(store.boards_due(10, NOW, skip=["beta"])) == ["a1", "a2"]
+    assert names(store.boards_due(1, NOW, only=["alpha"])) in (["a1"], ["a2"])
+    assert names(store.boards_due(10, NOW, skip=[])) == ["a1", "a2", "b1"]

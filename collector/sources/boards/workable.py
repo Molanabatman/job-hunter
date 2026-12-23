@@ -247,6 +247,13 @@ def parse_jobs(payload: Any, slug: str, company: str | None) -> list[RawJob]:
 
 class WorkableClient(BoardClient):
     ats = "workable"
+    # Workable limits callers by count, not by speed. In the pilot of 22 Dec 2026 it answered
+    # about 40 boards after 5 quiet minutes and then "too many requests" (55 of 64 rounds),
+    # and the same at one request every 1.5 seconds: about 40 answers, refilled at about 8 a
+    # minute. So a run asks 30 boards at most, one at a time.
+    at_once = 1
+    gap_seconds = 1.0
+    max_per_run = 30
 
     def list_jobs(self, ctx: FetchContext, slug: str, company: str | None) -> list[RawJob]:
         payload = ctx.get_json(WIDGET_URL.format(slug=quote(slug, safe="")), params={"details": "true"})

@@ -39,7 +39,8 @@ class Store(Protocol):
     def settings(self) -> dict[str, Any]: ...
     def set_setting(self, key: str, value: Any) -> None: ...
     def blocklist(self) -> list[dict[str, str]]: ...
-    def boards_due(self, limit: int, now: datetime | None = None) -> list[dict[str, Any]]: ...
+    def boards_due(self, limit: int, now: datetime | None = None, *, only: list[str] | None = None,
+                   skip: list[str] | None = None) -> list[dict[str, Any]]: ...
     def board_slugs(self) -> set[tuple[str, str]]: ...
     def update_boards(self, rows: list[dict[str, Any]]) -> None: ...
     def add_boards(self, rows: list[dict[str, Any]]) -> None: ...
@@ -181,16 +182,23 @@ class SupabaseStore:
     def blocklist(self) -> list[dict[str, str]]:
         return self.db.select("blocklist", {"select": "kind,value"})
 
-    def boards_due(self, limit: int, now: datetime | None = None) -> list[dict[str, Any]]:
-        """The enabled boards whose next poll time has passed, the longest overdue first (migration 11)."""
+    def boards_due(self, limit: int, now: datetime | None = None, *, only: list[str] | None = None,
+                   skip: list[str] | None = None) -> list[dict[str, Any]]:
+        """The enabled boards whose next poll time has passed, the longest overdue first
+        (migration 11). only/skip: board systems to keep to, or to leave out."""
         now = now or datetime.now(timezone.utc)
-        return self.db.select("ats_boards", {
+        params = {
             "select": "ats,slug,company,fail_streak,last_polled_at,jobs_open,relevant_open,last_fresh_at,last_match_at",
             "enabled": "is.true",
             "next_poll_at": f"lte.{_iso(now)}",
             "order": "next_poll_at.asc",
             "limit": str(min(limit, 1000)),   # the API returns at most 1,000 rows a request
-        })
+        }
+        if only:
+            params["ats"] = f"in.({','.join(only)})"
+        elif skip:
+            params["ats"] = f"not.in.({','.join(skip)})"
+        return self.db.select("ats_boards", params)
 
     def board_slugs(self) -> set[tuple[str, str]]:
         return {(r["ats"], r["slug"]) for r in self.db.select("ats_boards", {"select": "ats,slug"})}
@@ -435,11 +443,13 @@ class MemoryStore:
     def blocklist(self) -> list[dict[str, str]]:
         return list(self._blocklist)
 
-    def boards_due(self, limit: int, now: datetime | None = None) -> list[dict[str, Any]]:
+    def boards_due(self, limit: int, now: datetime | None = None, *, only: list[str] | None = None,
+                   skip: list[str] | None = None) -> list[dict[str, Any]]:
         now = now or self.clock()
         start = datetime.min.replace(tzinfo=timezone.utc)   # no poll time yet: due at once, first in line
         due = [b for b in self.boards.values()
-               if b.get("enabled", True) and (b.get("next_poll_at") or start) <= now]
+               if b.get("enabled", True) and (b.get("next_poll_at") or start) <= now
+               and (not only or b["ats"] in only) and (only or not skip or b["ats"] not in skip)]
         due.sort(key=lambda b: (b.get("next_poll_at") or start, b.get("last_polled_at") or start))
         return [dict(b) for b in due[:limit]]
 
