@@ -9,7 +9,7 @@ Last updated 23 Dec 2026.
 **Where things stand (23 Dec 2026):**
 
 - **Owner's direction, 22 Dec:** remote jobs first, project leads later. Build order agreed the same day: the home LinkedIn worker (M18), then company boards at scale (M22), then the "can I be hired from Pakistan?" judgment (M23). After those: a fit score against the CV and a faster apply page, then health alerts. The work may stay local until more is done.
-- **M18, M22 and M23 are built, tested and committed on `phase2`** (commit `a9d4652`; sections below). One pilot is running on the owner's laptop and saves nothing to the database: the home worker (a Task Scheduler task, pilot mode). The read of the full board list is finished (numbers under M22).
+- **M18, M22 and M23 are built, tested and committed on `phase2`** (sections below). One pilot is running on the owner's laptop and saves nothing to the database: the home worker (a Task Scheduler task, pilot mode). The read of the full board list is finished (numbers under M22).
 - **M24 (fit score) and M25 (health alerts on the phone) are built and tested on `phase2`** (sections below).
 
 - M0 to M11 are built and live in test mode. The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
