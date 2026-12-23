@@ -126,9 +126,12 @@ What was done, in order, and what each check showed:
 6. **The board list** (`scripts/import_boards.py`): 42,866 boards added, 43,114 in all, first reads spread over 6 hours. The next run read 357 boards in 35 seconds with nothing refused, late or stuck.
 7. **The home LinkedIn worker live** (`scripts/home_worker.py install`). Its first live round (07:34 UTC) read 2 searches and 2 job pages, saved a job to the database and wrote its heartbeat. Then the cloud `linkedin` source was switched off.
 
+**The first hour live (07:10 to 08:14 UTC):** 13 collector runs, all good; about 530 boards read a run in about 35 seconds. The home worker ran 3 rounds: the second passed 36 waiting jobs on from their cards and saved 15 of them, although LinkedIn refused its second search; the third ran in full. Saved in that hour: 17 LinkedIn jobs (15 from the card), 5 jobs from the boards, 15 project leads; 8 of the new jobs are tier 1.
+
 **To watch:**
 
-- **Glassdoor answers 403 to GitHub's servers** (3 of 3 searches in the first run). It was switched on as `SCOPE.md` says ("measure for a week"). If it has not given one good run by 30 Dec, switch it off and say so here.
+- **Glassdoor answers 403 to GitHub's servers** (every search in its first two runs). It was switched on as `SCOPE.md` says ("measure for a week"). If it has not given one good run by 30 Dec, switch it off and say so here.
+- **Recruitee answered "too many requests" to GitHub's servers once** in the first hour (it never did to the laptop). The collector left its boards alone for 30 minutes. If it happens in most runs, give Recruitee a limit of its own, as Workable has.
 - **Phone alerts from the cloud are off:** the log says "alerts: off (NTFY_TOPIC is not set)". Health alerts (M25) and lead alerts (M14) start when the owner adds the secret.
 - **The AI step's free quotas** with the boards' extra jobs: the `model:` log line should show `unclassified=0`; a growing count means the free models are used up for the day (the jobs are classified on a later run).
 - **The database's size** (35 MB of 500): the Health page shows it, and the nightly clean-up keeps it small.
