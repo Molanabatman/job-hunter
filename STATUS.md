@@ -9,38 +9,38 @@ Last updated 23 Dec 2026.
 **Where things stand (23 Dec 2026):**
 
 - **Owner's direction, 22 Dec:** remote jobs first, project leads later. Build order agreed the same day: the home LinkedIn worker (M18), then company boards at scale (M22), then the "can I be hired from Pakistan?" judgment (M23). After those: a fit score against the CV and a faster apply page, then health alerts. The work may stay local until more is done.
-- **M18, M22 and M23 are built, tested and committed on `phase2`** (sections below). One pilot is running on the owner's laptop and saves nothing to the database: the home worker (a Task Scheduler task, pilot mode). The read of the full board list is finished (numbers under M22).
-- **M24 (fit score) and M25 (health alerts on the phone) are built and tested on `phase2`** (sections below).
+- **Released on 23 Dec 2026, with the owner's yes the same day: M13 to M18 and M22 to M25 are live.** What was done, in order: migrations 6 to 14 applied (the row counts of jobs, drafts and seen jobs were the same before and after); Remotive, Working Nomads and Remote OK off, Glassdoor on, daily cap 50; the owner's skills profile loaded; `main` pushed; the dashboard deployed; 42,866 company boards imported (43,114 in all); the home LinkedIn worker switched from pilot to live; the cloud `linkedin` source switched off. Details under "The release of 23 Dec".
+- **Still off after the release:** every paid source (Reddit, Facebook groups, LinkedIn posts, Upwork: each needs the owner's yes to its cost), the LinkedIn Apify fallback, X, and real email (`SEND_MODE=test`). **Phone alerts from the cloud collector are off** until the owner adds the GitHub secret `NTFY_TOPIC` ("Waiting for the owner").
 
-- M0 to M11 are built and live in test mode. The public `main`, the live collector and the last dashboard deploy are at `d8f0afa`.
+- M0 to M11 were built and live in test mode before phase 2. The public `main`, the live collector and the dashboard deploy are now at the release (23 Dec).
 - Phase 2 (`SCOPE.md`, approved 19 and 20 Dec): remote jobs open to Pakistan first, freelance project leads of every development kind second, a $0 monthly budget. Milestones M13 to M21 are in `SCOPE.md` section 6.
-- **M13 to M17 are built, tested and committed on the local branch `phase2`.** Nothing is pushed, migrated or deployed: the release hold stays until the owner says "release". The release is prepared (below).
+- **The release hold is over.** `phase2` and `main` are the same commit. New work is committed and pushed as `CLAUDE.md` says ("Commits and pushes"); a database change or a dashboard deploy still needs the owner's yes.
 - **How the owner wants to work (20 Dec):** keep building without stopping at each milestone's check; collect every check, approval and decision into one short message at the end. The owner is busy with job interviews: short, plain words.
 - **Paid tests:** the owner approved the four planned paid tests on 20 Dec and they ran the same day (about $0.11 of free credit; results under "Tests run on 20 Dec"). The monthly costs of the paid sources are **not** approved yet: ask at the release.
-- **Running now (1):** the home worker pilot: Task Scheduler task "JobHunter home worker", a round about every 20 minutes (12 until 23 Dec 02:50 UTC) while the owner is logged on. Check it with `scripts/home_worker.py status` and `python -m collector.home --report`; stop it with `scripts/home_worker.py remove`. Files in `private/home_worker/`.
+- **Running now (1):** the home LinkedIn worker, **live**: Task Scheduler task "JobHunter home worker", a round about every 20 minutes while the owner is logged on. It writes to the database. Check it with `scripts/home_worker.py status` and `python -m collector.home --report`; stop it with `scripts/home_worker.py remove`. Its local files are in `private/home_worker/`.
 - **The boards pilot ended** on 23 Dec 01:05 UTC, and one more hour after the tuning (12 rounds, 23 Dec 01:21 to 02:16 UTC) confirmed it: numbers under M22. Read them with `scripts/boards_pilot.py --report`. Files in `private/boards_pilot/`.
 - **Running now (3):** the two-day Upwork read (`scripts/upwork_read.py --go --hours 48`), a background Python process on the owner's laptop, started 20 Dec 15:20 UTC. The laptop slept for part of the time, so it was at pass 73 of 96 on 22 Dec 15:33 UTC; it ends after pass 96 if the laptop stays awake. Its files are in `private/upwork_read/` (never committed). If it stopped (restart), run the same command again with a smaller `--hours`: the actor keeps the feed position, and the files append.
 - **The read so far (22 Dec, 73 passes, $0.07):** 47 posts read, 30 passed the hard filter (dropped: location 9, budget 6, applicants 2), 29 leads, 26 of them at 60 or more. 7 posts named their business, but with no search key none could be looked up; 1 linked its site, and the brief refused to read it ("not_allowed": a redirect to another host, a non-public address or a port; check whether that was right). All 29 ended "bid only". Cost about $1.05 a month at this rate, inside the $2 cap. See the problem note "The M17 check needs more than a two-day read".
-- **The owner answered on 23 Dec:** the skills profile is fine for now (they will change it later if needed); the laptop is on and plugged in; the release may go ahead, **but only once the situation is clear to them**. The situation was explained and the release question asked the same day. Until the owner answers yes, the release hold stays.
+- **The owner's answers on 23 Dec:** the skills profile is fine for now; the laptop is on and plugged in; "yes, do all of this" to the release. One more choice the same day: the owner's own notes on the Upwork lane are kept out of the public repo (`CLAUDE.md`, "Project leads").
 
 **What the next session does:**
 
 1. When the read ends: `scripts/upwork_read.py --report`, put the numbers here and tell the owner in a few lines.
 2. As the owner's inputs arrive, act on them (list below). Projects file complete: `scripts/load_projects.py --check`, `scripts/gig_kit.py`, `scripts/upwork_read.py --redraft 8`, and `scripts/try_leads.py wordpress_jobs --drafts 10` for the M15 check. Tavily key in `.env`: propose the longer Upwork read in the problem note (needs the owner's yes for its cost).
-3. On "release": the steps under "The M13 to M17 release", then switch on only the paid sources the owner approves.
-4. M18: read the pilot's report a day after the new plan started (`python -m collector.home --report --hours 24`) and put the numbers here. The target: almost no refused round. If rounds are still refused, go to 1 job page a round (`max_details_per_round`), since jobs in Pakistan are saved from the card anyway. If the "names Pakistan" trial search saves nothing, or LinkedIn ignores its keywords (then it shows jobs that do not name Pakistan), take it out.
-5. M22: done on 23 Dec (the pilot's numbers and the tuning are under M22). After the release, watch the `ats` log line for `throttled` and `late`: both should stay at 0.
-6. M24: the owner accepted `private/profile.yaml` as it is on 23 Dec. After migration 13 is applied at the release, run `scripts/load_profile.py`.
+3. Watch the first days after the release ("The release of 23 Dec", "To watch"). Switch on a paid source only when the owner approves its cost.
+4. M18: read the worker's report a day after the release (`python -m collector.home --report --hours 24`) and put the numbers here. If many rounds are refused, go to 1 job page a round (`max_details_per_round`), since jobs in Pakistan are saved from the card anyway. If the "names Pakistan" trial search saves nothing in a few days, take it out.
+5. M22: watch the `ats` line in the collector's log for `throttled`, `late` and `stuck`: all three should stay at 0 while the 43,000 boards get their first read (about 6 hours from 07:15 UTC on 23 Dec).
+6. M24: the profile is loaded. After a change to `private/profile.yaml`: `scripts/load_profile.py --check`, then `scripts/load_profile.py`.
 7. Next builds: M19 to M21 (`SCOPE.md`). Ideas kept for later, none approved: the job post's text on the card; a daily count of jobs per source to alert on a drop in volume; the home worker watching the cloud collector; Lever's EU boards; clients for Workday, BambooHR, Personio and Rippling.
 
 | Part | State now |
 |---|---|
 | Clock | Supabase starts `collect.yml` every 5 minutes; `backup-clock.yml` is configured. |
-| Database | Supabase, Singapore. Migrations 1 to 5 applied; migrations 6 to 14 are ready locally (10: home rounds in the runs table; 11: board poll times and five more board systems; 12: the feed ranks jobs open to Pakistan first; 13: skills, pay and fit on a job; 14: a stricter nightly clean-up and the database's size). |
+| Database | Supabase, Singapore. Migrations 1 to 14 applied (6 to 14 on 23 Dec). 35 MB of 500 used after the board import. |
 | Dashboard | Live on Vercel (Hobby plan, Singapore). The URL is in the private `CONTEXT.md`. Releases use the direct upload in README, "Deploy the dashboard". |
 | Email | `SEND_MODE=test`. **The M9 check passed on 19 Dec:** a test-mode send from the live dashboard reached the owner's inbox with the CV attached. |
-| Off for now | X and Reddit (source switches) and the LinkedIn Apify fallback (Settings switch). |
-| Live settings | Daily cap 40 until the M13 release sets 50, gap 58 seconds, Apify cap $5. The send pause switch is off. |
+| Off for now | X, Reddit, Remotive, Working Nomads, Remote OK and the cloud `linkedin` source (source switches); the paid lead sources; the LinkedIn Apify fallback (Settings switch). |
+| Live settings | Daily cap 50, gap 58 seconds, Apify cap $5. The send pause switch is off. |
 
 ### M18: the home LinkedIn worker (built 22 Dec, pilot running)
 
@@ -112,27 +112,35 @@ Ready for that release:
 - `scripts/db_push.py` now finds `npx` on Windows.
 - Checks on 19 Dec: 1,507 Python tests, 21 database tests, 3 browser checks on made-up data, dashboard lint, type check and build all pass. The privacy scan of every changed file is clean. The migration dry run lists only migration 6. The read-only draft preview scanned 218 recent jobs and found none to backfill.
 
-### The M13 to M17 release (prepared 20 Dec, waiting for the owner)
+### The release of 23 Dec
 
-Checks on 20 Dec, on `phase2` at the M17 commit: 1,927 Python tests, 33 database tests and 4 browser checks on made-up data pass; dashboard lint, type check and build pass. The privacy scan of the whole tree and of all five commit messages is clean. The read-only migration dry run lists exactly migrations 6, 7, 8 and 9. `phase2` fast-forwards `main` (`d8f0afa`). No new dashboard setting is needed on Vercel.
+The owner said yes on 23 Dec 2026. Before it: 2,871 Python tests, 38 database tests and 6 browser checks passed; dashboard lint, type check and build passed; the privacy scan passed on every commit and on all commit messages; the migration dry run listed exactly migrations 6 to 14.
 
-Before it, from the owner: the M14 to M17 checks, and the GitHub secrets `APIFY_TOKEN2`, `APIFY_TOKEN3`, `NTFY_TOPIC`, `DASHBOARD_URL`, `PAGESPEED_API_KEY` and `TAVILY_API_KEY` (a missing one only switches its feature off).
+What was done, in order, and what each check showed:
 
-Steps, in order, once the owner says go:
+1. **Migrations 6 to 14** (`scripts/db_push.py`). Before and after: 1,087 jobs, 58 drafts, 20,299 seen jobs, 248 boards. The feed view answers with the new columns.
+2. **Live settings:** Remotive, Working Nomads and Remote OK off; Glassdoor on; daily cap 50.
+3. **The skills profile** (`scripts/load_profile.py`): 56 skills.
+4. **`main` pushed.** The tests workflow passed. The first run on the new code read all 248 boards in 34 seconds and saved 15 project leads from PeoplePerHour; WordPress jobs and Freelancer.com answered.
+5. **The dashboard deployed** (direct upload). Its pages answer.
+6. **The board list** (`scripts/import_boards.py`): 42,866 boards added, 43,114 in all, first reads spread over 6 hours. The next run read 357 boards in 35 seconds with nothing refused, late or stuck.
+7. **The home LinkedIn worker live** (`scripts/home_worker.py install`). Its first live round (07:34 UTC) read 2 searches and 2 job pages, saved a job to the database and wrote its heartbeat. Then the cloud `linkedin` source was switched off.
 
-1. Apply migrations 6 to 9 (`scripts/db_push.py`). They go first: the new collector needs the leads tables. If M18 and M22 to M25 go out in the same release, migrations 10 to 14 go with them (the dry run must then list 6 to 14; migration 13 must be in before the new collector runs), followed by `scripts/load_profile.py` for the fit score, `scripts/import_boards.py` for the board list, `scripts/home_worker.py install` (without `--pilot`) and switching the cloud `linkedin` source off on Health.
-2. Live settings: Remotive, Working Nomads and Remote OK off; Glassdoor on; daily cap 50.
-3. Fast-forward `main` to `phase2` and push. The collector picks it up within 5 minutes. New lead sources are added on its first run: the free ones (WordPress jobs, Freelancer.com, PeoplePerHour) start on, the paid ones (Reddit, Facebook groups, LinkedIn posts, Upwork) start off.
-4. Deploy the dashboard (README, "Deploy the dashboard").
-5. Once the projects file says `approved: true`: `scripts/load_projects.py`.
-6. Check: the tests workflow is green; Health shows a good run with the new sources; the Projects page loads.
-7. Switch on each paid source only after its cost is approved.
+**To watch:**
+
+- **Glassdoor answers 403 to GitHub's servers** (3 of 3 searches in the first run). It was switched on as `SCOPE.md` says ("measure for a week"). If it has not given one good run by 30 Dec, switch it off and say so here.
+- **Phone alerts from the cloud are off:** the log says "alerts: off (NTFY_TOPIC is not set)". Health alerts (M25) and lead alerts (M14) start when the owner adds the secret.
+- **The AI step's free quotas** with the boards' extra jobs: the `model:` log line should show `unclassified=0`; a growing count means the free models are used up for the day (the jobs are classified on a later run).
+- **The database's size** (35 MB of 500): the Health page shows it, and the nightly clean-up keeps it small.
+- Missing GitHub secrets switch only their own feature off: `NTFY_TOPIC` and `DASHBOARD_URL` (alerts), `APIFY_TOKEN2` and `APIFY_TOKEN3` (paid lead sources), `PAGESPEED_API_KEY` (speed scores in briefs), `TAVILY_API_KEY` (the Upwork lane's web search).
+
+Not done in the release, on purpose: no paid source was switched on, no real email is sent, and `scripts/load_projects.py` waits for the owner's projects file.
 
 ### Next steps, in order
 
 1. ~~Commit the M13 work on the local branch `phase2`.~~ Done 20 Dec. Push nothing (`CLAUDE.md`, "Release hold").
 2. ~~Build M14 (project hunting core), M15 (first-message drafts and the gig kit), M16 (more lead sources) and M17 (the Upwork lane).~~ Built 20 Dec; their laptop checks wait for the owner (below).
-3. With the owner's approval, release M13 to M17 together: the steps under "The M13 to M17 release".
+3. ~~Release M13 to M17 together.~~ Done on 23 Dec, together with M18 and M22 to M25 ("The release of 23 Dec").
 4. M18, the home LinkedIn worker, and the remaining milestones as `SCOPE.md` lists them.
 5. Last: correct the six CVs listed in private `CONTEXT.md` section 6, run `scripts/upload_cvs.py`, and go live only when the owner says "go live".
 
@@ -142,7 +150,7 @@ Needed from the owner along the way (all free; `SCOPE.md` section 7): the ntfy a
 
 The owner asked on 20 Dec to keep building and to collect every check, approval and decision for one message at the end. Milestones are committed on `phase2` with their checks pending.
 
-- **M14 phone test:** install ntfy, subscribe to the topic in `.env` (`NTFY_TOPIC`), then run `scripts/ntfy_test.py`.
+- **Phone alerts (5 minutes, needed for M14 and M25).** (1) Install the ntfy app on the phone and subscribe to the topic that is in `.env` as `NTFY_TOPIC`. (2) Run `.venv/Scripts/python scripts/ntfy_test.py`: a test message must reach the phone. (3) Give the same topic to GitHub so the cloud collector can alert: on the repo's page, Settings, "Secrets and variables", Actions, "New repository secret", name `NTFY_TOPIC`, value: the topic from `.env`. Add `DASHBOARD_URL` the same way (the dashboard's address), so an alert opens the right page.
 - **Paid tests, approved by the owner on 20 Dec and run the same day** (third Apify account, about $0.11 in all): see "Tests run on 20 Dec" below. The monthly costs still need approval.
 - **M14 forums:** choose an option in the problem note "The n8n and Make forums forbid automated reading" (recommended: the forums' own emails).
 - **M14 check:** the test alert on the phone; `scripts/try_leads.py` lists real requests; the Projects page on made-up data.
@@ -159,7 +167,7 @@ The owner asked on 20 Dec to keep building and to collect every check, approval 
 - **M17 search key (free):** sign up at tavily.com (free plan: 1,000 searches a month, no card), copy the API key, put it in `.env` as `TAVILY_API_KEY`. Read the problem note "The free web search's use policy" first. Without the key the lane still runs, on the sites and cross-posts the posts themselves give.
 - **M17 two-day read:** running on the owner's laptop since 20 Dec 15:20 UTC; slowed by laptop sleep (pass 73 of 96 on 22 Dec). Keep the laptop on and the lid open until it ends. Then `scripts/upwork_read.py --report`. Drafts wait for the projects file: once it is complete, `scripts/upwork_read.py --redraft 8`, then `--report` again.
 - **M17 watcher cost:** every 30 minutes on the third account, with the tightened search: about $1 to $1.83 a month (measured about $1.05 in the read), hard cap $2. Approve it, then switch `upwork` on (Health).
-- **M18 check:** leave the laptop on and plugged in for 48 hours with the pilot task running; then one restart and one sleep and wake (the worker must carry on by itself). To run with the lid closed: Control Panel, Power Options, "Choose what closing the lid does", "When I close the lid: Do nothing" for "Plugged in".
+- **M18 check:** the worker is live. Once, restart the laptop, and once let it sleep and wake: the worker must carry on by itself (`scripts/home_worker.py status` shows the last run). To run with the lid closed: Control Panel, Power Options, "Choose what closing the lid does", "When I close the lid: Do nothing" for "Plugged in".
 - **M24 profile: answered on 23 Dec.** The owner accepted the first draft of `private/profile.yaml` for now. It is loaded at the release. To change it later: edit the file, `scripts/load_profile.py --check`, then `scripts/load_profile.py`.
 - **M24 check (after the release):** 10 job cards: the stack and pay match the post, and the fit score looks fair.
 - **M25 check:** the M14 phone test (`scripts/ntfy_test.py`): health alerts use the same route. Nothing else to do; the first real fault after the release shows up on the phone.
@@ -223,17 +231,17 @@ Settled on 20 Dec (`SCOPE.md`): one release after M17; phone alerts through ntfy
 | M10 Paid sources | Yes. First paid test on 14 Dec: Reddit works ($0.0006 a pass, 38 hiring posts, none kept), the LinkedIn fallback works ($0.0085 a pass, 24 jobs, 8 kept), X was refused (HTTP 400, nothing charged) and then fixed. | Waiting |
 | M11 Trials | Glassdoor built; switched on at the release. Rozee.pk and Google Jobs blocked; replaced by M19 and M20. | Done |
 | M12 Replies and bounces | No. Only if the owner says yes. | |
-| M13 Finish pending work | Done; committed on local `phase2`; released with M14 to M17. | |
-| M14 Project hunting core | Built on `phase2`, except the forum readers (problem note). Live Reddit test run on 20 Dec (one reader input fixed). | Pending (asked at the end) |
-| M15 First-message drafts and the gig kit | Built on `phase2`. Real drafts and the gig kit wait for the owner's projects file. | Pending (asked at the end) |
-| M16 More lead sources | Built on `phase2`. Freelancer.com and PeoplePerHour read live; LinkedIn phrase test run on 20 Dec; Facebook groups waits for its cost approval. | Pending (asked at the end) |
-| M17 The Upwork lane | Built on `phase2`. Search tightened to fit the cap (20 Dec); the two-day read is near its end (results in "Start here"). The search key is still to come. | Pending (asked at the end) |
-| M18 Home LinkedIn worker | Built on `phase2`. The 48-hour pilot is running on the laptop (pilot mode, nothing saved to the database). | Pending: the pilot's numbers; a restart and a sleep-wake both resume |
+| M13 Finish pending work | Done. Live since 23 Dec. | |
+| M14 Project hunting core | Live since 23 Dec, except the forum readers (problem note). The free sources are on; Reddit is off until its cost is approved. | Pending: the phone test; real requests on the Projects page |
+| M15 First-message drafts and the gig kit | Live since 23 Dec. Real drafts and the gig kit wait for the owner's projects file. | Pending |
+| M16 More lead sources | Live since 23 Dec: Freelancer.com and PeoplePerHour are on (15 leads in the first run). LinkedIn posts and Facebook groups are off until their costs are approved. | Pending |
+| M17 The Upwork lane | Code live since 23 Dec, source off until its cost is approved. The two-day read is near its end (results in "Start here"). The search key is still to come. | Pending |
+| M18 Home LinkedIn worker | Live since 23 Dec: a round every 20 minutes on the owner's laptop, jobs in Pakistan saved from the card when no page can be had. The cloud `linkedin` source is off. | Pending: a day of live numbers; a restart and a sleep-wake both resume |
 | M19 to M21 | Not started. See `SCOPE.md`. Workable (part of M20) is done in M22; the database clean-up (part of M20) is done in M25. | |
-| M22 Company boards at scale | Built on `phase2`: five new board clients, a poll time per board, the importer. A six-hour pilot of the full list is running. | Pending: the pilot's numbers |
-| M23 Open to Pakistan | Built on `phase2`: region and time-zone reading, the AI step's answer, the feed ranking and the "Show region-locked" switch. | Pending: 20 `pk_open` jobs checked by hand after the release |
-| M24 Fit score | Built on `phase2`: skills and pay from the AI step, the score against the private profile, the card, the fit filter and the search box. Migration 13. | Pending: the owner checks the profile file; 10 cards checked after the release |
-| M25 Health alerts | Built on `phase2`: source, worker and "no jobs" trouble goes to the phone through ntfy. | Pending: the M14 phone test |
+| M22 Company boards at scale | Live since 23 Dec: eight board systems, 43,114 boards, a poll time per board. | Pending: `throttled`, `late` and `stuck` stay at 0 over the first day |
+| M23 Open to Pakistan | Live since 23 Dec: region and time-zone reading, the AI step's answer, the feed ranking and the "Show region-locked" switch. | Pending: 20 `pk_open` jobs checked by hand |
+| M24 Fit score | Live since 23 Dec: skills and pay from the AI step, the score against the private profile (loaded), the card, the fit filter and the search box. | Pending: 10 cards checked by the owner |
+| M25 Health alerts | Live since 23 Dec, but silent until the GitHub secret `NTFY_TOPIC` is set. | Pending: the phone test and the secret |
 
 ## Live sources, 15 to 18 Dec
 
