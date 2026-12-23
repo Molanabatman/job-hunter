@@ -16,7 +16,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from collector.pipeline.run import run_collector
+from collector.pipeline.rules import Rules
+from collector.pipeline.run import Pipeline, run_collector
 from collector.pipeline.store import MemoryStore
 from collector.sources import linkedin_home
 from collector.sources.base import DEFAULT_USER_AGENT, FetchContext, RawJob, SourceTimeout, new_http_client
@@ -47,12 +48,14 @@ def fixture(name: str) -> str:
 
 def search(name="pk", priority=1, **kw) -> HomeSearch:
     return HomeSearch(name=name, location=kw.pop("location", "Pakistan"), remote_only=kw.pop("remote_only", True),
-                      keywords=kw.pop("keywords", ""), window_hours=kw.pop("window_hours", 2), priority=priority)
+                      keywords=kw.pop("keywords", ""), window_hours=kw.pop("window_hours", 2), priority=priority,
+                      save_from_card=kw.pop("save_from_card", False))
 
 
 def config(always=None, rotate=(), **kw) -> HomeConfig:
     return HomeConfig(
         pace=(12.0, 20.0), max_details=kw.pop("max_details", 8),
+        card_wait=timedelta(minutes=kw.pop("card_wait_minutes", 15)),
         backlog_max_age=timedelta(hours=kw.pop("max_age_hours", 12)), backlog_max=kw.pop("backlog_max", 80),
         rotate_per_round=kw.pop("rotate_per_round", 2),
         always=tuple([search()] if always is None else always), rotate=tuple(rotate),
@@ -124,9 +127,24 @@ def test_the_shipped_config_loads_and_keeps_the_slow_pace():
     cfg = load_config()
     assert cfg.pace[0] >= 12 and cfg.pace[1] >= cfg.pace[0]
     assert cfg.always and cfg.always[0].location == "Pakistan" and cfg.always[0].remote_only
-    assert cfg.max_details <= 12
     names = [s.name for s in cfg.always + cfg.rotate]
     assert len(names) == len(set(names))
+
+
+def test_the_shipped_plan_stays_inside_what_linkedin_answers():
+    """The pilot measured about 10 answered requests an hour. Three rounds an hour (the task's
+    20 minutes) of the searches and the job pages must stay near that."""
+    cfg = load_config()
+    a_round = len(round_searches(cfg, 0)) + cfg.max_details
+    assert a_round * 3 <= 12
+
+
+def test_only_searches_in_pakistan_may_save_a_job_from_its_card():
+    """Elsewhere the card does not say who may apply: such a job needs its page."""
+    cfg = load_config()
+    marked = [s for s in cfg.always + cfg.rotate if s.save_from_card]
+    assert marked and all(s.location == "Pakistan" for s in marked)
+    assert cfg.always[0].save_from_card and cfg.card_wait >= timedelta(minutes=10)
 
 
 @pytest.mark.parametrize("text", [
@@ -364,6 +382,106 @@ def test_waiting_jobs_come_back_next_round_even_when_no_search_shows_them(tmp_pa
     assert done.description and jobs[0].source_id not in again.state.waiting
 
 
+# ---- saved from the card when no page can be had -----------------------------
+
+
+def card_config(**kw) -> HomeConfig:
+    return config(always=[search(save_from_card=True)], **kw)
+
+
+def test_a_job_with_no_page_waits_first_then_is_passed_on_as_its_card(tmp_path):
+    site = Site()
+    source, ctx, _ = make(tmp_path, site, card_config(max_details=0), timeout=400.0)
+    for job in source.fetch(ctx):
+        with pytest.raises(SourceTimeout):                         # first sight: a page may still come
+            source.fetch_details(ctx, job)
+    source.finish(NOW)
+    assert all(row["card_ok"] for row in json.loads(source.state_file.read_text(encoding="utf-8"))["waiting"])
+
+    soon, ctx2, _ = make(tmp_path, site, card_config(max_details=0), timeout=400.0)
+    ctx2.now = NOW + timedelta(minutes=10)                         # not long enough yet
+    job = soon.fetch(ctx2)[0]
+    with pytest.raises(SourceTimeout):
+        soon.fetch_details(ctx2, job)
+    soon.finish(ctx2.now)
+
+    later, ctx3, _ = make(tmp_path, site, card_config(max_details=0), timeout=400.0)
+    ctx3.now = NOW + timedelta(minutes=20)
+    jobs = later.fetch(ctx3)
+    passed = [later.fetch_details(ctx3, job) for job in jobs]
+    assert len(passed) == 6 and len(site.details) == 0             # no request was made for them
+    assert all(j.extra["card_only"] and not j.details_needed and j.description == "" for j in passed)
+    assert all(j.title and j.url for j in passed)
+    assert later.state.waiting == {} and later.finish(ctx3.now)["card_only"] == 6
+
+
+def test_a_page_is_still_read_when_one_can_be_had(tmp_path):
+    site = Site()
+    source, ctx, _ = make(tmp_path, site, card_config(max_details=0), timeout=400.0)
+    for job in source.fetch(ctx):
+        with pytest.raises(SourceTimeout):
+            source.fetch_details(ctx, job)
+    source.finish(NOW)
+
+    later, ctx2, _ = make(tmp_path, site, card_config(max_details=2), timeout=400.0)
+    ctx2.now = NOW + timedelta(minutes=20)
+    done = [later.fetch_details(ctx2, job) for job in later.fetch(ctx2)]
+    assert [bool(j.description) for j in done] == [True, True, False, False, False, False]
+    assert ["card_only" in j.extra for j in done] == [False, False, True, True, True, True]
+    assert len(site.details) == 2 and later.metrics["card_only"] == 4
+
+
+def test_a_refused_job_page_does_not_lose_the_jobs_that_waited(tmp_path):
+    site = Site()
+    source, ctx, _ = make(tmp_path, site, card_config(max_details=0), timeout=400.0)
+    for job in source.fetch(ctx):
+        with pytest.raises(SourceTimeout):
+            source.fetch_details(ctx, job)
+    source.finish(NOW)
+
+    site.detail_status = [429]
+    later, ctx2, _ = make(tmp_path, site, card_config(max_details=8), timeout=400.0)
+    ctx2.now = NOW + timedelta(minutes=20)
+    done = [later.fetch_details(ctx2, job) for job in later.fetch(ctx2)]
+    assert len(site.details) == 1                                  # the round stopped at the refusal
+    assert later.metrics["blocked"] == 429 and all(j.extra.get("card_only") for j in done)
+
+
+def test_a_job_of_a_plain_search_is_never_passed_on_without_its_page(tmp_path):
+    site = Site()
+    source, ctx, _ = make(tmp_path, site, config(max_details=0), timeout=400.0)
+    for job in source.fetch(ctx):
+        with pytest.raises(SourceTimeout):
+            source.fetch_details(ctx, job)
+    source.finish(NOW)
+
+    later, ctx2, _ = make(tmp_path, site, config(max_details=0), timeout=400.0)
+    ctx2.now = NOW + timedelta(hours=3)
+    for job in later.fetch(ctx2):
+        with pytest.raises(SourceTimeout):
+            later.fetch_details(ctx2, job)
+    assert len(later.state.waiting) == 6 and later.metrics["card_only"] == 0
+
+
+def test_a_job_found_by_two_searches_takes_the_card_mark_of_either(tmp_path):
+    site = Site()
+    both = config(always=[search("abroad", 2, location="Worldwide"), search("pk", 1, save_from_card=True)],
+                  max_details=0)
+    source, ctx, _ = make(tmp_path, site, both, timeout=400.0)
+    for job in source.fetch(ctx):
+        with pytest.raises(SourceTimeout):
+            source.fetch_details(ctx, job)
+    assert all(w.card_ok for w in source.state.waiting.values())
+
+
+def test_an_older_state_file_without_the_card_mark_still_loads(tmp_path):
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps({"round_number": 4, "waiting": [
+        {"job_id": "1", "title": "Backend Developer", "priority": 2, "since": NOW.isoformat()}]}), encoding="utf-8")
+    state = HomeState.load(path)
+    assert state.round_number == 4 and state.waiting["1"].card_ok is False
+
+
 def test_the_backlog_drops_old_jobs_and_keeps_the_best_when_full():
     state = HomeState()
     for n, (priority, hours) in enumerate([(3, 1), (1, 20), (1, 2), (2, 1), (3, 3)]):
@@ -428,6 +546,41 @@ def test_a_round_through_the_pipeline_saves_jobs_once_and_retries_the_ones_that_
         result = run_round(store, third, client, later + timedelta(minutes=12))
         assert result["sources"]["linkedin_home"]["written"] == 0  # nothing is saved twice
         assert len(site.details) == fresh                          # and no job page is read twice
+
+
+def test_through_the_pipeline_a_job_with_no_page_is_saved_from_its_card_and_marked(tmp_path):
+    store = MemoryStore()
+    site = Site()
+    clock = FakeTime()
+
+    def worker():
+        return LinkedInHome(card_config(max_details=0), state_file=tmp_path / "state.json",
+                            pacer=Pacer(12, 20, sleep=clock.sleep, clock=clock.clock, pick=lambda a, b: 15.0))
+
+    rules = Rules.load()
+    pipeline = Pipeline(prefilter=rules.prefilter, postfilter=rules.postfilter)
+
+    def a_round(source, now):
+        stats = run_collector(store, {source.id: source}, "home", now=now, client=client,
+                              pipeline=pipeline)["sources"]["linkedin_home"]
+        source.finish(now)
+        return stats
+
+    with httpx.Client(transport=httpx.MockTransport(site), follow_redirects=True) as client:
+        first = worker()
+        stats = a_round(first, NOW)
+        waiting = stats["deferred"]
+        assert waiting >= 2 and stats["written"] == 0 and store.jobs == []
+        assert len(first.state.waiting) == waiting                 # only jobs that passed the title rule wait
+
+        later = NOW + timedelta(minutes=20)
+        second = worker()
+        stats = a_round(second, later)
+        assert stats["deferred"] == 0 and len(site.details) == 0 and second.state.waiting == {}
+        assert 1 <= stats["written"] <= waiting                    # a senior title has no years to show: dropped
+        assert all("card_only" in j["tags"] and not j.get("description") and j["tier"] for j in store.jobs)
+
+        assert a_round(worker(), later + timedelta(minutes=20))["written"] == 0   # nothing is saved twice
 
 
 def test_a_refusal_keeps_the_worker_off_for_one_round_then_longer(tmp_path):

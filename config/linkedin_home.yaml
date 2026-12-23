@@ -15,10 +15,16 @@
 pace_seconds: [12, 20]
 
 # Job pages read in one round. The rest wait in the backlog for the next rounds.
-# Lowered from 10 on 22 Dec 2026: in the first pilot hour LinkedIn refused 3 of 4 rounds once
-# about 12 requests had been made within half an hour. A round is now 2 searches and at
-# most 3 job pages: about 25 requests an hour.
-max_details_per_round: 3
+# What the pilot measured (22 and 23 Dec 2026, a home connection): after a long rest
+# LinkedIn answered about 27 requests in an hour, then about 10 an hour for the next three
+# hours, refusing the rest. So a round is 2 searches and at most 2 job pages, and the
+# task starts a round every 20 minutes: 12 requests an hour at most.
+max_details_per_round: 2
+
+# A job of a save_from_card search that still has no page after this many minutes is saved
+# from its search card: title, company, place, time and link, with no post text. The
+# dashboard marks it "No post text". It is never lost because LinkedIn said "slow down".
+card_wait_minutes: 15
 
 # A job that waits for its page is dropped after this many hours, and the backlog never
 # holds more than backlog_max jobs (the best searches and the newest jobs stay).
@@ -30,7 +36,8 @@ rotate_per_round: 1
 
 # Each search: name, location, remote_only (LinkedIn's own Remote filter), keywords (may be
 # empty; OR and "quoted phrases" work), window_hours (posted within; one page only, so a
-# wide window on a busy search just shows the newest 60), priority (1 = job pages read first).
+# wide window on a busy search just shows the newest 60), priority (1 = job pages read first),
+# save_from_card (true only where the card alone says the owner can apply: a job in Pakistan).
 always:
   - name: pakistan_remote
     location: Pakistan
@@ -38,6 +45,7 @@ always:
     keywords: ""
     window_hours: 2
     priority: 1
+    save_from_card: true
 
 rotate:
   - name: pakistan_software
@@ -45,28 +53,21 @@ rotate:
     remote_only: false
     keywords: 'developer OR engineer OR programmer OR "software"'
     window_hours: 3
+    priority: 3
+    save_from_card: true
+  # Remote jobs anywhere whose post names Pakistan ("open to candidates in ... Pakistan").
+  # A trial: its job pages are read before the on-site ones above, and a job is kept only
+  # when its page was read, because the card of a job abroad does not say who may apply.
+  - name: worldwide_names_pakistan
+    location: Worldwide
+    remote_only: true
+    keywords: 'Pakistan AND (developer OR engineer OR "full stack" OR AI OR automation)'
+    window_hours: 4
     priority: 2
-  - name: worldwide_ai
-    location: Worldwide
-    remote_only: true
-    keywords: '"AI engineer" OR "LLM engineer" OR "generative AI" OR "machine learning engineer" OR "ML engineer" OR "computer vision engineer"'
-    window_hours: 2
-    priority: 3
-  - name: worldwide_backend
-    location: Worldwide
-    remote_only: true
-    keywords: '"backend developer" OR "backend engineer" OR "python developer" OR "node.js developer" OR "java developer" OR "kotlin developer"'
-    window_hours: 2
-    priority: 3
-  - name: worldwide_frontend
-    location: Worldwide
-    remote_only: true
-    keywords: '"frontend developer" OR "frontend engineer" OR "react developer" OR "next.js developer" OR "full stack developer" OR "full stack engineer" OR "MERN stack"'
-    window_hours: 2
-    priority: 3
-  - name: worldwide_automation
-    location: Worldwide
-    remote_only: true
-    keywords: '"automation engineer" OR n8n OR zapier OR RPA OR "SEO specialist" OR "shopify developer" OR "wordpress developer"'
-    window_hours: 3
-    priority: 3
+
+# Taken out on 23 Dec 2026: four wide "Worldwide, remote" searches by role (AI, backend,
+# frontend, automation). Each gave up to 60 fitting jobs every two hours, far more than
+# the few job pages an hour LinkedIn allows, and all 54 that were waiting were filed under
+# one other country (Brazil, the USA, India ...), which the rules count as region-locked.
+# None ever got its page. Remote jobs abroad that take Pakistan come from the company
+# boards (M22), which have no such limit.

@@ -155,6 +155,8 @@ export function JobCard({
         {track ? <Badge tone="accent">{track}</Badge> : null}
         {job.tags.includes("citizenship") ? <Badge tone="bad">Citizenship required</Badge> : null}
         {job.tags.includes("unclassified") ? <Badge tone="neutral">Unclassified</Badge> : null}
+        {/* The home worker saved it from LinkedIn's search card: the post itself was not read. */}
+        {job.tags.includes("card_only") ? <Badge tone="neutral">No post text</Badge> : null}
         {job.kind === "email" ? <Badge tone="neutral">By email</Badge> : null}
       </ul>
 

@@ -121,7 +121,7 @@ def round_record(now: datetime, mode: str, sid: str, stats: dict[str, Any] | Non
         record["reason"] = _skip_reason(row, now)
         return record
     for key in ("searches", "searches_ok", "details", "details_ok", "cards", "blocked", "blocked_at",
-                "newest_minutes", "waiting"):
+                "newest_minutes", "waiting", "card_only"):
         record[key] = metrics.get(key)
     for key in ("fetched", "new", "matched", "duplicates", "written", "deferred"):
         record[key] = stats.get(key, 0)
@@ -289,6 +289,7 @@ def summarise(rounds: list[dict[str, Any]]) -> dict[str, Any]:
         "cards": sum(r.get("cards") or 0 for r in ran), "new": sum(r.get("new") or 0 for r in ran),
         "matched": sum(r.get("matched") or 0 for r in ran), "written": sum(r.get("written") or 0 for r in ran),
         "job_pages": sum(r.get("details_ok") or 0 for r in ran),
+        "card_only": sum(r.get("card_only") or 0 for r in ran),
         "newest_median": int(statistics.median(ages)) if ages else None,
         "waiting": (ran[-1].get("waiting") if ran else None),
         "errors": sum(1 for r in ran if r.get("error") and not r.get("blocked")),
@@ -322,7 +323,8 @@ def report(data: Path, hours: float | None, out=None) -> int:
         print(f"After a refusal, the next good round came after {s['recover_median']} min (median), "
               f"{s['recover_max']} min at most", file=out)
     print(f"Found: {s['cards']} job cards, {s['new']} new, {s['matched']} passed the rules, "
-          f"{s['job_pages']} job pages read, {s['written']} saved", file=out)
+          f"{s['job_pages']} job pages read, {s['card_only']} passed on without their page, "
+          f"{s['written']} saved", file=out)
     if s["newest_median"] is not None:
         print(f"Newest job on a round's pages: {s['newest_median']} min old (median)", file=out)
     print(f"Waiting for their page now: {s['waiting']}; rounds with another error: {s['errors']}", file=out)
@@ -337,7 +339,8 @@ def report(data: Path, hours: float | None, out=None) -> int:
             seen, posted = job.get("first_seen_at"), job.get("posted_at")
             age = f"{_minutes(seen - posted):>4} min" if isinstance(seen, datetime) and isinstance(posted, datetime) else "       ?"
             scope = job.get("remote_scope") or ("remote" if job.get("is_remote") else "on site")
-            print(f"  {age} old when found | tier {job.get('tier')} | {scope:9s} | {str(job.get('title'))[:60]}"
+            how = "card" if "card_only" in (job.get("tags") or []) else "page"
+            print(f"  {age} old when found | tier {job.get('tier')} | {scope:9s} | {how} | {str(job.get('title'))[:60]}"
                   f" | {str(job.get('company'))[:28]} | {str(job.get('location'))[:32]}", file=out)
     return 0
 

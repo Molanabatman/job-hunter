@@ -1029,6 +1029,22 @@ def test_postfilter_keeps_a_job_that_is_not_blocked(blocking):
     assert d.keep and d.updates["tier"] == 1
 
 
+def test_a_job_saved_from_its_search_card_is_marked(rules):
+    """The home LinkedIn worker passes a job on without its page when no page can be had."""
+    card = job("Backend Developer", location="Lahore, Punjab, Pakistan", is_remote=True, description="",
+               extra={"card_only": True})
+    d = rules.postfilter(card, card.title)
+    assert d.keep and d.updates["tier"] == 1 and "card_only" in d.updates["tags"]
+    page = job("Backend Developer", location="Lahore, Punjab, Pakistan", is_remote=True)
+    assert "card_only" not in rules.postfilter(page, page.title).updates["tags"]
+
+
+def test_a_senior_job_saved_from_its_card_is_dropped_because_no_years_are_known(rules):
+    card = job("Senior Backend Developer", location="Pakistan", is_remote=True, description="",
+               extra={"card_only": True})
+    assert rules.postfilter(card, card.title).reason == "seniority"
+
+
 def test_prefilter_looks_at_the_company_name_only(blocking):
     """The name comes with the listing. A blocked link or address waits for the full post."""
     assert pre(blocking, job(is_remote=True, company="Acme")).reason == "blocklist"

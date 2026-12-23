@@ -36,6 +36,12 @@ One round (config/linkedin_home.yaml):
 4. One employer often posts the same job once per city (seven copies of one post were seen
    in the first live round). Within a round, a job with the same company and title as one
    just read takes that page's text instead of a request of its own.
+5. Job pages are the scarce thing: the pilot measured about 10 answered requests an hour
+   from a home connection. So a job of a search marked save_from_card (the searches in
+   Pakistan, where the search card alone says the job can be applied for) is not lost when
+   no page can be had: after card_wait_minutes it is passed on as its card, with no post
+   text and extra["card_only"] set. Jobs of the other searches wait, and are dropped when
+   they have waited too long: without the post nothing says who may apply.
 
 The backlog and the round counter live in one small file on this machine
 (private/home_worker/state.json, never committed): titles and companies of public job
@@ -91,6 +97,7 @@ class HomeSearch:
     keywords: str
     window_hours: float
     priority: int
+    save_from_card: bool = False   # its jobs are worth showing without their page
 
 
 def _search(row: Any) -> HomeSearch:
@@ -103,6 +110,7 @@ def _search(row: Any) -> HomeSearch:
         keywords=str(row.get("keywords") or ""),
         window_hours=float(row.get("window_hours") or 2),
         priority=int(row.get("priority") or 3),
+        save_from_card=bool(row.get("save_from_card")),
     )
 
 
@@ -110,6 +118,7 @@ def _search(row: Any) -> HomeSearch:
 class HomeConfig:
     pace: tuple[float, float]
     max_details: int
+    card_wait: timedelta
     backlog_max_age: timedelta
     backlog_max: int
     rotate_per_round: int
@@ -134,6 +143,7 @@ def load_config(path: Path | None = None) -> HomeConfig:
     return HomeConfig(
         pace=(low, high),
         max_details=max(0, int(raw.get("max_details_per_round", 8))),
+        card_wait=timedelta(minutes=max(0.0, float(raw.get("card_wait_minutes", 15)))),
         backlog_max_age=timedelta(hours=float(raw.get("backlog_max_age_hours", 12))),
         backlog_max=max(0, int(raw.get("backlog_max", 80))),
         rotate_per_round=max(0, int(raw.get("rotate_per_round", 2))),
@@ -216,6 +226,7 @@ class Waiting:
     is_remote: bool | None
     priority: int
     since: datetime          # when it first had to wait
+    card_ok: bool = False    # found by a save_from_card search
 
     def to_job(self) -> RawJob:
         return RawJob(
@@ -249,6 +260,7 @@ class HomeState:
                     job_id=str(row["job_id"]), title=str(row["title"]), company=row.get("company"),
                     location=row.get("location"), posted_at=parse_time(row.get("posted_at")),
                     is_remote=row.get("is_remote"), priority=int(row.get("priority") or 3), since=since,
+                    card_ok=bool(row.get("card_ok")),
                 )
             return state
         except (OSError, ValueError, TypeError, AttributeError):
@@ -303,7 +315,7 @@ def _is_wall(response: httpx.Response) -> bool:
 class LinkedInHome(Source):
     id = "linkedin_home"
     runs_on = "home"
-    default_interval_minutes = 10        # Task Scheduler starts a round about every 12 minutes
+    default_interval_minutes = 10        # Task Scheduler starts a round about every 20 minutes
     back_off_when_throttled = True
     gives_post_time = True
     timeout_seconds = 200.0              # the searches of one round, paced
@@ -324,6 +336,7 @@ class LinkedInHome(Source):
         self.state = HomeState()
         self.metrics: dict[str, Any] = {}
         self._priority: dict[str, int] = {}
+        self._card_ok: set[str] = set()
         self._pages: dict[tuple[str, str], Detail] = {}
 
     # -- one round --
@@ -337,8 +350,9 @@ class LinkedInHome(Source):
         self.state.prune(now, config.backlog_max_age, config.backlog_max)
         self.metrics = {"searches": 0, "searches_ok": 0, "details": 0, "details_ok": 0, "cards": 0,
                         "blocked": None, "blocked_at": None, "newest_minutes": None, "waiting": 0,
-                        "details_shared": 0}
+                        "details_shared": 0, "card_only": 0}
         self._priority = {}
+        self._card_ok = set()
         self._pages = {}
         return config
 
@@ -386,6 +400,8 @@ class LinkedInHome(Source):
             for job in page:
                 self._priority[job.source_id] = min(_rank(search.priority, job.title),
                                                     self._priority.get(job.source_id, 99))
+                if search.save_from_card:
+                    self._card_ok.add(job.source_id)
                 old = found.get(job.source_id)
                 if old is None:
                     found[job.source_id] = job
@@ -396,6 +412,8 @@ class LinkedInHome(Source):
         if newest is not None:
             self.metrics["newest_minutes"] = max(0, int((ctx.now - newest).total_seconds() // 60))
         for waiting in self.state.waiting.values():
+            if waiting.card_ok:
+                self._card_ok.add(waiting.job_id)
             if waiting.job_id not in found:
                 found[waiting.job_id] = waiting.to_job()
                 self._priority[waiting.job_id] = _rank(waiting.priority, waiting.title)
@@ -413,8 +431,20 @@ class LinkedInHome(Source):
                 job_id=job.source_id, title=job.title, company=job.company, location=job.location,
                 posted_at=job.posted_at, is_remote=job.is_remote,
                 priority=self._priority.get(job.source_id, 3), since=ctx.now,
+                card_ok=job.source_id in self._card_ok,
             )
         return SourceTimeout()
+
+    def _without_page(self, ctx: FetchContext, job: RawJob) -> RawJob:
+        """No page for this job in this round. A job that may be saved from its card, and has
+        waited long enough for a page, is passed on as it is; any other job waits (raises)."""
+        waited = self.state.waiting.get(job.source_id)
+        if (job.source_id in self._card_ok and waited is not None
+                and ctx.now - waited.since >= self.config.card_wait):
+            del self.state.waiting[job.source_id]
+            self.metrics["card_only"] += 1
+            return dataclasses.replace(job, details_needed=False, extra={**job.extra, "card_only": True})
+        raise self._wait(ctx, job)
 
     @staticmethod
     def _same_post(job: RawJob) -> tuple[str, str] | None:
@@ -439,19 +469,19 @@ class LinkedInHome(Source):
             self.metrics["details_shared"] += 1
             return self._filled(job, self._pages[same])
         if ctx.throttle or self.metrics.get("details", 0) >= self.config.max_details:
-            raise self._wait(ctx, job)
+            return self._without_page(ctx, job)
         try:
             self.metrics["details"] += 1
             markup = self._get(ctx, f"{DETAIL_URL}/{job.source_id}")
         except SourceTimeout:
             self.metrics["details"] -= 1
-            raise self._wait(ctx, job) from None
+            return self._without_page(ctx, job)
         except httpx.HTTPStatusError as exc:
             if ctx.throttle is None:
                 self.state.waiting.pop(job.source_id, None)   # gone (404) or broken: do not retry
                 raise
             self._refused("job page", exc)
-            raise self._wait(ctx, job) from exc
+            return self._without_page(ctx, job)
         self.state.waiting.pop(job.source_id, None)
         detail = parse_detail(markup)   # ValueError: the pipeline counts it and moves on
         self.metrics["details_ok"] += 1

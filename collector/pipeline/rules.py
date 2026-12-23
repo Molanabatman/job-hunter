@@ -224,6 +224,8 @@ class Rules:
             tags.append(PK_OPEN)
         elif place.scope == "region" and not place.pakistan:
             tags.append("region")
+        if job.extra.get("card_only"):
+            tags.append("card_only")   # saved from a search card: the post's own text was not read
         return Decision(True, updates={
             "is_remote": place.remote,
             "remote_scope": place.scope,

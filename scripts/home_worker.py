@@ -5,7 +5,7 @@
     .venv/Scripts/python scripts/home_worker.py status            # is the task there, when it last ran, the last rounds
     .venv/Scripts/python scripts/home_worker.py remove            # stop it for good
 
-The task starts one round (python -m collector.home) about every 12 minutes while you are
+The task starts one round (python -m collector.home) about every 20 minutes while you are
 logged on. It needs no administrator rights and stores no password. Windows runs it in the
 background with no window. It restarts by itself: after a restart, a log-on or a wake from
 sleep, the round that was missed starts as soon as the laptop is back and has a network.
@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 TASK_NAME = "JobHunter home worker"
-DEFAULT_MINUTES = 12
+DEFAULT_MINUTES = 20
 MIN_MINUTES = 10          # the worker's own rule: no round more often than this
 DATA = ROOT / "private" / "home_worker"
 
