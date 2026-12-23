@@ -463,6 +463,15 @@ def test_a_job_of_a_plain_search_is_never_passed_on_without_its_page(tmp_path):
     assert len(later.state.waiting) == 6 and later.metrics["card_only"] == 0
 
 
+def test_the_round_counts_the_cards_each_search_showed(tmp_path):
+    """So the report can tell a search that finds little from one LinkedIn answers with everything."""
+    site = Site()
+    two = config(always=[search("pk", 1), search("abroad", 2, location="Worldwide")])
+    source, ctx, _ = make(tmp_path, site, two, timeout=400.0)
+    source.fetch(ctx)
+    assert source.finish(NOW)["by_search"] == {"pk": 6, "abroad": 6}
+
+
 def test_a_job_found_by_two_searches_takes_the_card_mark_of_either(tmp_path):
     site = Site()
     both = config(always=[search("abroad", 2, location="Worldwide"), search("pk", 1, save_from_card=True)],

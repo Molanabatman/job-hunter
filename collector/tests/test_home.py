@@ -200,6 +200,24 @@ def test_the_summary_measures_refusals_recovery_and_sleep_gaps():
     assert s["written"] == 21 and s["newest_median"] == 6
 
 
+def test_the_summary_counts_card_saves_and_the_cards_of_each_search(tmp_path):
+    rounds = [
+        line(0, card_only=3, by_search={"pk": 40, "abroad": 60}),
+        line(20, card_only=1, by_search={"pk": 20}),
+        line(40),                                 # a round written before these counts existed
+    ]
+    s = summarise(rounds)
+    assert s["card_only"] == 4 and s["by_search"] == {"pk": (2, 60), "abroad": (1, 60)}
+    path = tmp_path / "rounds.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in rounds), encoding="utf-8")
+    out = io.StringIO()
+    report(tmp_path, hours=None, out=out)
+    text = out.getvalue()
+    assert "4 passed on without their page" in text
+    assert "search pk: answered 2 times, 30 job cards a time" in text
+    assert "search abroad: answered 1 times, 60 job cards a time" in text
+
+
 def test_report_prints_counts_and_the_saved_jobs(tmp_path, no_real_http):
     at = datetime.now(timezone.utc) - timedelta(minutes=30)
     source = FakeHome([job("1", base=at), job("2", "Kotlin Developer", base=at)])

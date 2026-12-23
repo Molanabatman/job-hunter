@@ -350,7 +350,7 @@ class LinkedInHome(Source):
         self.state.prune(now, config.backlog_max_age, config.backlog_max)
         self.metrics = {"searches": 0, "searches_ok": 0, "details": 0, "details_ok": 0, "cards": 0,
                         "blocked": None, "blocked_at": None, "newest_minutes": None, "waiting": 0,
-                        "details_shared": 0, "card_only": 0}
+                        "details_shared": 0, "card_only": 0, "by_search": {}}
         self._priority = {}
         self._card_ok = set()
         self._pages = {}
@@ -397,6 +397,7 @@ class LinkedInHome(Source):
             page = parse_search(markup, now=ctx.now, remote=True if search.remote_only else None)
             self.metrics["searches_ok"] += 1
             self.metrics["cards"] += len(page)
+            self.metrics["by_search"][search.name] = len(page)   # the search's name from the config, and a count
             for job in page:
                 self._priority[job.source_id] = min(_rank(search.priority, job.title),
                                                     self._priority.get(job.source_id, 99))

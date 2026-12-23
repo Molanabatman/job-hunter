@@ -121,7 +121,7 @@ def round_record(now: datetime, mode: str, sid: str, stats: dict[str, Any] | Non
         record["reason"] = _skip_reason(row, now)
         return record
     for key in ("searches", "searches_ok", "details", "details_ok", "cards", "blocked", "blocked_at",
-                "newest_minutes", "waiting", "card_only"):
+                "newest_minutes", "waiting", "card_only", "by_search"):
         record[key] = metrics.get(key)
     for key in ("fetched", "new", "matched", "duplicates", "written", "deferred"):
         record[key] = stats.get(key, 0)
@@ -290,10 +290,21 @@ def summarise(rounds: list[dict[str, Any]]) -> dict[str, Any]:
         "matched": sum(r.get("matched") or 0 for r in ran), "written": sum(r.get("written") or 0 for r in ran),
         "job_pages": sum(r.get("details_ok") or 0 for r in ran),
         "card_only": sum(r.get("card_only") or 0 for r in ran),
+        "by_search": _by_search(ran),
         "newest_median": int(statistics.median(ages)) if ages else None,
         "waiting": (ran[-1].get("waiting") if ran else None),
         "errors": sum(1 for r in ran if r.get("error") and not r.get("blocked")),
     }
+
+
+def _by_search(ran: list[dict[str, Any]]) -> dict[str, tuple[int, int]]:
+    """Per search: how many times it answered, and the job cards it showed in all."""
+    found: dict[str, tuple[int, int]] = {}
+    for r in ran:
+        for name, cards in (r.get("by_search") or {}).items():
+            times, total = found.get(str(name), (0, 0))
+            found[str(name)] = (times + 1, total + int(cards or 0))
+    return found
 
 
 def report(data: Path, hours: float | None, out=None) -> int:
@@ -325,6 +336,8 @@ def report(data: Path, hours: float | None, out=None) -> int:
     print(f"Found: {s['cards']} job cards, {s['new']} new, {s['matched']} passed the rules, "
           f"{s['job_pages']} job pages read, {s['card_only']} passed on without their page, "
           f"{s['written']} saved", file=out)
+    for name, (times, cards) in sorted(s["by_search"].items()):
+        print(f"  search {name}: answered {times} times, {cards / times:.0f} job cards a time", file=out)
     if s["newest_median"] is not None:
         print(f"Newest job on a round's pages: {s['newest_median']} min old (median)", file=out)
     print(f"Waiting for their page now: {s['waiting']}; rounds with another error: {s['errors']}", file=out)
