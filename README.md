@@ -9,8 +9,10 @@ Personal data (CVs, templates, contact details) is not in this repo. It lives in
 | File | What it holds |
 |---|---|
 | `CLAUDE.md` | Standing rules for anyone, human or AI agent, who works on this repo. Read it first. |
-| `STATUS.md` | What is built, what is live, what comes next, choices made and known problems. |
-| `SPEC.md` | The design. |
+| `STATUS.md` | The handover: what is live, what the owner still owes, what to watch and what comes next. Read it second. |
+| `SPEC.md` | The design (phase 1). |
+| `SCOPE.md` | Phase 2: goals, ground rules, sources and milestones. Wins over `SPEC.md` where they differ. |
+| `docs/build-log.md` | History: how each milestone was built, what was measured, every choice and problem note in full. |
 | `CONTEXT.md` | The owner's requirements and private details. Git-ignored, so only on the owner's machine. |
 
 | Folder | What it holds |
@@ -54,9 +56,8 @@ Run these from the repo root, unless a line says otherwise.
 | Measure the Upwork search: show the plan and cost (add `--go` to run it, about $0.0013) | `.venv/Scripts/python scripts/upwork_estimate.py` |
 | The two-day Upwork read, saving only to `private/upwork_read/` (add `--go --hours 48` to run it, about $0.13; `--report` shows what it found) | `.venv/Scripts/python scripts/upwork_read.py` |
 | One round of the home LinkedIn worker, saving nothing to the database | `.venv/Scripts/python -m collector.home --pilot` (`--report` shows what the rounds found) |
-| Put the home worker in Windows Task Scheduler (pilot mode; leave `--pilot` out after the release) | `.venv/Scripts/python scripts/home_worker.py install --pilot` (`status` shows it, `remove` stops it) |
+| Put the home worker in Windows Task Scheduler (live; add `--pilot` to save nothing to the database) | `.venv/Scripts/python scripts/home_worker.py install` (`status` shows it, `remove` stops it) |
 | Count the boards in the open board list, adding nothing | `.venv/Scripts/python scripts/import_boards.py --dry-run` |
-| Try the company boards at full size on this PC, saving nothing to the database | `.venv/Scripts/python scripts/import_boards.py --local private/boards_pilot/store.json`, then `.venv/Scripts/python scripts/boards_pilot.py --rounds 12` and `--report` |
 | Add the open board list to the database (needs migration 11) | `.venv/Scripts/python scripts/import_boards.py` |
 | Check your skills profile for the fit score, writing nothing | `.venv/Scripts/python scripts/load_profile.py --check` |
 | Load the skills profile and score the saved jobs again (needs migration 13) | `.venv/Scripts/python scripts/load_profile.py` |
@@ -64,7 +65,6 @@ Run these from the repo root, unless a line says otherwise.
 | Success rate per source | `.venv/Scripts/python scripts/source_report.py --days 3` |
 | Preview draft recovery for jobs from the last 48 hours | `.venv/Scripts/python scripts/backfill_drafts.py --dry-run` |
 | Is the clock running? | `.venv/Scripts/python scripts/setup_clock.py --status` |
-| Database check | `.venv/Scripts/python scripts/check_m1.py` |
 | Apply new migrations | `.venv/Scripts/python scripts/db_push.py --dry-run`, then without `--dry-run` |
 | Load templates and blocklist | `.venv/Scripts/python scripts/seed_private.py` (templates only once approved) |
 | Upload the CVs | `.venv/Scripts/python scripts/upload_cvs.py` |

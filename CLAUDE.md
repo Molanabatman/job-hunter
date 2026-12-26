@@ -1,14 +1,14 @@
 # Job Hunter: standing rules for every session
 
-This repo is public. Before any work, read this file, `STATUS.md` (where the build is; begin at "Start here") and `SPEC.md` (what to build). Commands are in `README.md`.
+This repo is public. Before any work, read this file, then `STATUS.md` (the handover: what is live, what the owner owes, what comes next). Open the rest only as the task needs: `SCOPE.md` (the phase 2 plan), `SPEC.md` (the design), `README.md` (commands), `docs/build-log.md` (history).
 
-M0 to M11 are built and live in test mode. Phase 2 (M13 to M21, then go-live) is approved: its goals, ground rules and milestones are in `SCOPE.md`. M13 to M18, and M22 to M25 (added by the owner on 22 Dec: company boards at scale, "can I be hired from Pakistan?", the fit score and health alerts on the phone), were released on 23 Dec 2026 with the owner's yes: the database, the collector, the dashboard and the home LinkedIn worker are live. The owner's checks of them are still pending. Start at `STATUS.md`, "Start here (handover)": it says what is running, what the owner still owes and what to do next. Do not start the build again from M0, and do not rebuild what is built.
+Where the build is: M0 to M11, M13 to M18 and M22 to M25 are live (the last group since 23 Dec 2026; email is still in test mode). M19 to M21 are not started. M12 is undecided. `STATUS.md` has the details. Do not start the build again from M0, and do not rebuild what is built.
 
 - `SPEC.md` is the build spec and the source of truth. `SCOPE.md` (phase 2, approved 19 and 20 Dec 2026) wins where the two differ.
 - `CONTEXT.md` (private, never committed) holds the user's requirements, the job tracks, which CV goes with which track, the email templates, the facts that are safe to state, and the private details of the live system (accounts, the dashboard URL). Open the CV PDFs in `cvs/` only when you need what is in them.
 - If `SPEC.md` and `CONTEXT.md` disagree, `SPEC.md` wins because it is newer. Tell the user about the conflict.
 - Where the code differs from `SPEC.md` on purpose, `STATUS.md` says so under "Differs from the spec". Check there before you change code to match the spec.
-- `BUILD_PROMPT.md` and `PROMPT.md` (private) are the prompts that started the project. They are history, not instructions.
+- `docs/build-log.md` is history: how each milestone was built, what was measured, and every choice and problem note in full. It is not instructions.
 
 ## The user
 
@@ -19,20 +19,20 @@ A developer on Windows 11, Asia/Karachi time, comfortable with code. Talk in sho
 - Build the milestones in `SPEC.md` section 9 in order, one at a time. Phase 2 starts at M13.
 - Before each milestone, say in a few lines what you will build and what you need from the user.
 - After each milestone, run the tests yourself. Then tell the user exactly how to do the check listed for it in the spec, and stop. Start the next milestone only when the user says the check passed. Exception: M5's three-day LinkedIn log runs in the background while M6 and M7 go ahead.
-- **Phase 2 exception (owner, 20 Dec):** keep building instead of stopping at each check. Commit each milestone on `phase2` with its check pending, and collect every check, approval and decision into one short message at the end. Paid runs still need the owner's yes to their cost first.
+- **Phase 2 exception (owner, 20 Dec):** keep building instead of stopping at each check. Collect every check, approval and decision into one short message at the end. Paid runs still need the owner's yes to their cost first.
 - Report what happened, including what failed. If a test fails or something was skipped, say so plainly.
-- Small implementation choices are yours to make. Record each one in `STATUS.md`.
+- Small implementation choices are yours to make. Record each one in `docs/build-log.md`, and in `STATUS.md` when the next session must know it.
 - Never change the design quietly. If something in the spec is wrong or does not work in practice, stop and write a problem note (below).
 - Check the real world before coding against it. Before writing a source adapter, call the live service once and build against the real response. Read the current docs for Supabase, Vercel, Next.js and JobSpy when unsure. The spec was written from web research in Dec 2026 and not all of it was tested.
 - Build only what the spec and `SCOPE.md` list. Phone alerts only through ntfy (M14), with Chrome web push and Gmail as backups. No follow-up emails, no form filling, no email-finder services. M12 is built only if the user says yes.
-- **Release hold (over).** M13 to M18 and M22 to M25 went live together on 23 Dec 2026. From here on, a finished milestone is committed and pushed as "Commits and pushes" says. A migration on the live database, a dashboard deploy and a change to live settings each still need the owner's yes first.
+- **Live changes.** A push to `main` changes the live collector within 5 minutes: run every check first (`STATUS.md` section 8). A migration on the live database, a dashboard deploy and a change to live settings each need the owner's yes first.
 - **Budget: $0 a month.** Free tiers, open-source software and free trials of two months or more only. Never upgrade the AWS account to Paid.
-- Keep `STATUS.md` short and current: milestones done, in progress, choices made, differences from the spec, open questions. Update it at the end of every milestone.
+- Keep `STATUS.md` short and current, in the shape it has: what is live, weak spots, what the owner owes, next work, differences from the spec. Update it at the end of every milestone. Long detail goes at the end of `docs/build-log.md`.
 - `CLAUDE.md` and `STATUS.md` are public: no phone number, no email address, no personal, employer or client names.
 
 ## Sub-agents
 
-Hand suitable work to sub-agents running on Sonnet and review what they produce. Use them where they help, not everywhere.
+Hand suitable work to sub-agents and review what they produce (Sonnet by default; the owner allowed Opus on 22 Dec). Use them where they help, not everywhere.
 
 Write these yourself, because a mistake is expensive or they define what everything else plugs into:
 - database migrations and functions, above all `claim_send`;
@@ -57,7 +57,7 @@ When handing off:
 These protect the user from harm that is hard to undo. Follow them even when a shortcut looks harmless.
 
 - **The repo is public.** Never commit `cvs/`, `private/`, `CONTEXT.md`, `PROMPT.md`, `BUILD_PROMPT.md`, any `.env` file or interview reference files. Check the staged file list before every commit. No personal data in code, comments, test data, commit messages or docs. Test data uses made-up names and `example.com` addresses.
-- **Commits and pushes.** Commit at the end of a milestone, once the user says the check passed. Push with each milestone commit, except during the release hold (above): then the commit stays on the local `phase2` branch.
+- **Commits and pushes.** Commit at the end of a milestone, once the user says the check passed. Push with each milestone commit (the phase 2 release hold ended on 23 Dec 2026; work is on `main`).
 - **Secrets.** The user puts keys into `.env`, GitHub secrets, Vercel and Supabase. Tell them which key goes where. Never print a secret's value, and never ask for one to be pasted into the chat.
 - **Run logs are public.** The collector logs counts and source names only. Never an email address, a name or a draft.
 - **LinkedIn.** Logged out only. Never ask for or use the user's LinkedIn login or cookies. Keep request counts as low as the spec says. The user's account must never be at risk: the Chrome extension stays click-only, and nothing sends a message, connection request, comment, bid or application by itself, on any site. The home worker waits 12 to 20 seconds between requests and stops at the first block.
@@ -87,5 +87,5 @@ Then carry on with work that does not depend on the answer.
 - A push changes the live collector within 5 minutes, because GitHub runs it from `main`. Run the tests before you push. The dashboard changes only when it is deployed by hand (`README.md`).
 - If `git push` hangs, the Windows credential helper is waiting on a hidden window. Stop it and push with the GitHub CLI's login: `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`.
 - Commits use the author name and email of the existing commits (`git log -1`). On a new machine, set the same two for this repo.
-- The files this repo must never hold (`.env`, `CONTEXT.md`, `PROMPT.md`, `BUILD_PROMPT.md`, `private/`, `cvs/`) are kept in a second, **private** repo of the same owner, `job-hunter-private`, with the same paths. On a new machine, copy them from there into this folder. After changing one, push it there too. Never push them here.
+- The files this repo must never hold (`.env`, `CONTEXT.md`, `private/`, `cvs/`) are kept in a second, **private** repo of the same owner, `job-hunter-private`, with the same paths. On a new machine, copy them from there into this folder. After changing one, push it there too. Never push them here. The two prompts that started the project (`PROMPT.md`, `BUILD_PROMPT.md`) live only in that repo: history, not instructions.
 - A new source: copy the pattern in `collector/sources/base.py` and an existing adapter, list the class in the module's `SOURCES`, and add a saved fixture and a test. No shared file needs editing.
